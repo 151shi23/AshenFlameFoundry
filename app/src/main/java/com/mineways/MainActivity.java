@@ -2071,7 +2071,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
         pageViews.add(page);
         // Compose 页的让位走 MwInsets（见上），View padding 会让它的背景缩到栏上沿
-        if (pageBottomPad > 0 && !(page instanceof androidx.compose.ui.platform.ComposeView)) {
+        if (pageBottomPad > 0
+                && !(page instanceof androidx.compose.ui.platform.ComposeView)
+                && !(page instanceof com.mineways.plaza.PlazaTabView)) {
             page.setPadding(0, 0, 0, pageBottomPad);
         }
     }

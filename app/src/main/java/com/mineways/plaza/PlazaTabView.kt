@@ -2,6 +2,7 @@ package com.mineways.plaza
 
 import android.content.Context
 import android.widget.FrameLayout
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +63,7 @@ import java.io.File
 /** 底部「资源」Tab 的 Compose 宿主；玻璃导航栏仍由 MainActivity 的 LiquidGlassNav 负责。 */
 class PlazaTabView(context: Context) : FrameLayout(context) {
     init {
-        val compose = androidx.compose.ui.platform.ComposeView(context)
+        val compose = ComposeView(context)
         compose.clipToPadding = false
         compose.setContent {
             MaterialTheme(
@@ -78,9 +79,7 @@ class PlazaTabView(context: Context) : FrameLayout(context) {
                 PlazaTabScreen(context)
             }
         }
-        addView(compose, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-        ))
+        addView(compose, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 }
 
