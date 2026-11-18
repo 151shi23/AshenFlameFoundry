@@ -160,57 +160,43 @@ public class MocapActivity extends AppCompatActivity {
 
     private LinearLayout buildHome() {
         LinearLayout box = column();
-        box.addView(title("动作捕捉 → MC 五骨骼动画"));
-        box.addView(note("手机相机实时采集 33 关节点，本地解算成 Blockbench / 基岩版 .animation.json。\n"
-                + "精度链路：MediaPipe（按 heavy > full > lite 自动取最高档）→ One-Euro 滤波 → 躯干解剖基 → "
-                + "阻尼高斯-牛顿欧拉拟合 → 5 点中值 → RDP 抽帧（≤0.5°）。\n"
-                + "拍摄要求：距离 1.5~2.5 米、全身入画且人占画面高 60% 以上、光照均匀、单人入镜。"));
+        box.addView(title("动作捕捉"));
+        box.addView(note("把手机画面里的人，直接变成 Blockbench / 基岩版动画。\n"
+                + "全身入画、距离 1.5~2.5 米、光线均匀，效果最好。"));
 
-        box.addView(note("生成选项（作用于下一次生成；会记住你的选择）："));
-        cbRoot = check("跳跃位移：离地高度写进 body.position（BB 里整个人会跳起来）", pref(K_JUMP, true));
-        cbFingers = check("手指细分（超高精度）：双手 21 点 → 手掌 + 五指骨骼", pref(K_FINGER, true));
-        cbUltra = check("超高精度导出：逐帧关键帧 + 3 位小数（文件更大）", pref(K_ULTRA, true));
-        cbRoot.setOnCheckedChangeListener((b, on) -> savePref(K_JUMP, on));
-        cbFingers.setOnCheckedChangeListener((b, on) -> savePref(K_FINGER, on));
-        cbUltra.setOnCheckedChangeListener((b, on) -> savePref(K_ULTRA, on));
-        box.addView(cbRoot);
-        box.addView(cbFingers);
-        box.addView(cbUltra);
-
-        box.addView(note("动画字段（逐条对应 Blockbench 导出的 .animation.json）："));
-        cbSmooth = check("平滑插值：关键帧写 lerp_mode:\"catmullrom\"（BB 里显示「平滑」，不再是折线）",
-                pref(K_SMOOTH, true));
-        cbOverride = check("覆盖前序动画：写 override_previous_animation（动捕是绝对姿态，防止和待机动画叠加）",
-                pref(K_OVERRIDE, true));
-        cbHold = check("不循环时保持末帧：loop:\"hold_on_last_frame\"（否则播完弹回静止姿势）",
-                pref(K_HOLD, true));
-        cbSmooth.setOnCheckedChangeListener((b, on) -> savePref(K_SMOOTH, on));
-        cbOverride.setOnCheckedChangeListener((b, on) -> savePref(K_OVERRIDE, on));
-        cbHold.setOnCheckedChangeListener((b, on) -> savePref(K_HOLD, on));
-        box.addView(cbSmooth);
-        box.addView(cbOverride);
-        box.addView(cbHold);
-
+        // 1. 主入口：只留三件事，其余收进折叠区。
+        LinearLayout liveCard = panel();
+        liveCard.addView(title("实时采集"));
+        liveCard.addView(note("相机 33 关节点 → 五骨骼 JSON"));
         Button live = button("开始实时采集");
         live.setOnClickListener(v -> requestCamera());
-        box.addView(live);
+        liveCard.addView(live);
+        box.addView(liveCard);
 
-        Button csv = button("从 CSV 生成（已有 mocap4mc-poses）");
+        LinearLayout fileCard = panel();
+        fileCard.addView(title("已有文件"));
+        fileCard.addView(note("CSV 解算，或直接编辑/预览 .animation.json"));
+        Button csv = button("从 CSV 生成");
         csv.setOnClickListener(v -> pickCsv());
-        box.addView(csv);
-
-        Button edit = button("编辑已录动画（可视化拖骨骼 / 裁剪 / 变速）");
+        fileCard.addView(csv);
+        LinearLayout fileRow = new LinearLayout(this);
+        fileRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button edit = button("编辑动画");
         edit.setOnClickListener(v -> pickJson(false));
-        box.addView(edit);
-
-        Button preview = button("预览动画 JSON（只读，不改文件）");
+        fileRow.addView(edit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button preview = button("预览 JSON");
         preview.setOnClickListener(v -> pickJson(true));
-        box.addView(preview);
+        fileRow.addView(preview, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        fileCard.addView(fileRow);
+        box.addView(fileCard);
 
-        // ---------- 单设备传感器动捕 ----------
-        box.addView(note("单设备传感器动捕：把手机长边沿着肢体绑好，选一根骨；开始后先保持静止 2 秒校准，"
-                + "再开始做动作。只动所选那一根骨，其余保持静止。传感器全部登记（旋转矢量 + 陀螺 + 加速度 + 磁力计）。\n"
-                + "注意：一根手机只能测整根肢体的朝向；弯肘 / 弯膝这种两段折叠，后续要用两段绑法分别录。"));
+        // 2. 单设备传感器：默认收起，避免一进页面就是一整屏说明。
+        LinearLayout sensorCard = panel();
+        sensorCard.addView(title("单设备传感器"));
+        sensorCard.addView(note("把手机绑在肢体上，选一根骨采集；进入后先静止 2 秒校准。"));
+        LinearLayout sensorBox = new LinearLayout(this);
+        sensorBox.setOrientation(LinearLayout.VERTICAL);
+        sensorBox.setVisibility(View.GONE);
         RadioGroup limbs = new RadioGroup(this);
         limbs.setOrientation(LinearLayout.HORIZONTAL);
         for (SensorMocap.Limb l : SensorMocap.Limb.values()) {
@@ -220,45 +206,58 @@ public class MocapActivity extends AppCompatActivity {
             rb.setId(View.generateViewId());
             limbs.addView(rb);
         }
-        if (limbs.getChildCount() > 0) {
-            limbs.check(limbs.getChildAt(0).getId());
-        }
+        if (limbs.getChildCount() > 0) limbs.check(limbs.getChildAt(0).getId());
         limbs.setOnCheckedChangeListener((g, id) -> {
             View v = g.findViewById(id);
             if (v != null && v.getTag() instanceof SensorMocap.Limb) {
                 sensorLimb = (SensorMocap.Limb) v.getTag();
             }
         });
-        box.addView(limbs);
+        sensorBox.addView(limbs);
         sensorReverse = check("手机倒装（顶端朝肩 / 髋）", false);
-        box.addView(sensorReverse);
+        sensorBox.addView(sensorReverse);
         sensorStatus = note("传感器：未开始");
-        box.addView(sensorStatus);
-        sensorBtn = button("开始校准 + 采集（单设备传感器）");
+        sensorBox.addView(sensorStatus);
+        sensorBtn = button("开始校准 + 采集");
         sensorBtn.setOnClickListener(v -> {
-            if (sensorRunning) {
-                stopSensorAndGenerate();
-            } else {
-                startSensor();
-            }
+            if (sensorRunning) stopSensorAndGenerate();
+            else startSensor();
         });
-        box.addView(sensorBtn);
-
-        // 自检：不装相机也能验证"模型能不能加载、能不能推理"，
-        // 纯色图在 IMAGE 模式跑一次真实推理，结果直接打在页面上。
-        Button selfTest = button("模型自检（不用相机）");
-        selfTest.setOnClickListener(v -> {
-            status.setText("自检中（加载模型 + 一次推理）…");
-            new Thread(() -> {
-                String r = new PoseCaptureBridge().selfTest(this);
-                ui.post(() -> status.setText(r));
-            }, "mocap-selftest").start();
+        sensorBox.addView(sensorBtn);
+        Button sensorToggle = button("展开传感器采集");
+        sensorToggle.setOnClickListener(v -> {
+            boolean show = sensorBox.getVisibility() != View.VISIBLE;
+            sensorBox.setVisibility(show ? View.VISIBLE : View.GONE);
+            sensorToggle.setText(show ? "收起传感器采集" : "展开传感器采集");
         });
-        box.addView(selfTest);
+        sensorCard.addView(sensorToggle);
+        sensorCard.addView(sensorBox);
+        box.addView(sensorCard);
 
-        Button open = button("打开输出目录");
-        open.setOnClickListener(v -> openOutputDir());
-        box.addView(open);
+        // 3. 生成设置：默认收起。
+        LinearLayout settingsCard = panel();
+        settingsCard.addView(title("生成设置"));
+        LinearLayout settingsBox = new LinearLayout(this);
+        settingsBox.setOrientation(LinearLayout.VERTICAL);
+        settingsBox.setVisibility(View.GONE);
+        cbRoot = check("跳跃位移写进 body.position", pref(K_JUMP, true));
+        cbFingers = check("手指细分（手掌 + 五指）", pref(K_FINGER, true));
+        cbUltra = check("超高精度（逐帧 / 3 位小数）", pref(K_ULTRA, true));
+        cbRoot.setOnCheckedChangeListener((b, on) -> savePref(K_JUMP, on));
+        cbFingers.setOnCheckedChangeListener((b, on) -> savePref(K_FINGER, on));
+        cbUltra.setOnCheckedChangeListener((b, on) -> savePref(K_ULTRA, on));
+        settingsBox.addView(cbRoot);
+        settingsBox.addView(cbFingers);
+        settingsBox.addView(cbUltra);
+        cbSmooth = check("平滑插值（catmullrom）", pref(K_SMOOTH, true));
+        cbOverride = check("覆盖前序动画", pref(K_OVERRIDE, true));
+        cbHold = check("不循环时保持末帧", pref(K_HOLD, true));
+        cbSmooth.setOnCheckedChangeListener((b, on) -> savePref(K_SMOOTH, on));
+        cbOverride.setOnCheckedChangeListener((b, on) -> savePref(K_OVERRIDE, on));
+        cbHold.setOnCheckedChangeListener((b, on) -> savePref(K_HOLD, on));
+        settingsBox.addView(cbSmooth);
+        settingsBox.addView(cbOverride);
+        settingsBox.addView(cbHold);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -273,13 +272,46 @@ public class MocapActivity extends AppCompatActivity {
         loop.setText("循环");
         loop.setChecked(true);
         row.addView(loop);
-        box.addView(row);
+        settingsBox.addView(row);
+        Button settingsToggle = button("展开生成设置");
+        settingsToggle.setOnClickListener(v -> {
+            boolean show = settingsBox.getVisibility() != View.VISIBLE;
+            settingsBox.setVisibility(show ? View.VISIBLE : View.GONE);
+            settingsToggle.setText(show ? "收起生成设置" : "展开生成设置");
+        });
+        settingsCard.addView(settingsToggle);
+        settingsCard.addView(settingsBox);
+        box.addView(settingsCard);
+
+        Button selfTest = button("模型自检（不用相机）");
+        selfTest.setOnClickListener(v -> {
+            status.setText("自检中（加载模型 + 一次推理）…");
+            new Thread(() -> {
+                String r = new PoseCaptureBridge().selfTest(this);
+                ui.post(() -> status.setText(r));
+            }, "mocap-selftest").start();
+        });
+        box.addView(selfTest);
+        Button open = button("打开输出目录");
+        open.setOnClickListener(v -> openOutputDir());
+        box.addView(open);
 
         status = note("就绪");
         result = note("");
         box.addView(status);
         box.addView(result);
         return box;
+    }
+
+    private LinearLayout panel() {
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setPadding(dp(14), dp(12), dp(14), dp(12));
+        p.setBackgroundColor(0x14FFFFFF);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = dp(10);
+        p.setLayoutParams(lp);
+        return p;
     }
 
     // ------------------------------------------------------------------ 单设备传感器动捕

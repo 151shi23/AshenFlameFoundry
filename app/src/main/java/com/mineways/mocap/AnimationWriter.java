@@ -131,7 +131,7 @@ public final class AnimationWriter {
             if (pos != null) b.put("position", pos);
             Object sc = channel(st, st.scales, name, "scale");
             if (sc != null) b.put("scale", sc);
-            if (!b.isEmpty()) bones.put(name, b);
+            if (!b.isEmpty()) bones.put(BoneNames.canonical(name), b);
         }
         if (!bones.isEmpty()) anim.put("bones", bones);
         else anim.put("bones", new LinkedHashMap<String, Object>());
@@ -195,7 +195,8 @@ public final class AnimationWriter {
             PoseSolver.Frame f = frames.get(idx);
             Map<String, Object> bones = new LinkedHashMap<String, Object>();
             for (Map.Entry<String, double[]> e : f.rotDeg.entrySet())
-                bones.put(e.getKey(), new double[]{r2(e.getValue()[0]), r2(e.getValue()[1]), r2(e.getValue()[2])});
+                bones.put(BoneNames.canonical(e.getKey()),
+                        new double[]{r2(e.getValue()[0]), r2(e.getValue()[1]), r2(e.getValue()[2])});
             Map<String, Object> pose = new LinkedHashMap<String, Object>();
             pose.put("t", MiniJson.fmt(f.tMs / 1000.0));
             pose.put("entity_yaw", MiniJson.fmt(f.entityYawDeg));
