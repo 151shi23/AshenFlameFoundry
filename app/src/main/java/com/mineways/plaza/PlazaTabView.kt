@@ -156,7 +156,18 @@ private fun PlazaTabScreen(context: Context) {
             item {
                 Header(
                     onRefresh = { reload++ },
-                    onLibrary = { showLibrary = true }
+                    onLibrary = { showLibrary = true },
+                    onSubmit = {
+                        try {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(PlazaFlags.submitUrl())
+                                )
+                            )
+                        } catch (_: Throwable) {
+                        }
+                    }
                 )
             }
             item {
@@ -296,12 +307,13 @@ private fun PlazaTabScreen(context: Context) {
 }
 
 @Composable
-private fun Header(onRefresh: () -> Unit, onLibrary: () -> Unit) {
+private fun Header(onRefresh: () -> Unit, onLibrary: () -> Unit, onSubmit: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("资源广场", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text("官方精选 · 每周更新", color = Color(0x99FFFFFF), fontSize = 11.sp)
         }
+        TextButton(onClick = onSubmit) { Text("投稿", color = Color(0xCCFFFFFF), fontSize = 12.sp) }
         TextButton(onClick = onRefresh) { Text("刷新", color = Color(0xCCFFFFFF), fontSize = 12.sp) }
         TextButton(onClick = onLibrary) { Text("管家", color = Color(0xCCFFFFFF), fontSize = 12.sp) }
     }
