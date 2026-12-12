@@ -412,7 +412,7 @@ public final class AnimJson {
                     if (!known) b.put(e.getKey(), e.getValue());
                 }
             }
-            if (!b.isEmpty()) bones.put(name, b);
+            if (!b.isEmpty()) bones.put(BoneNames.canonical(name), b);
         }
         if (!bones.isEmpty()) anim.put("bones", bones);
 

@@ -79,7 +79,7 @@ public class SocialRedirectActivity extends AppCompatActivity {
         back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                finish();
+                com.mineways.ui.MwSharedView.finish(SocialRedirectActivity.this);
             }
         });
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
@@ -100,7 +100,7 @@ public class SocialRedirectActivity extends AppCompatActivity {
         main.postDelayed(new Runnable() {
             @Override
             public void run() {
-                finish();
+                com.mineways.ui.MwSharedView.finish(SocialRedirectActivity.this);
             }
         }, delayMs);
     }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        GATE 开关：授权链路（XAL）三个组件由 android:enabled 引用本值。
+        原值 false 使 Android 9 及以下设备的登录组件被系统禁用，
+        点击登录后直接 ActivityNotFoundException（表现为「点登录没反应」）。
+        登录组件只依赖 DEX 内的 XAL 类与 :game 进程，不依赖任何 Android 10+ 特性，
+        因此全版本启用。values-v29 亦为 true，两处保持一致。
+    -->
+    <bool name="magicloader_supported">true</bool>
+</resources>

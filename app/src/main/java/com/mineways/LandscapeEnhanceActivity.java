@@ -726,7 +726,15 @@ public class LandscapeEnhanceActivity extends AppCompatActivity {
             Pipeline p = new Pipeline();
             p.style = style;
             p.goldenStrength = golden;
-            Pipeline.Result r = p.enhance(image);
+            com.mineways.perf.PerfProbe.begin("landscape.enhance");
+            Pipeline.Result r;
+            try {
+                r = p.enhance(image);
+            } finally {
+                com.mineways.perf.PerfProbe.end("landscape.enhance");
+            }
+            com.mineways.perf.PerfProbe.count("landscape.pixels",
+                    (long) r.output.width * r.output.height);
             final Bitmap out = AndroidLandscapeCodec.encode(r.output);
             AndroidWatermark.apply(out, wm, wmCfg);
             File jpg = writeJpeg(out, base + "_enhanced.jpg");

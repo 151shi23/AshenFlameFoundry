@@ -301,7 +301,7 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
         for (int i = 0; i < tabRow.getChildCount(); i++) {
             TextView t = (TextView) tabRow.getChildAt(i);
             boolean on = SECTIONS[i][0].equals(section);
-            t.setTextColor(on ? 0xFF000000 : MwViews.TEXT_2);
+            t.setTextColor(on ? MwViews.onAccent() : MwViews.TEXT_2);
             t.setBackground(on ? MwViews.accentFill(this, 8, true)
                     : MwViews.outline(this, 8, MwViews.HAIRLINE));
         }

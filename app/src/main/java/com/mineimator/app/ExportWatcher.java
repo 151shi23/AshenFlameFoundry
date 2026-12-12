@@ -149,6 +149,18 @@ public final class ExportWatcher {
     private void publish(final File f) {
         final String message = MediaPublisher.publish(activity, f);
         final boolean saved = message.startsWith("已保存");
+        // 创作账本：按扩展名区分视频/图片，记成功或失败（一处结算，避免双计）
+        try {
+            String n = f.getName().toLowerCase(java.util.Locale.US);
+            boolean video = n.endsWith(".mp4") || n.endsWith(".mov") || n.endsWith(".mkv")
+                    || n.endsWith(".webm") || n.endsWith(".avi");
+            String kind = !saved ? com.mineways.stats.CreationLedger.K_ERROR
+                    : (video ? com.mineways.stats.CreationLedger.K_EXPORT_VIDEO
+                             : com.mineways.stats.CreationLedger.K_EXPORT_MODEL);
+            com.mineways.stats.CreationLedger.recordResult(activity, kind,
+                    (saved ? "出片入相册 " : "出片入相册失败 ") + f.getName(), saved);
+        } catch (Throwable ignored) {
+        }
         handler.post(new Runnable() {
             @Override
             public void run() {

@@ -35,16 +35,19 @@ class DampedDragAnimation(
     val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
 ) {
 
+    // 弹簧刚度跟随全局动效幅度（主题 motion_scale）：1.5 倍更快落位，0.5 倍更绵。
+    // 数值仍与玄戒上游同源，只是按幅度等比缩放。
+    private val k = com.mineways.ui.MwTokens.motionScaleK
     private val valueAnimationSpec =
-        spring(1f, 1000f, visibilityThreshold)
+        spring(1f, 1000f * k, visibilityThreshold)
     private val velocityAnimationSpec =
-        spring(0.5f, 300f, visibilityThreshold * 10f)
+        spring(0.5f, 300f * k, visibilityThreshold * 10f)
     private val pressProgressAnimationSpec =
-        spring(1f, 1000f, 0.001f)
+        spring(1f, 1000f * k, 0.001f)
     private val scaleXAnimationSpec =
-        spring(0.6f, 250f, 0.001f)
+        spring(0.6f, 250f * k, 0.001f)
     private val scaleYAnimationSpec =
-        spring(0.7f, 250f, 0.001f)
+        spring(0.7f, 250f * k, 0.001f)
 
     private val valueAnimation = Animatable(initialValue, visibilityThreshold)
     private val velocityAnimation = Animatable(0f, 5f)

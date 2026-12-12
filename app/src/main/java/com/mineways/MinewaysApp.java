@@ -27,7 +27,110 @@ import java.io.Writer;
  * 自动复制到系统剪贴板，方便用户直接粘贴反馈。随后继续交给系统默认处理器处理，
  * 不吞掉崩溃本身，保留原有行为。
  */
+/**
+ * 注意：这里刻意<b>不</b>使用 RFIX 的 @ApplicationProxy 注解。
+ *
+ * <p>原版 MagicLoader 的 Application 是 me.nnfyls，没有代理层。RFIX 生成的
+ * MinewaysProxyApplication 会在 attachBaseContext 里替换 ClassLoader，
+ * 导致 :game 进程里 XAL native 的 JNI FindClass 从被替换的 ClassLoader
+ * 解析不到 BrowserLaunchActivity 的方法 —— 签名桥接装在原 ClassLoader 上，
+ * 补丁在线程里失配，登录在进入 Java 层之前就失败（Mushroom）。
+ *
+ * <p>去掉注解后 Manifest 直接指向本类，ClassLoader 与原版一致。
+ * 代价是 RFIX 自动代理不再生效；热修复的增量能力让位于授权链路。
+ */
 public class MinewaysApp extends Application {
+
+    /**
+     * 是否游戏进程（:game）。
+     *
+     * <p>原版 MagicLoader 的 Application 就是 {@code me.nnfyls}（签名伪装类本身），
+     * :game 进程里除了签名桥接之外没有任何宿主初始化。宿主这边挂的是
+     * MinewaysProxyApplication，会在 Application 生命周期里跑云控 / 内存守卫 /
+     * 日志 / WebView 代理 / ActivityLifecycleCallbacks 等一整套东西，这些都可能
+     * 干扰 XAL 的 JNI 初始化和登录页（Mushroom）。因此 :game 进程严格按原版行为：
+     * 只装签名桥接，其余全部跳过。
+     */
+    private static boolean isGameProcess() {
+        try {
+            String pn = android.app.Application.getProcessName(); // API 28+
+            if (pn != null && pn.endsWith(":game")) return true;
+        } catch (Throwable ignored) {
+        }
+        try {
+            // API 26/27 兼容：ActivityThread.currentProcessName()
+            Class<?> at = Class.forName("android.app.ActivityThread");
+            String pn = (String) at.getMethod("currentProcessName").invoke(null);
+            if (pn != null && pn.endsWith(":game")) return true;
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        // ── :game 进程的 WebView 数据目录后缀（必须在任何 WebView 使用之前）────────
+        // 宿主主进程在大量界面里用 WebView（Blockbench / AR / 公告 / 预览…），
+        // 而 XAL 的登录页也在 :game 进程里创建 WebView。两个进程共用同一个
+        // WebView 数据目录时，Android 会直接抛：
+        //   RuntimeException: Using WebView from more than one process at once
+        //   with the same data directory is not supported
+        // 表现就是点登录 →「正在查找 Microsoft 服务器」→ 进程闪退。
+        // 原版 MagicLoader 只有 :game 一个进程用 WebView，所以不需要这一步。
+        if (isGameProcess()) {
+            try {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    android.webkit.WebView.setDataDirectorySuffix("game");
+                }
+                Log.i("MwXal", ":game 进程：WebView 数据目录后缀已设为 game");
+            } catch (Throwable t) {
+                Log.w("MwXal", ":game 进程设置 WebView 数据目录后缀失败", t);
+            }
+            // 基线探针：此刻游戏 APK 的 dex 还没进 pathList，只导路径不装载类。
+            // 用来对比「装载前后」dex 路径有没有真的加上游戏那一项。
+            try {
+                com.mineways.magicloader.GameClassProbe.run(base, "attach", false);
+            } catch (Throwable t) {
+                Log.w("MwProbe", ":game 基线探针失败", t);
+            }
+        }
+
+        // 破解注入开关：files/no_crack_injection 存在时，只走光影/菜单注入，
+        // 不装 me.nnfyls 签名桥接 —— 游戏以官方身份走自己的 XAL 登录。
+        // 用文件而不是 SharedPreferences：此刻 Application 还没 attach，
+        // 偏好读不到，但 getFilesDir() 可用。
+        boolean skipCrack = false;
+        try {
+            skipCrack = new java.io.File(base.getFilesDir(), "no_crack_injection").exists();
+        } catch (Throwable t) {
+            Log.w("MinewaysGlobalError", "读取破解注入标记失败，按开启处理", t);
+        }
+        if (!skipCrack) {
+            // 身份对齐（GC）桥接必须在任何组件创建前、且在所有 Android 版本上完成。
+            // me.nnfyls 的 static{} -> killPM() 依赖 Parcelable.Creator 替换 + 反射清缓存，
+            // 这些机制在 API 21+ 全部可用；原先的 SDK_INT>=29 门槛会让 Android 9 及以下
+            // 完全跳过签名伪装，导致授权链路能打开登录页但账号校验不通过。
+            try {
+                Class.forName("me.nnfyls");
+            } catch (Throwable t) {
+                Log.w("MinewaysGlobalError", "MagicLoader signature bridge init failed", t);
+            }
+        } else {
+            Log.i("MwXal", "破解注入已关闭：跳过 me.nnfyls 签名桥接（保留光影/菜单）");
+        }
+        super.attachBaseContext(base);
+        if (isGameProcess()) {
+            Log.i("MwXal", ":game 进程：仅装载签名桥接，跳过宿主 Application 初始化");
+            return;
+        }
+        // 已移除 @ApplicationProxy，代理层不存在，RFIX 的补丁加载不能在这里走。
+        // 保留调用但它内部会因缺少代理而安全跳过；用 try 包住避免影响启动。
+        try {
+            com.mineways.hotfix.ShiplyHotfix.init(this);
+        } catch (Throwable t) {
+            Log.w("MinewaysGlobalError", "RFIX init skipped (no proxy)", t);
+        }
+    }
 
     private static final String TAG = "MinewaysGlobalError";
     private static final String CLIP_LABEL = "MinewaysError";
@@ -57,6 +160,23 @@ public class MinewaysApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+
+        // :game 进程对齐原版：原版 Application=me.nnfyls，没有任何宿主初始化。
+        // 云控 / 内存守卫 / 日志 / WebView 代理 / 生命周期回调在这里全部不装。
+        if (isGameProcess()) {
+            // 崩溃栈落盘：:game 进程不装宿主那一整套初始化，但异常必须留下证据，
+            // 否则登录闪退只能靠猜。写到 files/blender/last_crash.txt，
+            // 启动器的「查看上次崩溃」读的就是这个文件。
+            installCrashRecorder();
+            Log.i("MwXal", ":game 进程：跳过宿主 onCreate 初始化（与原版 MagicLoader 一致）");
+            return;
+        }
+
+        // 金标联盟（ITGSA）公平运行内存机制：系统 TRIM / KILL 广播，越早注册越不会漏
+        com.mineways.ItgsaMemoryGuard.install(this);
+
+        // 创作账本历史回填：把已有的启动次数/聊天时间戳/广场下载等折算成估算种子（只跑一次，后台线程）
+        try { com.mineways.stats.LedgerBackfill.runOnce(this); } catch (Throwable ignored) {}
 
         /*
          * 先把功能清单登记进门面，再启动云端配置。顺序反过来的话，解析器面对一张空清单，
@@ -184,9 +304,25 @@ public class MinewaysApp extends Application {
         });
     }
 
+    /**
+     * :game 进程专用的崩溃记录器。
+     *
+     * <p>只落盘，不弹 Toast / 不写剪贴板（游戏进程弹提示会盖在游戏画面上），
+     * 其余行为原样透传给系统默认处理器，保持崩溃对话框与进程退出不变。
+     */
+    private void installCrashRecorder() {
+        final Thread.UncaughtExceptionHandler def =
+                Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
+            writeCrashToFile(throwable, thread);
+            if (def != null) {
+                def.uncaughtException(thread, throwable);
+            }
+        });
+    }
+
     /** 闪退日志落盘位置（Blender 页有「查看上次崩溃」按钮读它）。 */
-    public static java.io.File crashFile(Context c) {
-        final java.io.File dir = new java.io.File(c.getFilesDir(), "blender");
+    public static java.io.File crashFile(Context c) {        final java.io.File dir = new java.io.File(c.getFilesDir(), "blender");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         return new java.io.File(dir, "last_crash.txt");

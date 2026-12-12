@@ -350,7 +350,7 @@ public class FourDGenActivity extends AppCompatActivity {
                     String m = t.getMessage();
                     if (m != null && m.contains("已取消")) {
                         Toast.makeText(this, "已取消下载", Toast.LENGTH_SHORT).show();
-                        finish();
+                        com.mineways.ui.MwSharedView.finish(this);
                     } else {
                         showError("下载失败", m);
                     }

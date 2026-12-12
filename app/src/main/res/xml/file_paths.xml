@@ -5,17 +5,31 @@
     <!-- 应用外部专属目录：导出 OBJ 与转换输出的世界都放在这里 -->
     <external-files-path name="exports" path="exports/" />
     <external-files-path name="converted" path="converted/" />
+    <!-- 格式转换产物：Android/data/<pkg>/files/convert/（分享/导出） -->
+    <external-files-path name="convert" path="convert/" />
+    <files-path name="convert_files" path="convert/" />
     <!-- 文件修复产物（可分享 / 导出） -->
     <external-files-path name="repair" path="repair/" />
+    <!-- 稀疏文件制作器产物（分享用） -->
+    <external-files-path name="sparse" path="sparse/" />
+    <!-- 主题二维码图片（分享用） -->
+    <external-files-path name="skin" path="skin/" />
+    <files-path name="skin_files" path="skin/" />
     <!-- YSM 解密产物与 zip 分享 -->
     <external-files-path name="ysm" path="ysm/" />
     <files-path name="ysm_files" path="ysm/" />
     <external-files-path name="plaza" path="plaza/" />
     <files-path name="plaza_files" path="plaza/" />
+    <!-- 开源商店：下载的 APK（安装 / 分享） -->
+    <external-files-path name="komi" path="komi/" />
+    <files-path name="komi_files" path="komi/" />
     <!-- 日志诊断报告（可分享 / 导出） -->
     <external-files-path name="logan" path="logan/" />
     <!-- 剪辑标识清除产物 -->
     <external-files-path name="scrub" path="scrub/" />
     <!-- Mine-imator 工作室产物：引擎写在应用私有 files 目录里，分享/打开要走 FileProvider -->
     <files-path name="mim_files" path="./" />
+    <!-- MagicLoader：游戏库、光影包与预览缓存 -->
+    <cache-path name="magic_cache" path="magic/" />
+    <external-files-path name="magic_games" path="games/com.mojang/" />
 </paths>

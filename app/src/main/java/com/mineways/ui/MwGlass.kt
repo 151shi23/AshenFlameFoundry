@@ -215,37 +215,8 @@ fun Modifier.glass(
     )
 }
 
-/**
- * 一屏一次的入场编排：错峰 40ms、只动 transform/opacity，总时长封顶 ~360ms。
- *
- * `play` 由调用方给**一次性门控**：瀑布流里 `remember { Animatable(...) }` 会随着条目滚出
- * 可视区而被销毁重建，不门控就成了"每滚一次重播一次入场" —— 那正是 Hallmark 清单里的
- * animate-on-scroll on everything（"the page never settles"）。只让首屏前几格播一次，
- * 之后进来的和回炉的一律直接是终态。
- */
-@Composable
-fun rememberMwEnter(order: Int, tier: MwTier, reduced: Boolean, play: Boolean = true): Modifier {
-    val animate = play && tier != MwTier.FLAT && !reduced
-    val shift = remember { Animatable(if (animate) 10f else 0f) }
-    val fade = remember { Animatable(if (animate) 0f else 1f) }
-    val capped = order.coerceAtMost(9)
-    androidx.compose.runtime.LaunchedEffect(capped, animate) {
-        if (!animate) {
-            shift.snapTo(0f)
-            fade.snapTo(1f)
-            return@LaunchedEffect
-        }
-        kotlinx.coroutines.delay((capped * 40).toLong())
-        kotlinx.coroutines.coroutineScope {
-            launch { shift.animateTo(0f, MwGlass.Press) }
-            launch { fade.animateTo(1f, MwGlass.Press) }
-        }
-    }
-    return Modifier.graphicsLayer {
-        alpha = fade.value
-        translationY = shift.value
-    }
-}
+// 旧的第二份 rememberMwEnter 已删除：单一入口统一在 MwHome.rememberMwEnter，
+// 避免「同一套入场两处实现、改一处漏一处」。
 
 /** 一张可按压的液态玻璃卡。backdrop 一定要传**不含自己**的那一层（循环绘制会 SIGSEGV）。 */
 @Composable

@@ -15,9 +15,7 @@
         android:id="@+id/preview_toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSurface"
-        app:title="@string/preview_title"
-        app:titleTextColor="?attr/colorOnSurface" />
+        android:background="?attr/colorSurface" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -45,10 +43,18 @@
             android:layout_gravity="bottom"
             android:background="#CC000000"
             android:padding="8dp"
-            android:text="@string/preview_loading"
             android:textColor="#E8EAED"
             android:textSize="12sp"
             android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_preview_ar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="10dp"
+            android:minHeight="42dp"
+            android:textSize="12sp" />
     </FrameLayout>
 
     <LinearLayout
@@ -63,7 +69,6 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:minHeight="46dp"
-            android:text="@string/preview_pick"
             android:textSize="12sp" />
 
         <com.google.android.material.button.MaterialButton
@@ -74,7 +79,6 @@
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:minHeight="46dp"
-            android:text="@string/preview_reload"
             android:textSize="12sp" />
 
         <com.google.android.material.button.MaterialButton
@@ -85,7 +89,6 @@
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:minHeight="46dp"
-            android:text="@string/preview_diag"
             android:textSize="12sp" />
 
         <com.google.android.material.button.MaterialButton
@@ -96,7 +99,6 @@
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:minHeight="46dp"
-            android:text="@string/preview_close"
             android:textSize="12sp" />
     </LinearLayout>
 </LinearLayout>

@@ -85,6 +85,9 @@ if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
         "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
 endif()
 
+
+
+
 # ---------------------------------------------------------------------------
 # 格式转换内核 fmtconv（新工具「格式转换」用）
 #   模型：Assimp（BSD-3-Clause）—— FetchContent 拉取；只编需要的导入/导出器控体积
@@ -92,6 +95,14 @@ endif()
 #   图片：stb_image / stb_image_write（公有领域，已并入 third_party/stb）
 # ---------------------------------------------------------------------------
 include(FetchContent)
+
+# 离线构建：允许用本机已缓存的源码目录替代 FetchContent 的 git 克隆（GitHub 连不上时用）
+if(DEFINED ENV{FETCHCONTENT_SOURCE_DIR_ASSIMP} AND NOT "$ENV{FETCHCONTENT_SOURCE_DIR_ASSIMP}" STREQUAL "")
+    set(FETCHCONTENT_SOURCE_DIR_ASSIMP "$ENV{FETCHCONTENT_SOURCE_DIR_ASSIMP}" CACHE PATH "" FORCE)
+endif()
+if(DEFINED ENV{FETCHCONTENT_SOURCE_DIR_ZSTD} AND NOT "$ENV{FETCHCONTENT_SOURCE_DIR_ZSTD}" STREQUAL "")
+    set(FETCHCONTENT_SOURCE_DIR_ZSTD "$ENV{FETCHCONTENT_SOURCE_DIR_ZSTD}" CACHE PATH "" FORCE)
+endif()
 
 # Assimp 用【静态库】链进 fmtconv.so：这样只出一个 .so、打包时能被 strip、体积可控
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)

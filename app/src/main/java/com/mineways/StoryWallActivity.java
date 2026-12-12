@@ -101,7 +101,7 @@ public class StoryWallActivity extends Activity {
         back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                finish();
+                com.mineways.ui.MwSharedView.finish(StoryWallActivity.this);
             }
         });
         bar.addView(back, new LinearLayout.LayoutParams(dp(40), dp(40)));

@@ -86,6 +86,7 @@ public final class OpenInbox {
         if (n.endsWith(".animation.json")) {
             return "animation.json";
         }
+        }
         int dot = n.lastIndexOf('.');
         return dot >= 0 && dot < n.length() - 1 ? n.substring(dot + 1) : "";
     }

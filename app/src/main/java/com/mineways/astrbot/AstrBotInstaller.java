@@ -14,6 +14,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -655,14 +656,61 @@ public final class AstrBotInstaller {
     }
 
     /**
-     * 内置插件：把 APK assets/astrbot/plugins.zip 展开到 AstrBot 的 data/ 下。
+     * 打开内置插件 zip：优先用 NativePacks 下载到 filesDir 的那份；没有就现场下载；
+     * 最后才回落 APK 自带（调试内置版 / 旧包）。
+     */
+    private static InputStream openPluginsZip(Context app, Progress pr,
+                                              Downloader.Cancel cancel) throws Exception {
+        final File local = com.mineways.assets.NativePacks.file(app, "astrbot-plugins", "plugins.zip");
+        if (local.isFile()) {
+            return new FileInputStream(local);
+        }
+        try {
+            final String[] mirror = new String[1];
+            java.util.List<com.mineways.assets.AssetPacks.Pack> packs =
+                    com.mineways.assets.AssetPacks.fetchManifest(mirror);
+            com.mineways.assets.AssetPacks.Pack pack = null;
+            for (com.mineways.assets.AssetPacks.Pack p : packs) {
+                if ("astrbot-plugins".equals(p.id)) {
+                    pack = p;
+                    break;
+                }
+            }
+            if (pack != null) {
+                pr.onLine("[部署] 下载内置插件包（" + pack.sizeText() + "，一次即可）…");
+                final Downloader.Cancel c = cancel;
+                com.mineways.assets.AssetPacks.install(app, pack,
+                        new com.mineways.assets.AssetPacks.Progress() {
+                            @Override
+                            public void onProgress(String stage, long done, long total) {
+                                if (total > 0) {
+                                    pr.onPercent(95 + (int) (done * 3 / total));
+                                }
+                            }
+
+                            @Override
+                            public boolean isCancelled() {
+                                return c != null && c.isCancelled();
+                            }
+                        });
+                if (local.isFile()) {
+                    return new FileInputStream(local);
+                }
+            }
+        } catch (Throwable t) {
+            pr.onLine("[部署] 插件包下载失败，尝试使用安装包内置副本：" + t.getMessage());
+        }
+        return app.getAssets().open("astrbot/plugins.zip");
+    }
+
+    /**
      * 包内是用户本机在用的七个插件 + 对应 config/*.json（不含 __pycache__ / tests）。
      */
     private static void installPlugins(Context app, Progress pr, Downloader.Cancel cancel) throws Exception {
         final File dest = new File(AstrBotEnv.ubuntu(app), "opt/astrbot/home/data");
         FileUtil.mkdirs(dest);
         int count = 0;
-        try (InputStream in = app.getAssets().open("astrbot/plugins.zip");
+        try (InputStream in = openPluginsZip(app, pr, cancel);
              java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(in)) {
             java.util.zip.ZipEntry e;
             while ((e = zis.getNextEntry()) != null) {

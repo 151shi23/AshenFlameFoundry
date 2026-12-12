@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.MinewaysMobile" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- 原生共享元素转场（B 站同款）。不加这条 makeSceneTransitionAnimation 不生效 -->
+        <item name="android:windowActivityTransitions">true</item>
+        <item name="android:windowContentTransitions">true</item>
+        <!-- 不写这四条，共享元素转场就是 null，框架直接跳过元素动画，只剩窗口动画 -->
+        <item name="android:windowSharedElementEnterTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementExitTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementReturnTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementReenterTransition">@transition/mw_shared</item>
         <item name="colorPrimary">@color/md_theme_primary</item>
         <item name="colorOnPrimary">@color/md_theme_onPrimary</item>
         <item name="colorPrimaryContainer">@color/md_theme_primaryContainer</item>
@@ -9,12 +17,35 @@
         <item name="android:colorBackground">@color/surface</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/onSurface</item>
+        <!-- 不再让 Material3 把 statusBarColor 取成 colorPrimary(#2E7D32)：
+             系统栏全透明 + 窗口全屏，顶部不再有绿条，页面从屏幕最顶开始。 -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:windowSplashScreenBackground">@color/ember_bg</item>
     </style>
     <style name="Theme.MinewaysMobile.Toolbox" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- 工具页主题没继承 Theme.MinewaysMobile，这里单独补一遍；
+             否则普通主题下原生共享元素不生效（新年主题只换色，不改主题） -->
+        <item name="android:windowActivityTransitions">true</item>
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowSharedElementEnterTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementExitTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementReturnTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementReenterTransition">@transition/mw_shared</item>
         <item name="android:windowBackground">@color/ember_bg</item>
-        <item name="android:statusBarColor">@color/ember_bg</item>
-        <item name="android:navigationBarColor">@color/ember_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:windowSplashScreenBackground">@color/ember_bg</item>
         <item name="colorPrimary">@color/ember_amber</item>
         <item name="colorOnPrimary">#1A1205</item>
         <item name="colorSurface">@color/ember_bg</item>
@@ -25,6 +56,19 @@
       就压着一条绿带，页面高度白白少掉 24~48dp。这里让系统栏透明并在窗口层直接全屏，
       Activity 里再用 WindowInsetsController 保持沉浸式（见 OpenCutActivity#goImmersive）。
     -->
+    <!-- 旧 AppCompat 工具页（动作捕捉 / 通用提取 / PhotoCraft）也统一全屏，
+         避免这些页面继续吃 AppCompat 默认的绿色状态栏。 -->
+    <style name="Theme.MinewaysMobile.Fullscreen" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/ember_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+
     <style name="Theme.MinewaysMobile.OpenCut" parent="Theme.MinewaysMobile">
         <item name="android:windowBackground">@color/ember_bg_deep</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

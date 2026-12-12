@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "catalog_version": "2026-11-19.7",
+  "updated_at": "2026-11-19",
+  "repo": "151shi23/MinewaysMobile-Resources",
+  "release_model": "per_resource",
+  "files": [
+    {
+      "name": "items.json",
+      "sha256": "166c7196dc46b8a9ca2e0643ecc6f9bcf084e86a95318e053e16a4c7d8fdc82f",
+      "count": 68
+    },
+    {
+      "name": "creators.json",
+      "sha256": "f34b162d22dc8995d16ce09c2049b632b78516e7497d0b409bc6017d59221aee",
+      "count": 3
+    },
+    {
+      "name": "collections.json",
+      "sha256": "2ccfd564905a3b014e5d823498311b9198b83a18f064ac8275dda2e89b7fa5a2",
+      "count": 0
+    },
+    {
+      "name": "featured.json",
+      "sha256": "c4c5df77097a6e812eb5ebed3968506e8c044b7f44fa5a55a4d3922be5d24d41"
+    },
+    {
+      "name": "rankings.json",
+      "sha256": "6d47570da40cb41f6524fa413becbeb88f0ed11db671d84892ba913439d30973",
+      "count": 1
+    },
+    {
+      "name": "search.json",
+      "sha256": "318545db2a7eafdc34eff75ac6128e1c3207e97ca9300428e0c0999676a70264"
+    }
+  ]
+}

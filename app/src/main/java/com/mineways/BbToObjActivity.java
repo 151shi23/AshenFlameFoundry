@@ -63,9 +63,16 @@ import java.util.zip.ZipOutputStream;
  * 编译用 {@code Codecs.obj.compile()}（它会派发 {@code compile} 事件，载荷里带 mtl 与贴图）。
  * 内核输出的顶点已除以 {@code model_export_scale}（默认 16），本界面按用户选择把 {@code v } 行乘回。
  */
-public class BbToObjActivity extends AppCompatActivity {
+    public class BbToObjActivity extends AppCompatActivity {
 
     private static final String TAG = "BbToObj";
+
+    /** 资源广场「在线预览」：远程 bbmodel 地址。传了它就只预览，不写 Download。 */
+    public static final String EXTRA_PREVIEW_URL = "preview_url";
+    /** 资源广场「在线预览」：用于缓存目录与预览标题的资源名。 */
+    public static final String EXTRA_PREVIEW_NAME = "preview_name";
+    /** 资源广场「在线预览」：资源文件的 SHA-256，作为转换结果缓存键（可缺省）。 */
+    public static final String EXTRA_PREVIEW_KEY = "preview_key";
 
     /** 引擎页地址（WebViewAssetLoader 的虚拟 https 源，同源可直接操作 iframe）。 */
     private static final String ENGINE_URL =
@@ -75,9 +82,9 @@ public class BbToObjActivity extends AppCompatActivity {
     private static final String SUBDIR = "bb转obj";
 
     /** 单次跨桥传/取的分片长度（字符），与 engine.js 的约定一致。 */
-    private static final int CHUNK = 40000;
+    private static final int CHUNK = 160000;
     /** 拉取产物时的分片长度（略小于上传，回程还要过 JSON 转义）。 */
-    private static final int PULL_CHUNK = 60000;
+    private static final int PULL_CHUNK = 160000;
     /** 输入 bbmodel 的大小上限（超过多半是误选，直接拒绝以免 OOM）。 */
     private static final long MAX_INPUT = 32L * 1024 * 1024;
 
@@ -113,6 +120,14 @@ public class BbToObjActivity extends AppCompatActivity {
     private boolean engineReady;
     private boolean readyRequested;
     private boolean busy;
+
+    /** 在线预览：远程地址、输入是否已到手（两个条件都满足就自动开始转换）。 */
+    private boolean previewMode;
+    private String previewUrl;
+    private String previewKey;
+    private boolean previewInputReady;
+    /** 预览时盖住引擎网页的加载层，避免用户看到 Blockbench 界面。 */
+    private android.view.View previewCover;
 
     /** 请求 / 响应：id → 回调。仅主线程访问。 */
     private int reqSeq;
@@ -169,8 +184,38 @@ public class BbToObjActivity extends AppCompatActivity {
         findViewById(R.id.btn_bb_save).setOnClickListener(v -> saveAll());
         findViewById(R.id.btn_bb_share).setOnClickListener(v -> shareZip());
 
+        previewUrl = getIntent().getStringExtra(EXTRA_PREVIEW_URL);
+        if (previewUrl != null && !previewUrl.trim().isEmpty()) {
+            previewMode = true;
+            previewKey = getIntent().getStringExtra(EXTRA_PREVIEW_KEY);
+            if (getSupportActionBar() != null) {
+                getSupportActionBar().setTitle("在线预览");
+            }
+            int[] hide = {R.id.btn_bb_pick, R.id.btn_bb_convert, R.id.btn_bb_save,
+                    R.id.btn_bb_share, R.id.cb_bb_scale};
+            for (int id : hide) {
+                findViewById(id).setVisibility(android.view.View.GONE);
+            }
+            String name = getIntent().getStringExtra(EXTRA_PREVIEW_NAME);
+            sourceName = safe(name == null || name.trim().isEmpty() ? "model" : name);
+            // 命中缓存直接开查看器，连引擎都不启动
+            File cached = previewCacheDir();
+            String cachedObj = cachedObjName(cached);
+            if (cachedObj != null) {
+                startViewer(cached, cachedObj);
+                return;
+            }
+        }
+
         setupWebView();
         updateButtons();
+
+        if (previewMode) {
+            showPreviewCover();
+            downloadPreview();
+            return;
+        }
+
         android.net.Uri open = com.mineways.open.OpenInbox.take(this);
         if (open != null) {
             readInput(open);
@@ -265,6 +310,7 @@ public class BbToObjActivity extends AppCompatActivity {
                 tvStatus.setText(getString(R.string.bb2obj_status_ready, "?", exportScale));
             }
             updateButtons();
+            maybeAutoPreviewConvert();
         });
     }
 
@@ -397,6 +443,255 @@ public class BbToObjActivity extends AppCompatActivity {
         }
     }
 
+    // ------------------------------------------------------------------ 在线预览（资源广场）
+
+    /** 纯色加载层：转换期间完全盖住内置 Blockbench 页面。 */
+    private void showPreviewCover() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(android.graphics.Color.rgb(10, 11, 14));
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setGravity(android.view.Gravity.CENTER);
+        box.addView(new android.widget.ProgressBar(this));
+        android.widget.TextView tip = new android.widget.TextView(this);
+        tip.setText("正在生成 3D 预览…");
+        tip.setTextColor(0xB3FFFFFF);
+        tip.setTextSize(13);
+        tip.setPadding(0, 24, 0, 0);
+        box.addView(tip);
+        root.addView(box, new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER));
+        addContentView(root, new android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+        previewCover = root;
+    }
+
+    private void hidePreviewCover() {
+        if (previewCover != null) {
+            previewCover.setVisibility(android.view.View.GONE);
+        }
+    }
+
+    /** 把远程 bbmodel 读进内存；不落用户目录，成功后与引擎就绪一起触发自动转换。 */
+    private void downloadPreview() {
+        setBusy(true);
+        tvStatus.setText("正在获取远程模型…");
+        new Thread(() -> {
+            String text = null, err = null;
+            try {
+                java.net.HttpURLConnection c =
+                        (java.net.HttpURLConnection) new java.net.URL(previewUrl).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setInstanceFollowRedirects(true);
+                int code = c.getResponseCode();
+                if (code != 200) {
+                    throw new Exception("HTTP " + code);
+                }
+                try (InputStream in = c.getInputStream()) {
+                    int contentLen = c.getContentLength();
+                    final long cLen = contentLen;
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream(
+                            contentLen > 0 && contentLen <= MAX_INPUT ? contentLen : (1 << 16));
+                    byte[] buf = new byte[1 << 20];
+                    long total = 0, lastTick = 0;
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > MAX_INPUT) {
+                            throw new Exception("模型超过 " + (MAX_INPUT / 1024 / 1024) + "MB 上限");
+                        }
+                        bos.write(buf, 0, n);
+                        long now = android.os.SystemClock.uptimeMillis();
+                        if (now - lastTick > 200) {
+                            lastTick = now;
+                            final long got = total;
+                            runOnUiThread(() -> tvStatus.setText(
+                                    "正在获取远程模型 " + mb(got)
+                                            + (cLen > 0 ? (" / " + mb(cLen)) : "")));
+                        }
+                    }
+                    text = new String(bos.toByteArray(), StandardCharsets.UTF_8);
+                }
+                String head = text.substring(0, Math.min(512, text.length())).trim();
+                if (!head.startsWith("{") || !text.contains("\"meta\"")) {
+                    throw new Exception("不是有效的 bbmodel 文件");
+                }
+            } catch (Throwable t) {
+                err = t.getMessage() == null ? String.valueOf(t) : t.getMessage();
+            }
+            final String fText = text, fErr = err;
+            runOnUiThread(() -> {
+                setBusy(false);
+                if (fErr != null) {
+                    hidePreviewCover();
+                    tvStatus.setText("预览失败：" + fErr);
+                    return;
+                }
+                inputText = fText;
+                previewInputReady = true;
+                tvFile.setText("在线预览 · " + sourceName);
+                tvStatus.setText("模型已就绪，正在生成预览…");
+                maybeAutoPreviewConvert();
+            });
+        }).start();
+    }
+
+    /** 引擎与模型都就绪后自动跑一次转换；任一未就绪就等另一个回调再调。 */
+    private void maybeAutoPreviewConvert() {
+        if (previewMode && engineReady && previewInputReady && !busy) {
+            convert();
+        }
+    }
+
+    /** 预览模式：把产物写进应用缓存目录，交给 ObjPreviewActivity 渲染，不写 Download。 */
+    private void openPreview() {
+        try {
+            File dir = previewCacheDir();
+            deleteTree(dir);
+            if (!dir.exists() && !dir.mkdirs()) {
+                throw new Exception("无法创建预览缓存目录");
+            }
+            // 查看器按「与 OBJ 同名的 MTL」找材质（不解析 mtllib），所以两者必须同名，
+            // 否则贴图全部丢失。这里统一用资源名，并同步改写 OBJ 的 mtllib 行。
+            String base = safe(sourceName);
+            String mtlName = base + ".mtl";
+            String objOut = objText.replaceAll("(?m)^mtllib\\s+.*$", "mtllib " + mtlName);
+            writeFile(new File(dir, base + ".obj"), objOut.getBytes(StandardCharsets.UTF_8));
+            for (Map.Entry<String, byte[]> e : textures.entrySet()) {
+                File f = new File(dir, e.getKey());
+                File parent = f.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                    throw new Exception("无法创建贴图目录");
+                }
+                writeFile(f, e.getValue());
+                // Blockbench 的贴图名可能不带扩展名，而 MTL 引用的是 xxx.png；
+                // 补一份同名 .png，浏览器也才能按图片类型解码。
+                String key = f.getName();
+                if (stripExt(key).equals(key)) {
+                    writeFile(new File(f.getParentFile(), key + ".png"), e.getValue());
+                }
+            }
+            if (mtlText != null) {
+                // MTL 里的 map_Kd 与 Blockbench 实际写出的贴图名可能存在扩展名/大小写差异，
+                // 不存在的引用指向已写出的同名文件，避免模型显示成纯色。
+                String aligned = alignMtlTextures(dir, mtlText);
+                writeFile(new File(dir, mtlName), aligned.getBytes(StandardCharsets.UTF_8));
+            }
+            // 写完成标记：下次同一资源（同 SHA-256）直接开查看器，跳过下载与转换
+            writeFile(new File(dir, "preview.ok2"),
+                    (base + ".obj").getBytes(StandardCharsets.UTF_8));
+            setBusy(false);
+            hidePreviewCover();
+            startViewer(dir, base + ".obj");
+        } catch (Throwable t) {
+            setBusy(false);
+            hidePreviewCover();
+            tvStatus.setText("预览失败：" + (t.getMessage() == null ? t : t.getMessage()));
+        }
+    }
+
+    /** 预览缓存目录：优先用资源 SHA-256 作键，缺省退化为 URL 的 SHA-256。 */
+    private File previewCacheDir() {
+        String key = previewKey;
+        if (key == null || !key.matches("[a-f0-9]{64}")) {
+            key = sha256Hex(previewUrl == null ? sourceName : previewUrl);
+        }
+        return new File(getCacheDir(), "plaza-preview/" + key);
+    }
+
+    /** 缓存可用时返回 OBJ 文件名，否则 null。 */
+    private static String cachedObjName(File dir) {
+        File marker = new File(dir, "preview.ok2");
+        if (!marker.isFile()) {
+            return null;
+        }
+        try (java.io.FileInputStream in = new java.io.FileInputStream(marker)) {
+            byte[] b = new byte[(int) marker.length()];
+            int n = in.read(b);
+            String name = n <= 0 ? "" : new String(b, 0, n, StandardCharsets.UTF_8).trim();
+            return name.isEmpty() || !new File(dir, name).isFile() ? null : name;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void startViewer(File dir, String objName) {
+        Intent i = new Intent(this, ObjPreviewActivity.class);
+        i.putExtra(ObjPreviewActivity.EXTRA_MODEL_DIR, dir.getAbsolutePath());
+        i.putExtra(ObjPreviewActivity.EXTRA_OBJ_NAME, objName);
+        i.putExtra(ObjPreviewActivity.EXTRA_LABEL, "资源广场预览");
+        startActivity(i);
+        com.mineways.ui.MwSharedView.finish(this);
+    }
+
+    private static String mb(long bytes) {
+        return String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0);
+    }
+
+    private static String sha256Hex(String s) {        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(s.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(d.length * 2);
+            for (byte x : d) {
+                sb.append(Character.forDigit((x >> 4) & 0xF, 16))
+                        .append(Character.forDigit(x & 0xF, 16));
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            return Integer.toHexString(String.valueOf(s).hashCode());
+        }
+    }
+
+    private static void writeFile(File f, byte[] data) throws Exception {
+        try (FileOutputStream fo = new FileOutputStream(f)) {
+            fo.write(data);
+        }
+    }
+
+    /** 让 MTL 的贴图引用指向实际存在的文件（同目录、忽略扩展名与大小写）。 */
+    private static String alignMtlTextures(File dir, String mtl) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?mi)^(\\s*(?:map_\\w+|bump|norm|disp|decal)\\s+)(.+)$")
+                .matcher(mtl);
+        String[] kids = dir.list();
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String ref = m.group(2).trim().replace('\\', '/');
+            String name = ref.substring(ref.lastIndexOf('/') + 1);
+            String out = m.group(1) + ref;
+            if (!name.isEmpty() && !new File(dir, name).exists() && kids != null) {
+                String want = stripExt(name);
+                for (String k : kids) {
+                    if (stripExt(k).equalsIgnoreCase(want)) {
+                        out = m.group(1) + k;
+                        break;
+                    }
+                }
+            }
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(out));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static void deleteTree(File f) {
+        if (f == null || !f.exists()) {
+            return;
+        }
+        File[] kids = f.listFiles();
+        if (kids != null) {
+            for (File k : kids) {
+                deleteTree(k);
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+    }
+
     // ------------------------------------------------------------------ 转换
 
     private void convert() {
@@ -428,6 +723,10 @@ public class BbToObjActivity extends AppCompatActivity {
             }
             evalRaw("BBEngine.appendLoad(" + JSONObject.quote(text.substring(off, end)) + ")");
             off = end;
+        }
+        if (previewMode) {
+            // 大模型已全部送进引擎，尽快释放 Java 侧副本，降低 GC 抖动
+            inputText = null;
         }
         call("endLoad", (ok, value) -> {
             if (!ok) {
@@ -556,6 +855,10 @@ public class BbToObjActivity extends AppCompatActivity {
         setBusy(false);
         if (objText == null || objText.isEmpty()) {
             tvStatus.setText(getString(R.string.bb2obj_status_failed, "OBJ 内容为空"));
+            return;
+        }
+        if (previewMode) {
+            openPreview();
             return;
         }
         hasResult = true;

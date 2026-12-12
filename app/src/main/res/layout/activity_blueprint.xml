@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 蓝图中心：WebView 承载内嵌的导入/预览前端（assets/blueprint/）。
+     网页自己带完整的标题栏与导入按钮，所以这里不再放 MaterialToolbar ——
+     否则会出现两层标题，而且原生 toolbar 的配色和网页的纯黑工作台对不上。
+     返回键由 BlueprintActivity 的 OnBackPressedCallback 处理。
+     注意：WebView 必须保留真实尺寸，0 尺寸会导致 WebGL 上下文创建失败。 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <WebView
+        android:id="@+id/blueprint_webview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF000000" />
+
+    <!-- WebGL 首帧之前的遮罩，避免用户看到一片纯黑以为卡死 -->
+    <LinearLayout
+        android:id="@+id/blueprint_loading"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF000000"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <ProgressBar
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:indeterminate="true" />
+
+        <TextView
+            android:id="@+id/blueprint_loading_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:textColor="#FF9AA4B5"
+            android:textSize="13sp" />
+    </LinearLayout>
+</FrameLayout>

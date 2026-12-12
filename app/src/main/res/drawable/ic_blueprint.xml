@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- 等轴测立方体线框：三条内部棱表示「可以拆开看里面」，对应预览与切片两层能力 -->
+    <path android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.7"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M12,2.8 L21,7.9 L21,16.4 L12,21.5 L3,16.4 L3,7.9 Z" />
+    <path android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.7"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M3,7.9 L12,13 L21,7.9 M12,13 L12,21.5" />
+</vector>

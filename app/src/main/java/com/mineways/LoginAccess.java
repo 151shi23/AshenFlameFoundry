@@ -65,7 +65,7 @@ public final class LoginAccess {
      *
      * <p>三层来源，按「谁说了都算但踢人最大」的顺序叠：
      * ① 云端显式 {@code WL drop}（不写 list= 的那份）是全局踢人，命中就直接否；
-     * ② 包内出厂名单只兜论坛档（Google / 微软的名单只能云控下发）；
+     * ② 包内出厂名单只兜论坛档（Google / 酷狗的名单只能云控下发）；
      * ③ 云端分档名单：共享名单四档通吃，各档名单只管自己那一档。
      */
     public static boolean hitsList(Context c, String scope) {

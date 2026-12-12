@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 角色皮肤工作室：WebView 承载内嵌的 SkinCrafter（eheikes/mc-skin-editor，Apache-2.0）。
+     编辑器自身已有完整的工具栏 / 调色板 / 3D 视口，本页只提供宿主壳：
+     保存由网页的 Export 按钮经 MwSkinHost 桥回到原生落盘，导入走 onShowFileChooser。
+     注意：WebView 必须保留真实尺寸，0 尺寸会导致 WebGL 上下文创建失败。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF16171A"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/skin_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="#FF202225"
+        app:titleTextColor="#FFE8EBF2"
+        app:subtitleTextColor="#FF9AA4B5" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/skin_webview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#FF16171A" />
+
+        <!-- WebGL 首帧之前的遮罩，避免用户看到一片纯色以为是白屏 -->
+        <LinearLayout
+            android:id="@+id/skin_loading"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#FF16171A"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ProgressBar
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:indeterminate="true" />
+
+            <TextView
+                android:id="@+id/skin_loading_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:textColor="#FF9AA4B5"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

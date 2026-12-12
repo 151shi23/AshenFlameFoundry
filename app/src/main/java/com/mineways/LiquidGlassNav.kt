@@ -12,6 +12,7 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.mineways.glass.GlassBottomBar
@@ -49,6 +51,18 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
     private val accentColor = mutableIntStateOf(0xFFD9603A.toInt())
     private val dimColor = mutableIntStateOf(0xFF5C6268.toInt())
     private val selectedIndex = mutableIntStateOf(0)
+    /** 0=图标+文字，1=仅图标，2=仅文字。 */
+    private val labelMode = mutableIntStateOf(0)
+    /** 玻璃浓度（0..0.30），来自主题 surface_alpha。 */
+    private val surfaceAlpha = mutableFloatStateOf(0.10f)
+    /** 快照兜底色，来自主题页面底色 —— 采样落空时不再透出固定深蓝黑。 */
+    private val sceneColor = mutableIntStateOf(0xFF07080D.toInt())
+    /** 玻璃色调（0 = 中性）。 */
+    private val glassTint = mutableIntStateOf(0)
+    /** 导航尺寸（dp / 0.1sp），由主题滑块灌入。 */
+    private val navHeight = mutableIntStateOf(64)
+    private val navIconSize = mutableIntStateOf(22)
+    private val navLabelSize = mutableIntStateOf(100)
     private val composeView = ComposeView(context)
     private val controller = GlassNavController()
     private var onTabSelectedListener: OnTabSelectedListener? = null
@@ -111,6 +125,14 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
                 dimColor = Color(dimColor.intValue),
                 onSelect = { index -> onTabSelectedListener?.onTabSelected(index) },
                 controller = controller,
+                labelMode = labelMode.intValue,
+                barHeight = navHeight.intValue.dp,
+                iconSize = navIconSize.intValue.dp,
+                labelSize = (navLabelSize.intValue / 10f).sp,
+                surfaceAlpha = surfaceAlpha.floatValue,
+                sceneColor = Color(sceneColor.intValue),
+                tintColor = if (glassTint.intValue == 0) Color.Transparent
+                        else Color(glassTint.intValue),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
@@ -140,6 +162,45 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
     fun setColors(accent: Int, dim: Int) {
         accentColor.intValue = accent
         dimColor.intValue = dim
+    }
+
+    /** 0=图标+文字，1=仅图标，2=仅文字。 */
+    fun setLabelMode(mode: Int) {
+        labelMode.intValue = mode.coerceIn(0, 2)
+    }
+
+    /**
+     * 玻璃浓度 + 采样兜底色。
+     *
+     * @param alphaPercent 主题里的 surface_alpha（0..30，按百分比）。
+     * @param scene        页面底色。以前兜底写死 #07080D，浓度一调高就整条发黑；
+     *                     改成跟随页面底色后，玻璃再实也是「同一块背景的加深」。
+     */
+    fun setGlass(alphaPercent: Int, scene: Int) {
+        setGlass(alphaPercent, scene, 0)
+    }
+
+    /**
+     * 玻璃浓度 + 采样兜底色 + 色调。
+     *
+     * @param tint 0 = 中性白纱；给 ARGB 就按 18% 掺进白纱（冷/暖两档由主题决定）。
+     */
+    fun setGlass(alphaPercent: Int, scene: Int, tint: Int) {
+        surfaceAlpha.floatValue = (alphaPercent.coerceIn(0, 30) / 100f)
+        sceneColor.intValue = scene
+        glassTint.intValue = tint
+        composeView.invalidate()
+    }
+
+    /**
+     * 导航尺寸：栏高 56–88dp、图标 16–30dp、文字 9–14sp（末项按 0.1sp 传）。
+     * 改完立即重画；页面底距由 addOnLayoutChangeListener 自动跟栏高走。
+     */
+    fun setSizes(height: Int, icon: Int, label: Int) {
+        navHeight.intValue = height.coerceIn(56, 88)
+        navIconSize.intValue = icon.coerceIn(16, 30)
+        navLabelSize.intValue = label.coerceIn(90, 140)
+        composeView.invalidate()
     }
 
     /** 兼容旧调用：只给强调色。 */
@@ -309,9 +370,9 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
                 bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
                 backdropBitmap = bitmap
             }
-            // 先铺场景最底色再画内容：源视图某处没画到（透明）时，玻璃采到的是深蓝黑，
-            // 不是 alpha=0 的死黑 —— 那正是"导航栏周围一圈黑框"的另一半原因。
-            bitmap.eraseColor(0xFF07080D.toInt())
+            // 先铺场景最底色再画内容：源视图某处没画到（透明）时，玻璃采到的是页面底色，
+            // 不是固定深蓝黑 —— 那正是「浓度一调高，导航栏发黑」的根因。
+            bitmap.eraseColor(sceneColor.intValue or 0xFF000000.toInt())
             val canvas = Canvas(bitmap)
             canvas.scale(SNAPSHOT_SCALE, SNAPSHOT_SCALE)
             canvas.translate(

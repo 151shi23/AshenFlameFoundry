@@ -100,7 +100,7 @@ interface MwUiHost {
         /** 动作号是 Java 与 Compose 之间的枚举，加新的只在这两处加。 */
         const val ACTION_OPEN_ITEM = 1        // 打开通道里的条目（走 Java 原有放行次序）
         const val ACTION_REFRESH = 2          // 立即刷新云端配置
-        const val ACTION_LOGIN = 3            // 统一登录入口（论坛 / Google / 微软 都在这一个面板里）
+        const val ACTION_LOGIN = 3            // 统一登录入口（论坛 / Google / 酷狗 都在这一个面板里）
         const val ACTION_JOIN = 6             // 加入社群（QQ 群）
         const val ACTION_REPO = 7             // 打开仓库页
         const val ACTION_OPEN_URL = 8         // 打开 cell 自带 url
@@ -121,6 +121,18 @@ interface MwUiHost {
         /** 关于页「设置分享」：导出 / 导入分享码。 */
         const val ACTION_SHARE_EXPORT = 15
         const val ACTION_SHARE_IMPORT = 16
+
+        /** 关于页「创作足迹」：打开年度报告全屏页。 */
+        const val ACTION_REPORT = 17
+
+        /** 关于页「个性化 → 界面与主题」。 */
+        const val ACTION_SKIN = 18
+
+        /** 关于页「个性化 → 恢复默认界面」：清主题，回出厂配色。 */
+        const val ACTION_SKIN_RESET = 20
+
+        /** 关于页「诊断与日志」：AppLog.bundle 全量日志，可复制/分享。 */
+        const val ACTION_LOG = 21
     }
 
     /** 界面参数（云控可覆盖）。 */

@@ -40,6 +40,7 @@ the one shipped in the upstream project and/or in the file headers listed below.
 | Backdrop · shapes（液态玻璃 UI 库，Kotlin Multiplatform） | Gradle 依赖 `io.github.kyant0:backdrop:2.0.0` + `io.github.kyant0:shapes:1.2.0` | Kyant0/AndroidLiquidGlass | **Apache-2.0**（已核两个构件 POM 的 `<licenses>`；`compileSdk` 侧的取舍见 `app/build.gradle.kts` 注释） |
 | jszip（网页侧 ZIP 读写） | 打进 `assets/opencut/**`、`assets/music/**`、`4dgen` 包的 JS bundle | Stuk/jszip | **MIT / GPL-3.0 双许可**（此处按 MIT 使用） |
 | OpenAI Whisper（onnx-community 导出的 base 模型） | `app/src/main/assets/opencut/models/onnx-community/whisper-base/**`（剪辑器语音转写，权重随素材包分发） | openai/whisper → onnx-community（Hugging Face 导出） | 上游代码 **MIT**；**模型权重按其模型页条款**（本仓库不改动权重；再分发前请核对 huggingface.co/onnx-community/whisper-base） |
+| KomiCore（开源商店内核：仓库发现 / 版本解析 / 镜像下载 / README 翻译） | `app/src/main/java/com/komicore/**`（24 个文件原样引入，内核未改动） | 用户提供的 `komicore.zip`（包名 `com.komicore`，README 声明 Apache-2.0） | **Apache-2.0**（许可全文见 `app/src/main/assets/komi/LICENSE`）。本项目侧只新增 `app/src/main/java/com/mineways/komi/**` 适配层：云控开关、安卓相关度过滤、中文 Markdown 渲染、玻璃 UI、安装与保存 |
 
 ### 云间列车（`app/src/main/assets/cloudtrain/`）
 

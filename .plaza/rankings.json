@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "catalog_version": "2026-11-19.7",
+  "rankings": [
+    {
+      "id": "editorial-weekly",
+      "kind": "editorial",
+      "title": "本周精选榜",
+      "items": [
+        {
+          "id": "bone-dragon",
+          "rank": 1
+        }
+      ]
+    }
+  ]
+}

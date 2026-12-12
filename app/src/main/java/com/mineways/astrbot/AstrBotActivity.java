@@ -173,7 +173,7 @@ public class AstrBotActivity extends Activity {
         for (int i = 0; i < tabBtns.length; i++) {
             if (tabBtns[i] == null) continue;
             final boolean on = i == tab;
-            tabBtns[i].setTextColor(on ? 0xFF000000 : 0x99FFFFFF);
+            tabBtns[i].setTextColor(on ? MwViews.onAccent() : 0x99FFFFFF);
             tabBtns[i].setBackground(on
                     ? MwViews.accentFill(this, 100, true)
                     : MwViews.outline(this, 100, 0x1FFFFFFF));

@@ -1,21 +1,42 @@
-<p align="center">
-  <img src="docs/images/banner.jpg" width="440" alt="MinewaysMobile —— Convert your Minecraft worlds to 3D models on mobile">
-</p>
+<div align="center">
 
-# Mineways Mobile · 我的世界存档 → 3D 模型（Android）
+<img src="docs/images/banner.jpg" width="420" alt="Mineways Mobile">
 
-> 把 Minecraft **Java / 基岩 / 网易**存档里的建筑导出成 **OBJ**（带贴图与材质），
-> 全程在手机上离线完成：框选坐标 → 导出 → 内置 3D 预览 → 打包 ZIP 放进「下载」。
->
-> Export Minecraft builds to **OBJ** (textures & materials included), entirely on-device:
-> pick a region, export, preview in 3D, get a ZIP in your Downloads folder.
+# Mineways Mobile
 
-**安装包走本仓库的 [Releases](https://github.com/151shi23/AshenFlameFoundry/releases)（最新版的正文同时承载云控规则），源码照旧可以自行构建。**
-**Prebuilt APKs live in this repository's [Releases](https://github.com/151shi23/AshenFlameFoundry/releases) (the newest release body also carries the cloud-control rules); you can still build from source — see [构建 / Build](#构建--build).**
+**在手机上把 Minecraft 存档变成可用的 3D 模型**
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/151shi23/AshenFlameFoundry?label=release)](https://github.com/151shi23/AshenFlameFoundry/releases)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![License](https://img.shields.io/badge/License-GPLv3-3DA639?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
+[![Release](https://img.shields.io/github/v/release/151shi23/AshenFlameFoundry?style=flat-square&label=release)](https://github.com/151shi23/AshenFlameFoundry/releases)
+[![PRs](https://img.shields.io/badge/PRs-welcome-FF6F61?style=flat-square)](CONTRIBUTING.md)
+
+Java / 基岩 / 网易存档 → **OBJ**（含贴图与材质），全程离线，不联网、不上传。
+
+</div>
+
+---
+
+## 它能做什么
+
+| | |
+|---|---|
+| **框选即导出** | 在存档里拉一个长方体，只导这块；坐标、维度、缩放都可调 |
+| **带贴图** | 输出 OBJ + MTL + PNG，直接拖进 Blender / Prisma3D / C4D |
+| **三种存档** | Java 版、基岩版、网易版，自动识别格式并解密 |
+| **模组地图** | 装了模组的存档也能转，认不出的方块按占位处理，不中断导出 |
+| **内置预览** | 导出前先在手机上转一圈，确认没问题再打包 |
+| **全程离线** | 转换在设备本地完成，存档不出手机 |
+
+> 转换只读存档，不改原文件。导出结果落在「下载」目录，是一个可直接解压的 ZIP。
+
+## 本仓库包含什么
+
+- ✅ 全部应用源码（Java / Kotlin / C++）、资源、构建脚本
+- ✅ 文档、云控协议说明、第三方组件清单
+- ❌ **不含** APK —— 安装包走 [Releases](https://github.com/151shi23/AshenFlameFoundry/releases)
+- ❌ **不含** 大体积二进制资源（`assets/`、`jniLibs/`）—— 见 [构建](#构建--build)，需自行放入
+- ❌ **不含** 任何与第三方音乐平台解密、逆向相关的组件与数据
 
 ### 参与贡献 / Contributing
 

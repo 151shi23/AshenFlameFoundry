@@ -142,9 +142,16 @@ public final class P3d2Bb {
 
     /** 内存转换：.prisma 字节 → .bbmodel 字节。不碰文件系统，界面侧读进来、写出去各一次就够。 */
     public static Result convert(byte[] prisma, Opts opt) throws IOException {
-        Build b = new Build(opt == null ? new Opts() : opt);
-        b.run(prisma);
-        return b.assemble();
+        com.mineways.perf.PerfProbe.begin("p3d.toBb");
+        try {
+            Build b = new Build(opt == null ? new Opts() : opt);
+            b.run(prisma);
+            Result r = b.assemble();
+            com.mineways.perf.PerfProbe.count("p3d.bbmodelBytes", r.bbmodel.length);
+            return r;
+        } finally {
+            com.mineways.perf.PerfProbe.end("p3d.toBb");
+        }
     }
 
     /** JVM 对拍入口：java com.mineways.p3d.P3d2Bb &lt;in.prisma&gt; &lt;out.bbmodel&gt; [--rig] [--no-uv-flip] [--max-tris N] [--only NAME] */

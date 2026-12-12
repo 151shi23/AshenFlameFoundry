@@ -22,19 +22,19 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * 白名单账号登录弹窗，支持两种方式：
+ * 白名单账号登录弹窗 —— <b>只剩邮箱验证码一种方式</b>。
  *
  * <pre>
- *   ① 密码登录    邮箱 + 密码（老方式，论坛账密接口 auth/login-password）
- *   ② 验证码登录  邮箱 + 邮件验证码（auth/send-code → auth/verify）
+ *   邮箱 + 邮件验证码（auth/send-code → auth/verify）
  * </pre>
  *
- * <p>加 ② 是为了解决"只注册过、没设置过密码"的账号：这类账号用密码登录必然失败，
- * 也会被白名单按邮箱判成"不在名单里"。验证码登录里邮箱是用户自己填的、又用邮件验证码
- * 证明了归属，所以白名单按邮箱配置也能命中。</p>
+ * <p>3.9.31 把「邮箱 + 密码」那一路摘了：一是它解决不了「只注册过、没设过密码」的账号，
+ * 二是同一个账号有两套凭证会让白名单按邮箱判定时出现「密码登录成功但名单判不过」的错觉。
+ * 现在唯一的入口是验证码 —— 邮箱由用户自己填、又用邮件验证码证明了归属，
+ * 白名单按邮箱配置必然命中，不存在两套口径。
  *
  * <p>细节：60 秒重发冷却（避免触发服务端限流）、邮箱本地格式预检、上次填的邮箱会记住、
- * 失败时把服务端原话直接显示出来（诊断信息可长按复制）。</p>
+ * 失败时把服务端原话直接显示出来（诊断信息可长按复制）。
  */
 public final class ProLoginDialog {
 
@@ -45,18 +45,20 @@ public final class ProLoginDialog {
     private static final String PREFS = "pro_login";
     private static final String K_EMAIL = "last_email";
 
-    private static final int BG = 0xFF15171A;
-    private static final int LINE = 0x1FFFFFFF;
     private static final int TEXT = 0xFFEDEDED;
     private static final int DIM = 0xFF8A9099;
     private static final int ACCENT = 0xFFFFFFFF;
     private static final int OK_GREEN = 0xFF7DE08A;
     private static final int ERR_RED = 0xFFFF8A80;
+    private static final int LINE = 0x1FFFFFFF;
 
     private ProLoginDialog() {
     }
 
     public static void show(final Activity activity, final Callback cb) {
+        if (activity == null || activity.isFinishing()) {
+            return;
+        }
         final Dialog dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(true);
@@ -67,38 +69,26 @@ public final class ProLoginDialog {
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad, pad, pad);
-                root.setBackground(com.mineways.ui.MwViews.glass(
-                activity, com.mineways.ui.MwViews.style(activity), 18, 0xFF141821, root));    
+        root.setBackground(com.mineways.ui.MwViews.glass(
+                activity, com.mineways.ui.MwViews.style(activity), 18, 0xFF141821, root));
 
         TextView head = new TextView(activity);
-        head.setText("白名单账号登录");
+        head.setText("论坛账号登录");
         head.setTextSize(16);
         head.setTypeface(Typeface.DEFAULT_BOLD);
         head.setTextColor(TEXT);
         root.addView(head);
 
         TextView tip = new TextView(activity);
-        tip.setText("用论坛账号登录，账号在授权名单里才会解锁白名单功能。\n"
-                + "如果这个账号没设置过密码（只注册过 / 用第三方登录），请点上面的「验证码登录」。");
+        tip.setText("用论坛邮箱收一条验证码就能登录。账号在授权名单里才会解锁白名单功能。");
         tip.setTextSize(12);
         tip.setTextColor(DIM);
         tip.setLineSpacing(dp(activity, 4), 1f);
         tip.setPadding(0, dp(activity, 8), 0, dp(activity, 10));
         root.addView(tip);
 
-        // ---- 方式切换 ----
-        final boolean[] codeMode = {false};
-        final TextView tabPw = tab(activity, "密码登录");
-        final TextView tabCode = tab(activity, "验证码登录");
-        LinearLayout tabs = new LinearLayout(activity);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabs.setPadding(0, 0, 0, dp(activity, 10));
-        tabs.addView(tabPw, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        tabs.addView(tabCode, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(tabs);
-
-        // ---- 输入区 ----
-        final EditText email = input(activity, "论坛邮箱（如 you@qq.com）", false);
+        // ---- 邮箱 ----
+        final EditText email = input(activity, "论坛邮箱（如 you@qq.com）");
         email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         String last = sp.getString(K_EMAIL, "");
         if (last.length() > 0) {
@@ -107,13 +97,8 @@ public final class ProLoginDialog {
         }
         root.addView(email);
 
-        final EditText pw = input(activity, "密码", true);
-        LinearLayout.LayoutParams pwLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        pwLp.topMargin = dp(activity, 8);
-        root.addView(pw, pwLp);
-
-        final EditText code = input(activity, "邮件里的验证码", false);
+        // ---- 验证码 + 获取 ----
+        final EditText code = input(activity, "邮件里的验证码");
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
         final TextView send = new TextView(activity);
         send.setText("获取验证码");
@@ -122,6 +107,7 @@ public final class ProLoginDialog {
         send.setTextColor(ACCENT);
         send.setPadding(dp(activity, 12), dp(activity, 10), 0, dp(activity, 10));
         send.setClickable(true);
+
         final LinearLayout codeRow = new LinearLayout(activity);
         codeRow.setOrientation(LinearLayout.HORIZONTAL);
         codeRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -143,6 +129,7 @@ public final class ProLoginDialog {
 
         // ---- 按钮 ----
         final TextView submit = new TextView(activity);
+        submit.setText("验证码登录");
         submit.setTextSize(15);
         submit.setTypeface(Typeface.DEFAULT_BOLD);
         submit.setTextColor(ACCENT);
@@ -179,30 +166,6 @@ public final class ProLoginDialog {
             }
         };
 
-        // ---- 模式应用 ----
-        final Runnable applyMode = new Runnable() {
-            @Override
-            public void run() {
-                boolean cm = codeMode[0];
-                pw.setVisibility(cm ? View.GONE : View.VISIBLE);
-                codeRow.setVisibility(cm ? View.VISIBLE : View.GONE);
-                tabPw.setTextColor(cm ? DIM : ACCENT);
-                tabCode.setTextColor(cm ? ACCENT : DIM);
-                submit.setText(cm ? "验证码登录" : "密码登录");
-                status.setVisibility(View.GONE);
-            }
-        };
-        tabPw.setOnClickListener(v -> {
-            codeMode[0] = false;
-            applyMode.run();
-        });
-        tabCode.setOnClickListener(v -> {
-            codeMode[0] = true;
-            applyMode.run();
-            code.requestFocus();
-        });
-        applyMode.run();
-
         send.setOnClickListener(v -> {
             final String em = OAuthClient.normEmail(email.getText().toString());
             if (!looksLikeEmail(em)) {
@@ -220,6 +183,7 @@ public final class ProLoginDialog {
                         show(status, r.message, OK_GREEN);
                         left[0] = 60;
                         handler.post(tick);
+                        code.requestFocus();
                     } else {
                         send.setEnabled(true);
                         send.setText("获取验证码");
@@ -231,18 +195,13 @@ public final class ProLoginDialog {
 
         submit.setOnClickListener(v -> {
             final String em = OAuthClient.normEmail(email.getText().toString());
-            final String password = pw.getText().toString();
             final String cd = code.getText().toString().trim();
             if (!looksLikeEmail(em)) {
                 show(status, "邮箱格式不对，检查一下（要有 @ 和域名）", ERR_RED);
                 return;
             }
-            if (codeMode[0] && cd.length() == 0) {
+            if (cd.length() == 0) {
                 show(status, "请填邮件里收到的验证码（没收到点「获取验证码」）", ERR_RED);
-                return;
-            }
-            if (!codeMode[0] && password.length() == 0) {
-                show(status, "请填密码；如果这个账号没有密码，点上面的「验证码登录」", ERR_RED);
                 return;
             }
             sp.edit().putString(K_EMAIL, em).apply();
@@ -250,12 +209,10 @@ public final class ProLoginDialog {
             submit.setText("登录中…");
             status.setVisibility(View.GONE);
             new Thread(() -> {
-                final ProAuth.Result r = codeMode[0]
-                        ? ProAuth.loginByCode(em, cd)
-                        : ProAuth.loginPassword(em, password);
+                final ProAuth.Result r = ProAuth.loginByCode(em, cd);
                 activity.runOnUiThread(() -> {
                     submit.setEnabled(true);
-                    submit.setText(codeMode[0] ? "验证码登录" : "密码登录");
+                    submit.setText("验证码登录");
                     if (!r.ok) {
                         show(status, r.message, ERR_RED);
                         return;
@@ -301,27 +258,14 @@ public final class ProLoginDialog {
         tv.setVisibility(View.VISIBLE);
     }
 
-    private static TextView tab(Context ctx, String text) {
-        TextView tv = new TextView(ctx);
-        tv.setText(text);
-        tv.setTextSize(13.5f);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setGravity(Gravity.CENTER);
-        tv.setPadding(0, dp(ctx, 8), 0, dp(ctx, 8));
-        tv.setClickable(true);
-        return tv;
-    }
-
-    private static EditText input(Context ctx, String hint, boolean password) {
+    private static EditText input(Context ctx, String hint) {
         EditText et = new EditText(ctx);
         et.setHint(hint);
         et.setHintTextColor(0xFF5C6268);
         et.setTextColor(TEXT);
         et.setTextSize(14);
         et.setSingleLine(true);
-        et.setInputType(password
-                ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
-                : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         GradientDrawable fieldBg = new GradientDrawable();
         fieldBg.setColor(0xFF0E0F11);
         fieldBg.setCornerRadius(dp(ctx, 10));

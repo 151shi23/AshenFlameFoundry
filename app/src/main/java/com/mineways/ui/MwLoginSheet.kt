@@ -82,11 +82,11 @@ fun MwLoginSheet(host: MwUiHost, spec: MwTokens.Spec, tier: MwTier, bd: Backdrop
                 enter = fadeIn(tween(190)) + slideInVertically(tween(240)) { it / 3 },
                 exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 3 },
         ) {
+            // 居中对齐：贴底时最后一行按钮会落进系统手势区，点上去被系统吃掉（「点不到」）
             Column(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.Bottom,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.Center,
             ) {
-                Spacer(Modifier.height(24.dp))
                 // 整块只开一层真玻璃（与顶栏同层）：一行一张玻璃层就是当初 8 Elite 掉帧的成因
                 MwGlassCard(
                         backdrop = bd,
@@ -99,7 +99,7 @@ fun MwLoginSheet(host: MwUiHost, spec: MwTokens.Spec, tier: MwTier, bd: Backdrop
                     Column(Modifier.padding(PaddingValues(20.dp, 18.dp, 20.dp, 16.dp))) {
                         BasicText("登录", style = MwType.title)
                         Spacer(Modifier.height(14.dp))
-                        for (scope in LoginPolicy.SCOPES) {
+                        for (scope in LoginPolicy.PANEL) {
                             LoginRow(tier, bd, tilt, scope, act, changed, close)
                         }
                         if (Identities.hasAny(ctx)) {
@@ -112,7 +112,6 @@ fun MwLoginSheet(host: MwUiHost, spec: MwTokens.Spec, tier: MwTier, bd: Backdrop
                         }
                     }
                 }
-                Spacer(Modifier.height(18.dp))
             }
         }
     }
@@ -123,10 +122,24 @@ fun MwLoginSheet(host: MwUiHost, spec: MwTokens.Spec, tier: MwTier, bd: Backdrop
 private fun LoginRow(tier: MwTier, bd: Backdrop, tilt: MwTilt?,
         scope: String, act: Activity?, changed: () -> Unit, close: () -> Unit) {
     val ctx = LocalContext.current
-    val acc = Identities.of(ctx, scope)
-    val listed = LoginAccess.hitsList(ctx, scope)
     val forum = scope == LoginPolicy.FORUM
-    val canSocial = !forum && SocialLogin.available(scope)
+    val kugou = scope == LoginPolicy.KUGOU
+    // 酷狗那一档同时代表网易云备用档：谁登录着就显示谁，所以先看酷狗再看网易云
+    val acc = if (kugou) {
+        val k = Identities.of(ctx, LoginPolicy.KUGOU)
+        if (k.live()) k else Identities.of(ctx, LoginPolicy.NETEASE)
+    } else {
+        Identities.of(ctx, scope)
+    }
+    val listed = if (kugou) {
+        LoginAccess.hitsList(ctx, LoginPolicy.KUGOU) || LoginAccess.hitsList(ctx, LoginPolicy.NETEASE)
+    } else {
+        LoginAccess.hitsList(ctx, scope)
+    }
+    // 走的是备用通道就说清楚，别让人以为自己登的是酷狗
+    val backup = kugou && acc.live() && acc.scope == LoginPolicy.NETEASE
+    // 手机号那一档走自己的弹窗，不归 SocialLogin 那条 OAuth 管
+    val canSocial = !forum && !kugou && SocialLogin.available(scope)
 
     Column(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -134,6 +147,10 @@ private fun LoginRow(tier: MwTier, bd: Backdrop, tilt: MwTilt?,
                     .background(if (acc.live()) MwTokens.textPrimary else MwTokens.textTertiary))
             Spacer(Modifier.width(9.dp))
             BasicText(LoginPolicy.scopeCn(scope), style = MwType.headline)
+            if (backup) {
+                Spacer(Modifier.width(6.dp))
+                MwBadge("备用通道", MwTokens.limitAmber)
+            }
             if (acc.live()) {
                 Spacer(Modifier.width(8.dp))
                 MwBadge(if (listed) "已在名单" else "未进名单",
@@ -142,7 +159,9 @@ private fun LoginRow(tier: MwTier, bd: Backdrop, tilt: MwTilt?,
         }
         Spacer(Modifier.height(3.dp))
         BasicText(
-                if (acc.live()) "已登录：" + acc.display() else SocialLogin.statusOf(ctx, scope),
+                if (acc.live()) "已登录：" + acc.display()
+                else if (kugou) "使用酷狗账号验证身份（短信验证码，酷狗不可用时自动切换备用通道）"
+                else SocialLogin.statusOf(ctx, scope),
                 style = MwType.caption)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,6 +174,18 @@ private fun LoginRow(tier: MwTier, bd: Backdrop, tilt: MwTilt?,
                     }
                     SheetButton(bd, tier, tilt, "再授权一次", true) {
                         if (act != null) OAuthDialog.show(act) { changed() }
+                    }
+                }
+                acc.live() && kugou -> {
+                    SheetButton(bd, tier, tilt, "退出", true) {
+                        // 酷狗与网易云共用这一行，退出要两档一起清，不能只清掉一半
+                        Identities.logout(ctx, LoginPolicy.KUGOU)
+                        Identities.logout(ctx, LoginPolicy.NETEASE)
+                        toast(act, "已退出手机号登录")
+                        changed()
+                    }
+                    SheetButton(bd, tier, tilt, "换一个号码", true) {
+                        toast(act, "手机验证码通道未包含在此版本中")
                     }
                 }
                 acc.live() -> {
@@ -179,8 +210,13 @@ private fun LoginRow(tier: MwTier, bd: Backdrop, tilt: MwTilt?,
                     SheetButton(bd, tier, tilt, "授权码 / 一键授权", true) {
                         if (act != null) OAuthDialog.show(act) { changed() }
                     }
-                    SheetButton(bd, tier, tilt, "账号 / 验证码", true) {
+                    SheetButton(bd, tier, tilt, "邮箱验证码登录", true) {
                         if (act != null) ProLoginDialog.show(act) { changed() }
+                    }
+                }
+                kugou -> {
+                    SheetButton(bd, tier, tilt, "手机号登录", true) {
+                        toast(act, "手机验证码通道未包含在此版本中")
                     }
                 }
                 else -> {

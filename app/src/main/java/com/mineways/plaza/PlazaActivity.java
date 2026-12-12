@@ -1,12 +1,12 @@
 package com.mineways.plaza;
 
-import android.app.Activity;
 import android.os.Bundle;
+import androidx.appcompat.app.AppCompatActivity;
 import android.view.Window;
 import android.widget.Toast;
 
 /** 资源广场独立入口：直接承载 Compose 版资源页面，底部 Tab 仍由 MainActivity 的玻璃导航负责。 */
-public class PlazaActivity extends Activity {
+public class PlazaActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle b) {

@@ -17,6 +17,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -80,12 +82,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ColorMatrix
@@ -184,6 +193,13 @@ fun MwHomeScreen(
 ) {
     val context = LocalContext.current
     val tier = rememberMwTier(context)
+    // 主题切换（常规 ↔ 2027）用 600ms 颜色插值，避免整页「啪」一下换色；
+    // 只作用于节日装饰层，不动卡片与文字的令牌，换色期间不会出现半截配色。
+    val festiveAccent by androidx.compose.animation.animateColorAsState(
+            targetValue = spec.accent,
+            animationSpec = androidx.compose.animation.core.tween(
+                    (MwTokens.animDuration * 2.5f).toInt().coerceIn(200, 1200)),
+            label = "festive_accent")
     val tilt = rememberMwTilt(spec.motion)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -195,6 +211,8 @@ fun MwHomeScreen(
     val uiVideos = remember { com.mineways.cloud.CloudCatalog.uiVideos() }
     // 入场只播一次：滚回来重组的 item 不再重播（否则就成了"每次滚动都动画"）
     val played = remember { HashSet<Int>() }
+    // 顶栏搜索按钮：点一下把焦点塞进搜索框（主题 topbar_actions 含 search 时才有这个按钮）
+    val searchFocus = remember { FocusRequester() }
 
     // 三个点 → 液态玻璃水波纹 + AI 输入悬浮框。
     // 云控 ui_ai=0 时退回「关于」页（那条路以前断在 MainActivity.run 的 default 分支，已补）。
@@ -289,6 +307,22 @@ fun MwHomeScreen(
     // 工具区之前有几个 item：intro + 视频 + 故事墙 + 快捷 + 分类
     val toolsIndex = (if (showIntro) 1 else 0) + (if (showVideo) 1 else 0) +
             (if (storyShown) 1 else 0) + (if (showQuick) 1 else 0) + (if (showCats) 1 else 0)
+    // 首页区块顺序固定；是否显示只看云端 spec（自定义排序已移除）。
+    val sectionOrder = remember(
+            spec.showIntro, spec.showStory, spec.showVideo, spec.showQuick,
+            spec.showCats, spec.showEmpty, spec.showFooter) {
+        com.mineways.ui.skin.MwLayout.DEFAULT_ORDER.filter { s ->
+            when (s) {
+                com.mineways.ui.skin.MwSection.INTRO -> spec.showIntro
+                com.mineways.ui.skin.MwSection.STORY -> spec.showStory
+                com.mineways.ui.skin.MwSection.VIDEO -> spec.showVideo
+                com.mineways.ui.skin.MwSection.QUICK -> spec.showQuick
+                com.mineways.ui.skin.MwSection.CATS -> spec.showCats
+                com.mineways.ui.skin.MwSection.TOOLS -> spec.showEmpty
+                com.mineways.ui.skin.MwSection.FOOTER -> spec.showFooter
+            }
+        }
+    }
 
     val sceneBd = rememberLayerBackdrop()
     val contentBd = rememberLayerBackdrop()
@@ -304,187 +338,272 @@ fun MwHomeScreen(
         Modifier
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // ① 真实照片 + 压暗。玻璃从这里取折射。
-        //    ui_flow=0 → 退回纯深色静底（不画照片），这是低端机/嫌花时的逃生门。
+    val theme = spec.theme
+    val bgMode = theme.bgMode
+    // 背景三档（照片 / 纯色 / 渐变 / 本地图）的绘制统一走这两个助手，
+    // 首页、页签屏、广场页共用同一套参数裁决，不会再出现"首页变了别的页没变"。
+    Box(Modifier.fillMaxSize().background(Color(theme.bg))) {
         Box(Modifier.fillMaxSize().layerBackdrop(sceneBd)) {
-            if (spec.flow) {
-                // 云端下发的背景图优先（BG set，sha256 校验过的那张），没有 = 包内星空
-                val cloudBg = remember(photoVer) {
-                    com.mineways.cloud.CloudAssets.backgroundBitmap(context)
-                }
-                if (cloudBg != null) {
-                    Image(
-                            bitmap = cloudBg.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            colorFilter = ColorFilter.colorMatrix(
-                                    ColorMatrix().apply { setToScale(0.45f, 0.45f, 0.45f, 1f) }),
-                            modifier = Modifier.fillMaxSize())
-                } else {
-                    Image(
-                            painter = painterResource(R.drawable.mw_bg),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            colorFilter = ColorFilter.colorMatrix(
-                                    ColorMatrix().apply { setToScale(0.45f, 0.45f, 0.45f, 1f) }),
-                            modifier = Modifier.fillMaxSize())
-                }
+            val isPhoto = bgMode == "image" || (bgMode == "auto" && spec.flow)
+            if (isPhoto) {
+                MwBackdropImage(theme, tier, context, photoVer,
+                        Modifier.fillMaxSize()
+                                .then(if (spec.motion) {
+                                    Modifier.mwScrollParallax(listState, MwTokens.parallaxBg)
+                                } else {
+                                    Modifier
+                                }))
+                // 上中下渐深：顶部给文字留对比，底部给导航栏留折射，中间别把图压死。
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
                         Color.Black.copy(alpha = 0.35f),
                         Color.Black.copy(alpha = 0.10f),
-                        // 底部别压太死：导航栏就在这条带上取折射
                         Color.Black.copy(alpha = 0.45f)))))
-                MwGyroGlow(tilt, spec.motion)
+                if (spec.festival) {
+                    AuroraField(festiveAccent, spec.motion, tier,
+                            com.mineways.newyear.FestivalTheme.washPercent(),
+                            Modifier.fillMaxSize(),
+                            parallax = {
+                                (listState.firstVisibleItemIndex * 600f
+                                        + listState.firstVisibleItemScrollOffset).toFloat()
+                            })
+                }
+                if (theme.bgParallax) {
+                    MwGyroGlow(tilt, spec.motion)
+                }
             } else {
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-                        Color(0xFF07080D), Color(0xFF0C0E16), Color(0xFF05060A)))))
+                Box(Modifier.fillMaxSize().background(
+                        MwBackgroundBrush(theme, spec.accent, theme.bgFollowAccent)))
+                if (spec.festival) {
+                    AuroraField(festiveAccent, spec.motion, tier,
+                            (com.mineways.newyear.FestivalTheme.washPercent() * 0.7f).toInt(),
+                            Modifier.fillMaxSize(),
+                            parallax = {
+                                (listState.firstVisibleItemIndex * 600f
+                                        + listState.firstVisibleItemScrollOffset).toFloat()
+                            })
+                }
             }
         }
 
-        // ② 内容层：从顶栏下面滚过去
+        // ② 落雪：MwSnowOverlay 现在挂到 Activity 的独立 Window，
+        // 带 FLAG_NOT_TOUCHABLE。视觉在按钮/卡片上方，触摸直接穿透给主窗口。
+        if (spec.festival && spec.theme.snowOn && tier != MwTier.FLAT) {
+            MwSnowOverlay(spec, tier, Modifier.fillMaxSize(), listState)
+        }
+
+        // ③ 内容层：从顶栏下面滚过去
         // 关掉安卓 12+ 的 overscroll stretch：玻璃层叠在内容上时，
         // 系统的拉伸动画会把整页（连同背板）拉成一大团，观感极差
         @OptIn(ExperimentalFoundationApi::class)
         CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+        // 内容最大宽度（平板 / 折叠屏 / 横屏）：超出的宽度左右均分，卡片池居中，不拉成一条长条。
+        val maxContent = MwTokens.contentWidth
+        val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+        val sidePad = if (maxContent != null && screenW > maxContent) {
+            (screenW - maxContent) / 2
+        } else {
+            0.dp
+        }
         LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize()
                         .then(contentModifier),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp,
-                        top = when {
+                contentPadding = PaddingValues(start = MwTokens.gutter + sidePad,
+                        end = MwTokens.gutter + sidePad,
+                        top = (when {
                             spec.showTopBar && spec.showSearch -> 142.dp
                             spec.showTopBar -> 84.dp
                             spec.showSearch -> 74.dp
                             else -> 24.dp
-                        },
+                        }) + MwTokens.listTopGap,
                         bottom = navPad + 26.dp),
         ) {
-            if (showIntro) {
-                item(key = "intro") {
-                    Column(Modifier.then(rememberMwEnter(0, spec.motion, played))) {
-                        MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
-                                quality = MwGlassQuality.LITE, radius = spec.radius) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.size(8.dp).clip(Capsule())
-                                        .background(spec.accent.copy(alpha = 0.9f)))
-                                BasicText(
-                                        spec.descIntro.ifEmpty { meta.hint.ifEmpty { meta.stats } },
-                                        style = MwType.body.copy(fontSize = 12.5.sp,
-                                                color = Color.White.copy(alpha = 0.78f)),
-                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+            for (section in sectionOrder) {
+                when (section) {
+                    com.mineways.ui.skin.MwSection.INTRO -> if (showIntro) {
+                        item(key = "intro") {
+                            Column(Modifier.then(rememberMwEnter(
+                                    section.animOrder, spec.motion, played,
+                                    spec.theme.motionScale))) {
+                                MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
+                                        quality = MwGlassQuality.LITE, radius = spec.radius) {
+                                    Row(Modifier.fillMaxWidth().padding(
+                                            horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Box(Modifier.size(8.dp).clip(Capsule())
+                                                .background(spec.accent.copy(alpha = 0.9f)))
+                                        BasicText(
+                                                spec.descIntro.ifEmpty {
+                                                    meta.hint.ifEmpty { meta.stats }
+                                                },
+                                                style = MwType.body.copy(fontSize = 12.5.sp,
+                                                        color = Color.White.copy(alpha = 0.78f)),
+                                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
                     }
-                }
-            }
-            // 故事墙：一条窄横幅，比工具卡片矮，靠金色细条和金色标题区分
-            if (storyShown) {
-                item(key = "story") {
-                    Column(Modifier.then(rememberMwEnter(5, spec.motion, played))) {
-                        MwStoryBanner(spec, tier, sceneBd) {
-                            context.startActivity(android.content.Intent(
-                                    context, com.mineways.StoryWallActivity::class.java))
-                        }
-                        Spacer(Modifier.height(6.dp))
-                    }
-                }
-            }
-            // 展示栏：云控下发的内嵌视频（B 站/抖音官方播放器），单条或多条轮播
-            if (showVideo) {
-                item(key = "video") {
-                    Column(Modifier.then(rememberMwEnter(1, spec.motion, played))) {
-                        MwVideoPanel(uiVideos, spec, tier, sceneBd, context)
-                        Spacer(Modifier.height(6.dp))
-                    }
-                }
-            }
-            if (showQuick) {
-                item(key = "quick") {
-                    Column(Modifier.then(rememberMwEnter(2, spec.motion, played))) {
-                        MwQuickPanel(quick, spec, tier, sceneBd, onCell, askCell,
-                                title = "", trailing = null, onTrailing = null,
-                                accent = spec.accent)
-                    }
-                }
-            }
-            if (showCats) {
-                item(key = "cats") {
-                    Column(Modifier.then(rememberMwEnter(3, spec.motion, played))) {
-                        MwCategoryPanel(meta.categories, rail, spec, tier, sceneBd,
-                                onSelect = { i ->
-                                    onRail(i)
-                                    scope.launch { listState.animateScrollToItem(toolsIndex) }
-                                },
-                                title = "", accent = spec.accent)
-                    }
-                }
-            }
-            item(key = "tools-title") {
-                Column(Modifier.then(rememberMwEnter(if (uiVideos.isEmpty()) 3 else 4, spec.motion, played))) {
-                    MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
-                            quality = MwGlassQuality.LITE, radius = spec.radius) {
-                        Column(Modifier.fillMaxWidth()) {
-                        MwPanelHeader(
-                                title = when {
-                                    query.isNotBlank() -> "搜索结果"
-                                    rail > 0 && rail < meta.categories.size -> meta.categories[rail]
-                                    index == 0 -> "全部工具"
-                                    else -> meta.title
-                                },
-                                subtitle = null,
-                                trailing = if (rail > 0 || query.isNotBlank()) "清除" else null,
-                                onTrailing = if (rail > 0 || query.isNotBlank()) {
-                                    {
-                                        onRail(0)
-                                        onQuery("")
+                    com.mineways.ui.skin.MwSection.STORY -> if (storyShown) {
+                        item(key = "story") {
+                            Column(Modifier.then(rememberMwEnter(
+                                    section.animOrder, spec.motion, played,
+                                    spec.theme.motionScale))) {
+                                MwStoryBanner(spec, tier, sceneBd) {
+                                    // 走统一的一镜到底入口：目标页 MwChrome 会挂同名共享元素。
+                                    val story = android.content.Intent(
+                                            context, com.mineways.StoryWallActivity::class.java)
+                                    val act = context as? android.app.Activity
+                                    if (act == null || !MwSharedView.start(act, story, 18f)) {
+                                        context.startActivity(story)
                                     }
-                                } else {
-                                    null
-                                },
-                                accent = spec.accent)
+                                }
+                                Spacer(Modifier.height(6.dp))
+                            }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                }
-            }
-            if (shown.isEmpty() && spec.showEmpty) {
-                item(key = "empty") { MwEmptyPanel(query, askSearch) }
-            } else {
-                itemsIndexed(shown, key = { i, b -> "g" + i + "-" + (b.title ?: "") }) { i, block ->
-                    // 只有前 3 组做入场：后面的组是滚出来的，做了就成"每次滚动都重播"
-                    val enter = if (i < 3) rememberMwEnter((if (uiVideos.isEmpty()) 4 else 5) + i, spec.motion, played) else Modifier
-                    Column(Modifier.then(enter)) {
-                        MwGroupPanel(block, spec, tier, sceneBd, onCell, askCell)
-                        Spacer(Modifier.height(14.dp))
+                    com.mineways.ui.skin.MwSection.VIDEO -> if (showVideo) {
+                        item(key = "video") {
+                            Column(Modifier.then(rememberMwEnter(
+                                    section.animOrder, spec.motion, played,
+                                    spec.theme.motionScale))) {
+                                MwVideoPanel(uiVideos, spec, tier, sceneBd, context)
+                                Spacer(Modifier.height(6.dp))
+                            }
+                        }
                     }
-                }
-            }
-            if (spec.showFooter && spec.descVisible && spec.descFooter.isNotBlank()) {
-                item(key = "footer") {
-                    Spacer(Modifier.height(6.dp))
-                    MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
-                            quality = MwGlassQuality.LITE, radius = spec.radius) {
-                        BasicText(spec.descFooter.ifEmpty {
-                            "共 ${shownCells.size} 项 · 云端配置在启动时自动同步"
-                        },
-                                style = MwType.caption.copy(textAlign = TextAlign.Center,
-                                        color = Color.White.copy(alpha = 0.6f)),
-                                modifier = Modifier.fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 10.dp))
+                    com.mineways.ui.skin.MwSection.QUICK -> if (showQuick) {
+                        item(key = "quick") {
+                            Column(Modifier.then(rememberMwEnter(
+                                    section.animOrder, spec.motion, played,
+                                    spec.theme.motionScale))) {
+                                MwQuickPanel(quick, spec, tier, sceneBd, onCell, askCell,
+                                        title = "", trailing = null, onTrailing = null,
+                                        accent = spec.accent,
+                                        quickStyle = spec.theme.quickStyle)
+                            }
+                        }
                     }
+                    com.mineways.ui.skin.MwSection.CATS -> if (showCats) {
+                        // 分类栏可吸附到顶栏下方（theme category_float）；默认仍是普通 item。
+                        val catsContent: @Composable () -> Unit = {
+                            Column(Modifier.then(rememberMwEnter(
+                                    section.animOrder, spec.motion, played,
+                                    spec.theme.motionScale))) {
+                                MwCategoryPanel(meta.categories, rail, spec, tier, sceneBd,
+                                        onSelect = { i ->
+                                            onRail(i)
+                                            scope.launch {
+                                                listState.animateScrollToItem(toolsIndex)
+                                            }
+                                        },
+                                        title = "", accent = spec.accent)
+                            }
+                        }
+                        item(key = "cats") {
+                            // 分类栏「浮动感」：滚动时轻微下压 + 收缩，仍留在列表流里，
+                            // 不用 stickyHeader（当前 Compose 版本的 API 不稳定，且会压住悬浮顶栏）。
+                            Box(Modifier.then(if (MwTokens.categoryFloat) {
+                                Modifier.mwCategoryFloat(listState)
+                            } else {
+                                Modifier
+                            })) {
+                                catsContent()
+                            }
+                        }
+                    }
+                    com.mineways.ui.skin.MwSection.TOOLS -> {
+                        item(key = "tools-title") {
+                            Column(Modifier.then(rememberMwEnter(
+                                    section.animOrder, spec.motion, played,
+                                    spec.theme.motionScale))) {
+                                MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
+                                        quality = MwGlassQuality.LITE, radius = spec.radius) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        MwPanelHeader(
+                                                title = when {
+                                                    query.isNotBlank() -> "搜索结果"
+                                                    rail > 0 && rail < meta.categories.size ->
+                                                        meta.categories[rail]
+                                                    index == 0 -> "全部工具"
+                                                    else -> meta.title
+                                                },
+                                                subtitle = null,
+                                                trailing = if (rail > 0 || query.isNotBlank())
+                                                    "清除" else null,
+                                                onTrailing = if (rail > 0 || query.isNotBlank()) {
+                                                    {
+                                                        onRail(0)
+                                                        onQuery("")
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                                accent = spec.accent)
+                                    }
+                                }
+                                Spacer(Modifier.height(MwTokens.panelGap))
+                            }
+                        }
+                        if (shown.isEmpty() && spec.showEmpty) {
+                            item(key = "empty") { MwEmptyPanel(query, askSearch) }
+                        } else {
+                            itemsIndexed(shown,
+                                    key = { i, b -> "g" + i + "-" + (b.title ?: "") }) { i, block ->
+                                // 只有前 3 组做入场：后面的组是滚出来的，做了就成每次滚动都重播
+                                val enter = if (i < 3) {
+                                    // 10+i：避开 STORY=5 / FOOTER=6 的 played 键，否则那两组永远不播
+                                    rememberMwEnter(10 + i, spec.motion, played,
+                                    spec.theme.motionScale)
+                                } else {
+                                    Modifier
+                                }
+                                Column(Modifier
+                                        .animateItem(
+                                                placementSpec =
+                                                    androidx.compose.animation.core.spring(
+                                                            dampingRatio = MwTokens.enterDamping
+                                                                    .coerceIn(0.6f, 1f),
+                                                            stiffness = 380f /
+                                                                    (spec.theme.motionScale
+                                                                            .coerceIn(50, 150) / 100f)))
+                                        .then(enter)) {
+                                    MwGroupPanel(block, spec, tier, sceneBd, onCell, askCell)
+                                    Spacer(Modifier.height(MwTokens.cardGap.dp))
+                                }
+                            }
+                        }
+                    }
+                    com.mineways.ui.skin.MwSection.FOOTER ->
+                        if (spec.showFooter && spec.descVisible && spec.descFooter.isNotBlank()) {
+                            item(key = "footer") {
+                                Spacer(Modifier.height(6.dp))
+                                MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
+                                        quality = MwGlassQuality.LITE, radius = spec.radius) {
+                                    BasicText(spec.descFooter.ifEmpty {
+                                        "共 ${shownCells.size} 项 · 云端配置在启动时自动同步"
+                                    },
+                                            style = MwType.caption.copy(
+                                                    textAlign = TextAlign.Center,
+                                                    color = Color.White.copy(alpha = 0.6f)),
+                                            modifier = Modifier.fillMaxWidth().padding(
+                                                    horizontal = 14.dp, vertical = 10.dp))
+                                }
+                            }
+                        }
                 }
             }
         }
         }
 
-        // ③ 悬浮玻璃顶栏 + 搜索：折射照片与滚动内容
+        // ③ 悬浮玻璃顶栏 + 搜索：折射照片与滚动内容。
+        //    滚动时顶栏上移、缩小、淡出，给内容让出阅读空间；读 state 在 draw 阶段，不重组。
         if (spec.showTopBar || spec.showSearch) {
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    .mwScrollHeader(listState, spec.motion)
+                    .padding(horizontal = MwTokens.gutter, vertical = 10.dp)) {
                 if (spec.showTopBar) {
                     MwTopBar(
                             title = if (index == 0) "工具箱" else meta.title,
@@ -496,13 +615,22 @@ fun MwHomeScreen(
                                 } else {
                                     host.run(MwUiHost.ACTION_ABOUT, null, null)
                                 }
+                            },
+                            onSearch = if (spec.showSearch) {
+                                { try { searchFocus.requestFocus() } catch (t: Throwable) { } }
+                            } else {
+                                null
                             })
                 }
-                if (spec.showTopBar && spec.showSearch) Spacer(Modifier.height(10.dp))
+                if (spec.showTopBar && spec.showSearch) {
+                    Spacer(Modifier.height(MwTokens.panelGap))
+                }
                 if (spec.showSearch) {
                     MwSearchField(query, onQuery,
-                            meta.searchHint.ifEmpty { "搜索功能、站点、分类" },
-                            spec, tier, chromeBd)
+                            MwTokens.searchHint.ifEmpty {
+                                meta.searchHint.ifEmpty { "搜索功能、站点、分类" }
+                            },
+                            spec, tier, chromeBd, searchFocus)
                 }
             }
         }
@@ -537,34 +665,78 @@ internal fun MwTopBar(
         bd: Backdrop,
         actionIcon: ImageVector,
         onAction: () -> Unit,
+        /** 顶栏搜索按钮；主题 topbar_actions 含 search 时才用得到。 */
+        onSearch: (() -> Unit)? = null,
 ) {
+    /*
+     * 顶栏密度（主题 topbar_style）：
+     *  · stack  —— 56dp 高、20dp 内边距、15sp 标题、38dp 按钮。默认，手指最容易点。
+     *  · inline —— 46dp 高、14dp 内边距、13.5sp 标题、32dp 按钮。给"顶部按钮太多遮挡内容"
+     *              的场景让位，同样高度差 10dp 就能多露出一行卡片。
+     * 三条渲染分支（玻璃+动效 / 玻璃无动效 / 无玻璃）共用这一组尺寸，
+     * 否则切换密度时会出现"玻璃那版变了、平的那版没变"的半截效果。
+     */
+    val compact = spec.theme.topbarStyle == "inline"
+    val th = spec.theme
+    val barH = th.topbarHeight.dp
+    val padH = if (compact) 14.dp else 20.dp
+    val titleSp = (th.topbarTitleSize / 10f).sp
+    val btnDp = th.topbarButtonSize.dp
+    val iconDp = (btnDp.value * 0.46f).dp
     val glassOn = spec.glass && tier != MwTier.FLAT && MwGlass.supported()
+    // 标题对齐（主题 topbar_align）：left 靠左 / center 居中。
+    val centerTitle = th.topbarAlign == "center"
+    // 右侧动作（主题 topbar_actions）：more 更多 / search 搜索 / both 两个 / none 不要。
+    val actions = MwTokens.topbarActions
+    val showMore = actions == "more" || actions == "both"
+    val showSearchBtn = (actions == "search" || actions == "both") && onSearch != null
     if (glassOn && spec.motion) {
         LiquidTopBar(
                 backdrop = bd,
                 isDark = true,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier.fillMaxWidth().height(barH),
         ) { topBarBackdrop ->
             LiquidTitleChip(
                     backdrop = topBarBackdrop,
                     title = title,
                     isDark = true,
-                    modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp))
-            if (actionIcon == Icons.Rounded.MoreHoriz) {
-                LiquidMenuButton(
-                        backdrop = topBarBackdrop,
-                        isDark = true,
-                        onClick = onAction,
-                        // 这里原来没给尺寸，Box 只裹住 20×28dp 的三个点 —— 手指根本点不中，
-                        // 这也是「点三个点没反应」的一半原因。补到 44dp 的标准触控热区。
-                        modifier = Modifier.align(Alignment.CenterEnd)
-                                .padding(end = 6.dp).size(44.dp))
-            } else {
-                MwGlassPanel(topBarBackdrop, spec, tier,
-                        Modifier.size(38.dp).align(Alignment.CenterEnd).padding(end = 6.dp),
-                        quality = MwGlassQuality.FULL, radius = 100.dp, onClick = onAction) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        IconVec(actionIcon, Color.White.copy(alpha = 0.92f), 17.dp)
+                    // 字号与高度也跟着主题走，否则「顶栏标题字号」在玻璃那版是死参数。
+                    titleSize = titleSp,
+                    chipHeight = (barH.value - 10f).coerceIn(30f, 48f).dp,
+                    modifier = if (centerTitle) {
+                        Modifier.align(Alignment.Center)
+                    } else {
+                        Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
+                    })
+            Row(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (showSearchBtn) {
+                    MwGlassPanel(topBarBackdrop, spec, tier, Modifier.size(btnDp),
+                            quality = MwGlassQuality.FULL, radius = 100.dp,
+                            onClick = { onSearch?.invoke() }) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            IconVec(Icons.Rounded.Search, Color.White.copy(alpha = 0.92f), iconDp)
+                        }
+                    }
+                }
+                if (showMore) {
+                    if (actionIcon == Icons.Rounded.MoreHoriz) {
+                        LiquidMenuButton(
+                                backdrop = topBarBackdrop,
+                                isDark = true,
+                                onClick = onAction,
+                                // 这里原来没给尺寸，Box 只裹住 20×28dp 的三个点 —— 手指根本点不中，
+                                // 这也是「点三个点没反应」的一半原因。补到 44dp 的标准触控热区。
+                                modifier = Modifier.size(44.dp))
+                    } else {
+                        MwGlassPanel(topBarBackdrop, spec, tier, Modifier.size(btnDp),
+                                quality = MwGlassQuality.FULL, radius = 100.dp,
+                                onClick = onAction) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                IconVec(actionIcon, Color.White.copy(alpha = 0.92f), iconDp)
+                            }
+                        }
                     }
                 }
             }
@@ -573,17 +745,28 @@ internal fun MwTopBar(
     }
     if (glassOn) {
         // ui_motion=0：玻璃还在，但不做任何按压动画
-        MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth().height(56.dp),
+        MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth().height(barH),
                 quality = MwGlassQuality.FULL, radius = 100.dp) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            Row(Modifier.fillMaxSize().padding(horizontal = padH),
                     verticalAlignment = Alignment.CenterVertically) {
-                BasicText(title, style = MwType.headline.copy(fontSize = 15.sp))
+                if (centerTitle) Spacer(Modifier.weight(1f))
+                BasicText(title, style = MwType.headline.copy(fontSize = titleSp))
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(38.dp).clip(Capsule()).clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null, onClick = onAction),
-                        contentAlignment = Alignment.Center) {
-                    IconVec(actionIcon, Color.White.copy(alpha = 0.9f), 18.dp)
+                if (showSearchBtn) {
+                    Box(Modifier.size(btnDp).clip(Capsule()).clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null, onClick = { onSearch?.invoke() }),
+                            contentAlignment = Alignment.Center) {
+                        IconVec(Icons.Rounded.Search, Color.White.copy(alpha = 0.9f), iconDp)
+                    }
+                }
+                if (showMore) {
+                    Box(Modifier.size(btnDp).clip(Capsule()).clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null, onClick = onAction),
+                            contentAlignment = Alignment.Center) {
+                        IconVec(actionIcon, Color.White.copy(alpha = 0.9f), iconDp)
+                    }
                 }
             }
         }
@@ -591,18 +774,29 @@ internal fun MwTopBar(
     }
     // ui_glass=0 / FLAT：不画 RenderEffect，结构与上面一致
     val shape = Capsule()
-    Row(Modifier.fillMaxWidth().height(56.dp).clip(shape)
-            .background(Color(0xFF0A0C12).copy(alpha = 0.74f))
+    Row(Modifier.fillMaxWidth().height(barH).clip(shape)
+            .background(Color(0xFF0A0C12).copy(alpha = MwTokens.topbarBgAlpha))
             .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = padH),
             verticalAlignment = Alignment.CenterVertically) {
-        BasicText(title, style = MwType.headline.copy(fontSize = 15.sp))
+        if (centerTitle) Spacer(Modifier.weight(1f))
+        BasicText(title, style = MwType.headline.copy(fontSize = titleSp))
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(38.dp).clip(Capsule()).clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null, onClick = onAction),
-                contentAlignment = Alignment.Center) {
-            IconVec(actionIcon, Color.White.copy(alpha = 0.9f), 18.dp)
+        if (showSearchBtn) {
+            Box(Modifier.size(btnDp).clip(Capsule()).clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null, onClick = { onSearch?.invoke() }),
+                    contentAlignment = Alignment.Center) {
+                IconVec(Icons.Rounded.Search, Color.White.copy(alpha = 0.9f), iconDp)
+            }
+        }
+        if (showMore) {
+            Box(Modifier.size(btnDp).clip(Capsule()).clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null, onClick = onAction),
+                    contentAlignment = Alignment.Center) {
+                IconVec(actionIcon, Color.White.copy(alpha = 0.9f), iconDp)
+            }
         }
     }
 }
@@ -617,18 +811,24 @@ private fun MwSearchField(
         spec: MwTokens.Spec,
         tier: MwTier,
         bd: Backdrop,
+        /** 顶栏搜索按钮点的就是它：把焦点塞进输入框。 */
+        focus: FocusRequester? = null,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
-    val ring by animateFloatAsState(if (focused) 1f else 0f, tween(180), label = "search-ring")
-    Box(Modifier.fillMaxWidth().height(48.dp)
-            .border(1.dp, spec.accent.copy(alpha = 0.55f * ring), Capsule())) {
+    val ring by animateFloatAsState(if (focused) 1f else 0f, tween((MwTokens.animDuration * 0.75f).toInt().coerceIn(80, 400)), label = "search-ring")
+    val searchShape = MwTokens.searchShape()
+    Box(Modifier.fillMaxWidth().height(MwTokens.searchHeight)
+            .border(1.dp, spec.accent.copy(alpha = 0.55f * ring), searchShape)) {
     MwGlassPanel(bd, spec, tier, Modifier.fillMaxSize(),
-            quality = MwGlassQuality.FULL, radius = 100.dp, chromatic = true) {
+            quality = MwGlassQuality.FULL, radius = 100.dp, chromatic = true,
+            shapeOverride = searchShape) {
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IconVec(Icons.Rounded.Search, Color.White.copy(alpha = 0.55f), 18.dp)
+            if (MwTokens.searchIcon) {
+                IconVec(Icons.Rounded.Search, Color.White.copy(alpha = 0.55f), 18.dp)
+            }
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) {
                     BasicText(placeholder, style = MwType.body.copy(fontSize = 13.sp),
@@ -643,6 +843,7 @@ private fun MwSearchField(
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         cursorBrush = SolidColor(spec.accent),
                         modifier = Modifier.fillMaxWidth()
+                                .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                                 .onFocusChanged { focused = it.isFocused })
             }
             if (value.isNotEmpty()) {
@@ -661,17 +862,19 @@ private fun MwSearchField(
 // ================================================================ 快捷访问 / 分类
 
 @Composable
-private fun MwQuickPanel(
+internal fun MwQuickPanel(
         cells: List<MwCell>,
         spec: MwTokens.Spec,
         tier: MwTier,
-        bd: Backdrop,
+        bd: Backdrop?,
         onCell: (MwCell) -> Unit,
         onAsk: (MwCell) -> Unit,
         title: String,
         trailing: String? = null,
         onTrailing: (() -> Unit)? = null,
         accent: Color = MwTokens.accentDefault,
+        /** grid4=四列宫格（默认）；row=单行横滑。 */
+        quickStyle: String = "grid4",
 ) {
     MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
             quality = MwGlassQuality.FULL, radius = spec.radius) {
@@ -680,15 +883,33 @@ private fun MwQuickPanel(
         if (title.isNotEmpty() || trailing != null) {
             MwPanelHeader(title, null, trailing, onTrailing, accent)
         }
+        if (quickStyle == "row") {
+            // 单行横滑：入口多、又不想占竖屏高度时用。
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 12.dp)
+                    .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (c in cells) {
+                    MwQuickTile(c, spec.motion && MwTokens.pressHighlight,
+                            Modifier.width(64.dp),
+                            onClick = { onCell(c) },
+                            onAsk = if (c.item == null) null else {
+                                { onAsk(c) }
+                            })
+                }
+            }
+        } else {
+        // 列数由主题 quick_cols 决定（3–5）。入口多时多一列，图标小一点但一屏放得下。
+        val cols = MwTokens.quickCols.coerceIn(3, 5)
         Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 12.dp)) {
             var i = 0
             while (i < cells.size) {
                 Row(Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (k in 0..3) {
+                    for (k in 0 until cols) {
                         val c = cells.getOrNull(i + k)
                         if (c != null) {
-                            MwQuickTile(c, spec.motion, Modifier.weight(1f),
+                            MwQuickTile(c, spec.motion && MwTokens.pressHighlight,
+                                    Modifier.weight(1f),
                                     onClick = { onCell(c) },
                                     onAsk = if (c.item == null) null else {
                                         { onAsk(c) }
@@ -698,8 +919,9 @@ private fun MwQuickPanel(
                         }
                     }
                 }
-                i += 4
+                i += cols
             }
+        }
         }
     }
     }
@@ -713,7 +935,12 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
     // 技能 InteractiveHighlight：按压 1+4dp/h 放大、tanh 跟手、方向性拉伸
     val scope = rememberCoroutineScope()
     val hl = remember(scope, motion) { if (motion) InteractiveHighlight(scope) else null }
-    Column(modifier.heightIn(min = 82.dp)
+    // 快捷格也要有一镜到底：代理 View + 点击时记源
+    val entryProxy = remember { arrayOfNulls<android.view.View>(1) }
+    val entryRect = remember { android.graphics.Rect() }
+    val entryCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.foundation.layout.Box(modifier) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 82.dp)
             .graphicsLayer {
                 val h = size.height.coerceAtLeast(1f)
                 val w = size.width.coerceAtLeast(1f)
@@ -738,30 +965,57 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
                 }
             }
             .combinedClickable(interactionSource = null, indication = null,
-                    onClick = onClick, onLongClick = onAsk)
+                    onClick = {
+                        val bmp = (entryCtx as? android.app.Activity)?.let {
+                            MwSharedView.prepareBitmap(it, entryRect)
+                        }
+                        MwSharedView.setSourceView(entryProxy[0], bmp)
+                        onClick()
+                    }, onLongClick = onAsk)
             .then(if (hl != null) Modifier.then(hl.modifier).then(hl.gestureModifier) else Modifier)
             .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(46.dp).clip(RoundedRectangle(14.dp))
+        // 底托尺寸跟着主题 icon_size 走（46dp 是 22dp 图标时的默认值），
+        // 形状跟着 icon_shape —— 圆形/连续曲率都能在这里一起换。
+        val qBox = (MwTokens.iconSize + 24).dp
+        val qShape = MwTokens.iconShape(qBox)
+        Box(Modifier.size(qBox).clip(qShape)
                 .background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedRectangle(14.dp)),
+                .border(1.dp, Color.White.copy(alpha = 0.16f), qShape),
                 contentAlignment = Alignment.Center) {
-            IconRes(cell.iconRes, Color.White.copy(alpha = 0.95f), 22.dp)
+            IconRes(cell.iconRes, Color.White.copy(alpha = 0.95f), MwTokens.iconSize.dp)
         }
         BasicText(cell.title, style = MwType.caption.copy(fontSize = 11.sp,
                 color = Color.White.copy(alpha = 0.68f), textAlign = TextAlign.Center),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                maxLines = MwTokens.quickLabelLines, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp))
+    }
+        androidx.compose.ui.viewinterop.AndroidView(
+                factory = { c ->
+                    android.widget.ImageView(c).apply {
+                        transitionName = MwSharedView.TRANSITION_NAME
+                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
+                        // 平时透明，点击瞬间由 setSourceView 塞入卡片截图并置 1
+                        alpha = 0f
+                        isClickable = false
+                        isFocusable = false
+                        entryProxy[0] = this
+                    }
+                },
+                modifier = Modifier.matchParentSize().onGloballyPositioned { coords ->
+                    val r = coords.boundsInWindow()
+                    entryRect.set(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
+                })
     }
 }
 
 @Composable
-private fun MwCategoryPanel(
+internal fun MwCategoryPanel(
         labels: List<String>,
         selected: Int,
         spec: MwTokens.Spec,
         tier: MwTier,
-        bd: Backdrop,
+        bd: Backdrop?,
         onSelect: (Int) -> Unit,
         title: String,
         accent: Color = MwTokens.accentDefault,
@@ -772,26 +1026,28 @@ private fun MwCategoryPanel(
         if (title.isNotEmpty()) {
             MwPanelHeader(title, null, null, null, accent)
         }
+        val catCols = MwTokens.categoryCols.coerceIn(1, 2)
         Column(Modifier.fillMaxWidth().padding(8.dp)) {
             var i = 0
             while (i < labels.size) {
                 Row(Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (k in 0..1) {
+                    for (k in 0 until catCols) {
                         val idx = i + k
                         val label = labels.getOrNull(idx)
                         if (label != null) {
-                            MwCategoryRow(label, idx == selected, spec.accent, spec.motion,
+                            MwCategoryRow(label, idx == selected, spec.accent,
+                                    spec.motion && MwTokens.pressHighlight,
                                     Modifier.weight(1f)) { onSelect(idx) }
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
                     }
                 }
-                if (i + 2 < labels.size) {
+                if (i + catCols < labels.size) {
                     Spacer(Modifier.height(6.dp))
                 }
-                i += 2
+                i += catCols
             }
         }
     }
@@ -808,19 +1064,23 @@ private fun MwCategoryRow(
         modifier: Modifier = Modifier,
         onClick: () -> Unit,
 ) {
-    val shape = RoundedRectangle(14.dp)
+    val shape = MwTokens.shape(MwTokens.cardRadius)
     val scope = rememberCoroutineScope()
     val hl = remember(scope, motion) { if (motion) InteractiveHighlight(scope) else null }
     // 选中态用颜色动画过渡（180ms），不是硬切
     val fill by animateColorAsState(
             if (selected) accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f),
-            tween(180), label = "cat-fill")
+            tween((MwTokens.animDuration * 0.75f).toInt().coerceIn(80, 400)), label = "cat-fill")
     val edge by animateColorAsState(
             if (selected) accent.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.10f),
-            tween(180), label = "cat-edge")
+            tween((MwTokens.animDuration * 0.75f).toInt().coerceIn(80, 400)), label = "cat-edge")
     Row(modifier.height(50.dp).clip(shape)
             .background(fill, shape)
-            .border(1.dp, edge, shape)
+            .then(if (MwTokens.cardBorder > 0.dp) {
+                Modifier.border(MwTokens.cardBorder, edge, shape)
+            } else {
+                Modifier
+            })
             .clickable(interactionSource = null, indication = null, onClick = onClick)
             .then(if (hl != null) Modifier.then(hl.modifier).then(hl.gestureModifier) else Modifier)
             .padding(horizontal = 10.dp),
@@ -844,11 +1104,11 @@ private fun MwCategoryRow(
 // ================================================================ 分组列表
 
 @Composable
-private fun MwGroupPanel(
+internal fun MwGroupPanel(
         block: MwBlock,
         spec: MwTokens.Spec,
         tier: MwTier,
-        bd: Backdrop,
+        bd: Backdrop?,
         onCell: (MwCell) -> Unit,
         onAsk: (MwCell) -> Unit,
 ) {
@@ -859,19 +1119,69 @@ private fun MwGroupPanel(
     var expanded by remember(block.title) { mutableStateOf(false) }
     val collapsed = !expanded && all.size > 8
     val cells = if (collapsed) all.subList(0, 6) else all
+    // 组内逐行入场：每个分组自己的 played 集合，滚回来不重播。
+    val rowPlayed = remember(block.title) { HashSet<Int>() }
+    /*
+     * 工具卡形态（主题 card_style）：
+     *  · list    —— 64dp 行 + 分隔线 + 右侧箭头。信息量最大，长标题最友好。
+     *  · compact —— 50dp 行、无分隔线、图标缩到 32dp。一屏多塞两行。
+     *  · grid    —— 双列方块，图标居中、标题一行。视觉上最"App 抽屉"，适合图标好认的清单。
+     * 三态都在同一块玻璃面板里，切换只换内层排布，不重建面板（避免切换时闪一下）。
+     */
+    val style = spec.theme.cardStyle
 
     MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
             quality = MwGlassQuality.FULL, radius = spec.radius) {
         Column(Modifier.fillMaxWidth()) {
-        MwPanelHeader(block.title ?: "", null, null, null, spec.accent)
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                .animateContentSize(spring(dampingRatio = 1f, stiffness = 320f))) {
-            for (j in cells.indices) {
-                val cell = cells[j]
-                if (j > 0) {
-                    MwDivider(inset = 64.dp)
+        if (MwTokens.showPanelHeader) {
+            MwPanelHeader(block.title ?: "", null, null, null, spec.accent)
+        }
+        if (style == "grid") {
+            // 列数由主题 grid_cols 决定（2–3）。三列适合标题短的清单。
+            val cols = MwTokens.gridCols.coerceIn(2, 3)
+            Column(Modifier.fillMaxWidth()
+                    .padding(horizontal = (MwTokens.panelPad - 4.dp).coerceAtLeast(4.dp),
+                            vertical = 6.dp)
+                    .animateContentSize(spring(dampingRatio = MwTokens.enterDamping.coerceIn(0.6f, 1f),
+                            stiffness = 320f / (spec.theme.motionScale.coerceIn(50, 150) / 100f))),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                var j = 0
+                while (j < cells.size) {
+                    Row(Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (k in 0 until cols) {
+                            val c = cells.getOrNull(j + k)
+                            Box(Modifier.weight(1f)
+                                    .then(if (c != null) {
+                                        rememberMwItemEnter(j + k, spec.motion, rowPlayed,
+                                                spec.theme.motionScale)
+                                    } else {
+                                        Modifier
+                                    })) {
+                                if (c != null) {
+                                    MwToolTile(c, onCell, onAsk, motion = spec.motion)
+                                }
+                            }
+                        }
+                    }
+                    j += cols
                 }
-                MwToolRow(cell, onCell, onAsk)
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    .animateContentSize(spring(dampingRatio = MwTokens.enterDamping.coerceIn(0.6f, 1f),
+                            stiffness = 320f / (spec.theme.motionScale.coerceIn(50, 150) / 100f)))) {
+                for (j in cells.indices) {
+                    val cell = cells[j]
+                    if (j > 0 && style != "compact") {
+                        MwDivider(inset = MwTokens.dividerInset)
+                    }
+                    Box(Modifier.then(rememberMwItemEnter(j, spec.motion, rowPlayed,
+                            spec.theme.motionScale))) {
+                        MwToolRow(cell, onCell, onAsk,
+                                dense = style == "compact", motion = spec.motion)
+                    }
+                }
             }
         }
     }
@@ -882,34 +1192,135 @@ private fun MwGroupPanel(
     }
 }
 
-/** 工具行：点开是打开，长按是「问 AI」（云控 `ai_entries_off=card` 关掉后长按无效果）。 */
+/**
+ * 工具方块：card_style=grid 时的双列形态。
+ *
+ * 和 [MwToolRow] 共用同一套点击语义（点开 = 打开，长按 = 问 AI），只是排布不同。
+ * 不做共享元素截图 —— 方块没有"整行"这个落点，强行套用会让返回动画从角落飞回来。
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
-        onAsk: (MwCell) -> Unit = {}) {
-    val note = cell.note
+internal fun MwToolTile(cell: MwCell, onCell: (MwCell) -> Unit,
+        onAsk: (MwCell) -> Unit = {},
+        motion: Boolean = true) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .background(if (pressed) Color.White.copy(alpha = 0.05f) else Color.Transparent)
+    // 缩放与变暗都走动画（以前是硬切背景色），关动效时目标恒为 0。
+    val dim by animateFloatAsState(
+            targetValue = if (pressed && motion) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.80f, stiffness = 520f),
+            label = "tile_dim")
+    val tileCard = MwTokens.shape(MwTokens.cardRadius)
+    Column(Modifier.fillMaxWidth()
+            .heightIn(min = MwTokens.cardMinHeight)
+            .mwPressScale(pressed, motion)
+            .clip(tileCard)
+            .background(androidx.compose.ui.graphics.lerp(
+                    MwTokens.surface,
+                    Color.White.copy(alpha = MwTokens.cardPress), dim))
+            .then(if (MwTokens.cardBorder > 0.dp) {
+                Modifier.border(MwTokens.cardBorder, MwTokens.hairline, tileCard)
+            } else {
+                Modifier
+            })
             .combinedClickable(interactionSource = src, indication = null,
                     onClick = { onCell(cell) },
                     onLongClick = if (cell.item == null) null else {
                         { onAsk(cell) }
                     })
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-        Box(Modifier.size(40.dp).clip(RoundedRectangle(12.dp))
-                .background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedRectangle(12.dp)),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val tBox = (MwTokens.iconSize + 20).dp
+        val tileShape = MwTokens.iconShape(tBox)
+        Box(Modifier.size(tBox).clip(tileShape)
+                .background(Color.White.copy(alpha = MwTokens.iconAlpha / 100f))
+                .border(1.dp, MwTokens.hairline, tileShape),
                 contentAlignment = Alignment.Center) {
-            IconRes(cell.iconRes, Color.White.copy(alpha = 0.95f), 20.dp)
+            IconRes(cell.iconRes, Color.White.copy(alpha = 0.95f), MwTokens.iconSize.dp)
         }
-        Column(Modifier.weight(1f)) {
+        BasicText(cell.title, style = MwType.headline.copy(
+                fontSize = (MwTokens.titleSize / 10f).sp, textAlign = TextAlign.Center),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth())
+        val note = cell.note
+        if (note != null) {
+            BasicText(note, style = MwType.caption.copy(fontSize = 10.5.sp,
+                    color = Color(cell.noteArgb), textAlign = TextAlign.Center),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** 工具行：点开是打开，长按是「问 AI」（云控 `ai_entries_off=card` 关掉后长按无效果）。 */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
+        onAsk: (MwCell) -> Unit = {},
+        /** compact 形态：行高压到 50dp、图标 32dp、不画箭头，一屏能多露两行。 */
+        dense: Boolean = false,
+        motion: Boolean = true) {
+    val note = cell.note
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val dim by animateFloatAsState(
+            targetValue = if (pressed && motion) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.80f, stiffness = 520f),
+            label = "row_dim")
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // 这张行的窗口坐标，点击时用来截 Bitmap 和算返回落点
+    val rowRect = remember { android.graphics.Rect() }
+    // 原生共享元素需要一个真实 View；在 Compose 行上盖一层透明 FrameLayout 当代理
+    val proxy = remember { arrayOfNulls<android.view.View>(1) }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().heightIn(min = if (dense) 50.dp else MwTokens.rowHeight.dp)
+            // 按压回弹只作用于绘制层，不挤动相邻行
+            .mwPressScale(pressed, motion)
+            .background(androidx.compose.ui.graphics.lerp(
+                    Color.Transparent,
+                    Color.White.copy(alpha = MwTokens.cardPress * 0.7f), dim))
+            .combinedClickable(interactionSource = src, indication = null,
+                    onClick = {
+                        // 先截这张卡片，作为原生共享元素的源画面
+                        val bmp = (ctx as? android.app.Activity)?.let {
+                            MwSharedView.prepareBitmap(it, rowRect)
+                        }
+                        // 原生共享元素的源 View：显示这张卡片的截图，系统才看得见
+                        MwSharedView.setSourceView(proxy[0], bmp)
+                        onCell(cell)
+                    },
+                    onLongClick = if (cell.item == null) null else {
+                        { onAsk(cell) }
+                    })
+            .padding(horizontal = MwTokens.panelPad, vertical = if (dense) 5.dp else 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 9.dp else 11.dp)) {
+        val iconOnRight = MwTokens.iconOnRight
+        // 底托用令牌（卡片表面 / 分隔线），「界面与主题」里那两支滑块才看得见效果。
+        // dense 时底托只比图标大 10dp，常规行大 18dp —— 两档共用同一个 icon_size。
+        val rBox = (MwTokens.iconSize + if (dense) 10 else 18).dp
+        val rGlyph = (MwTokens.iconSize - if (dense) 5 else 2).dp
+        val iconShape = MwTokens.iconShape(rBox)
+        val iconBlock: @Composable () -> Unit = {
+            Box(Modifier.size(rBox)
+                    .clip(iconShape)
+                    .background(Color.White.copy(alpha = MwTokens.iconAlpha / 100f))
+                    .border(1.dp, MwTokens.hairline, iconShape),
+                    contentAlignment = Alignment.Center) {
+                IconRes(cell.iconRes, Color.White.copy(alpha = 0.95f), rGlyph)
+            }
+        }
+        if (!iconOnRight) {
+            iconBlock()
+        }
+        Column(Modifier.weight(1f),
+                horizontalAlignment = if (MwTokens.titleCenter) Alignment.CenterHorizontally
+                else Alignment.Start) {
             Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BasicText(cell.title, style = MwType.headline.copy(fontSize = 14.5.sp),
+                BasicText(cell.title, style = MwType.headline.copy(
+                        fontSize = (MwTokens.titleSize / 10f).sp),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false))
                 val badge = cell.badge
@@ -917,9 +1328,10 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
                     MwBadge(badge, Color(cell.badgeArgb))
                 }
             }
-            if (cell.sub.isNotEmpty()) {
-                BasicText(cell.sub, style = MwType.caption.copy(fontSize = 12.sp),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+            if (MwTokens.showSub && cell.sub.isNotEmpty()) {
+                BasicText(cell.sub, style = MwType.caption.copy(
+                        fontSize = (MwTokens.subSize / 10f).sp),
+                        maxLines = MwTokens.cardSubLines, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp))
             }
             if (note != null) {
@@ -932,16 +1344,51 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
                 }
             }
         }
-        IconVec(Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                Color.White.copy(alpha = 0.28f), 11.dp)
+        if (iconOnRight) {
+            iconBlock()
+        }
+        if (!dense && MwTokens.showArrow) {
+            IconVec(Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                    Color.White.copy(alpha = MwTokens.cardArrowAlpha), MwTokens.cardArrowSize)
+        }
+    }
+        androidx.compose.ui.viewinterop.AndroidView(
+                factory = { c ->
+                    android.widget.ImageView(c).apply {
+                        transitionName = MwSharedView.TRANSITION_NAME
+                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
+                        // 平时透明，点击瞬间由 setSourceView 塞入卡片截图并置 1
+                        alpha = 0f
+                        isClickable = false
+                        isFocusable = false
+                        proxy[0] = this
+                    }
+                },
+                modifier = Modifier.matchParentSize().onGloballyPositioned { coords ->
+                    // 落点取代理（未缩放）的窗口坐标：按下的回弹缩放不影响截图与共享元素起点
+                    val r = coords.boundsInWindow()
+                    rowRect.set(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
+                })
     }
 }
 
 @Composable
-private fun MwExpandPill(text: String, spec: MwTokens.Spec, tier: MwTier, bd: Backdrop,
+private fun MwExpandPill(text: String, spec: MwTokens.Spec, tier: MwTier, bd: Backdrop?,
         onClick: () -> Unit) {
     MwGlassButton(text, false, spec, tier, bd,
             Modifier.fillMaxWidth().height(42.dp), onClick)
+}
+
+/**
+ * 强调色渐变填充：按 [MwTokens.accentBrush] 的角度铺满实际尺寸。
+ *
+ * 为什么不用 `Modifier.background(brush)`：Brush 的端点必须在拿到绘制尺寸后才能算，
+ * 固定端点的渐变在不同宽度的按钮上会"切偏"。drawWithCache 里拿 `size` 最准，
+ * 而且尺寸没变时不会重建 shader。
+ */
+internal fun Modifier.mwAccentFill(): Modifier = drawWithCache {
+    val brush = MwTokens.accentBrush(size.width, size.height)
+    onDrawBehind { drawRect(brush) }
 }
 
 /**
@@ -962,16 +1409,17 @@ internal fun MwGlassButton(
         val src = remember { MutableInteractionSource() }
         val pressed by src.collectIsPressedAsState()
         val scale by animateFloatAsState(
-                if (pressed && spec.motion) 0.96f else 1f, MwGlass.Press, label = "btn-scale")
+                if (pressed && spec.motion) MwTokens.pressScaleTarget else 1f,
+                spring(dampingRatio = 0.80f, stiffness = 520f), label = "btn-scale")
         Box(modifier.height(40.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(Capsule())
-                .background(spec.accent)
+                .then(Modifier.mwAccentFill())
                 .clickable(interactionSource = src, indication = null, onClick = onClick)
                 .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center) {
             BasicText(text, style = MwType.headline.copy(fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold, color = MwTokens.textInverse))
+                    fontWeight = FontWeight.Bold, color = MwTokens.onColorFor(spec.accent)))
         }
         return
     }
@@ -1042,24 +1490,101 @@ internal object MwCategoryIcons {
 }
 
 /**
- * 入场编排（技能 `press-effects.md` 的节奏：错峰 45ms、总时长 <300ms、只动 transform/opacity）。
+ * 入场编排：错峰 + 淡入 + 位移/缩放弹簧。整条曲线统一受 anim_easing / enter_overshoot 控制。
  *
- * `order` 封顶 5：后面的组不再等，避免"越往下越慢"的拖沓感。
- * `motion=false`（云控 ui_motion=0）时直接是终态，一帧都不动。
+ * `order` 只决定错峰（封顶 5），工具组用 `10 + i` 避开 STORY=5 / FOOTER=6 的 played 键。
+ * `motion=false` 时一帧都不动，也不启动协程。
  */
 @Composable
-internal fun rememberMwEnter(order: Int, motion: Boolean, played: MutableSet<Int>): Modifier {
-    val play = motion && played.add(order)
-    val alpha = remember { Animatable(if (play) 0f else 1f) }
-    val shift = remember { Animatable(if (play) 14f else 0f) }
-    LaunchedEffect(Unit) {
+internal fun rememberMwEnter(
+        order: Int,
+        motion: Boolean,
+        played: MutableSet<Int>,
+        /** 动效幅度 50–150（主题 motion_scale），同时缩放时长/位移/刚度/缩放起点。 */
+        scale: Int = 100,
+): Modifier {
+    // 组合期只读不写：played.add 挪进 LaunchedEffect，避免组合副作用。
+    val first = remember(order) { !played.contains(order) }
+    val play = motion && first
+    val k = scale.coerceIn(50, 150) / 100f
+    val mode = MwTokens.animEnter
+    val damping = MwTokens.enterDamping
+    val alpha = remember(order) { Animatable(if (play) 0f else 1f) }
+    val shift = remember(order) { Animatable(if (play && mode == "rise") 14f * k else 0f) }
+    val zoom = remember(order) { Animatable(if (play && mode == "zoom") 1f - 0.04f * k else 1f) }
+    LaunchedEffect(order) {
         if (!play) {
             return@LaunchedEffect
         }
-        delay((order.coerceAtMost(5) * 45).toLong())
+        played.add(order)
+        delay((order.coerceAtMost(5) * MwTokens.animStagger * k).toLong())
+        val ease = when (MwTokens.animEasing) {
+            "decel" -> androidx.compose.animation.core.LinearOutSlowInEasing
+            else -> FastOutSlowInEasing
+        }
+        val dur = (MwTokens.animDuration * k).toInt().coerceIn(80, 700)
+        // 弹性令牌同时作用于位移和缩放；spring 模式更大，standard/decel 按令牌值。
+        val bouncy = MwTokens.animEasing == "spring"
+        val d = if (bouncy) {
+            (damping * 0.85f).coerceIn(0.45f, 0.95f)
+        } else {
+            damping.coerceIn(0.7f, 1f)
+        }
         coroutineScope {
-            launch { alpha.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
-            launch { shift.animateTo(0f, spring(dampingRatio = 1f, stiffness = 320f)) }
+            launch {
+                alpha.animateTo(1f, tween(dur, easing = ease))
+            }
+            launch {
+                shift.animateTo(0f, spring(dampingRatio = d, stiffness = 320f / k))
+            }
+            launch {
+                zoom.animateTo(1f, spring(
+                        dampingRatio = d,
+                        stiffness = (if (bouncy) 260f else 320f) / k))
+            }
+        }
+    }
+    return Modifier.graphicsLayer {
+        this.alpha = alpha.value
+        translationY = shift.value
+        scaleX = zoom.value
+        scaleY = zoom.value
+    }
+}
+
+/**
+ * 工具组内部的逐行入场：组容器落位后，行再按 enter_row_stagger 依次上浮淡入。
+ * 每组持有自己的 played 集合，滚回来不重播；错峰设为 0 时整组同时出现。
+ */
+@Composable
+internal fun rememberMwItemEnter(
+        rowIndex: Int,
+        motion: Boolean,
+        played: MutableSet<Int>,
+        scale: Int = 100,
+): Modifier {
+    val key = rowIndex
+    val first = remember(key) { !played.contains(key) }
+    val play = motion && MwTokens.enterRowStagger > 0 && first
+    val k = scale.coerceIn(50, 150) / 100f
+    val alpha = remember(key) { Animatable(if (play) 0f else 1f) }
+    val shift = remember(key) { Animatable(if (play) 10f * k else 0f) }
+    LaunchedEffect(key) {
+        if (!play) {
+            return@LaunchedEffect
+        }
+        played.add(key)
+        delay((rowIndex.coerceAtMost(8) * MwTokens.enterRowStagger * k).toLong())
+        val dur = (MwTokens.animDuration * 0.72f * k).toInt().coerceIn(80, 500)
+        coroutineScope {
+            launch {
+                alpha.animateTo(1f, tween(dur, easing = FastOutSlowInEasing))
+            }
+            launch {
+                shift.animateTo(0f, spring(
+                        dampingRatio = MwTokens.enterDamping.coerceIn(0.6f, 1f),
+                        stiffness = 380f / k))
+            }
         }
     }
     return Modifier.graphicsLayer {
@@ -1080,9 +1605,19 @@ internal fun MwPanelHeader(
         onTrailing: (() -> Unit)? = null,
         accent: Color = MwTokens.accentDefault,
 ) {
-    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
+    // show_panel_header 关掉后卡片直接从第一行开始。
+    if (!MwTokens.showPanelHeader) {
+        return
+    }
+    Row(Modifier.fillMaxWidth().padding(
+            start = MwTokens.panelPad, end = 10.dp, top = 12.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(3.dp).height(14.dp).background(accent, RoundedRectangle(2.dp)))
+        when (MwTokens.sectionBarStyle) {
+            "dot" -> Box(Modifier.size(5.dp).background(accent, RoundedRectangle(3.dp)))
+            "none" -> Unit
+            else -> Box(Modifier.width(3.dp).height(14.dp)
+                    .background(accent, RoundedRectangle(2.dp)))
+        }
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             BasicText(title, style = MwType.title.copy(fontSize = 15.sp),
@@ -1366,7 +1901,8 @@ internal fun MwVideoPanel(
     if (videos.size > 1 && spec.motion) {
         LaunchedEffect(videos.size) {
             while (true) {
-                delay(8000)
+                // 轮播间隔也跟全局幅度走：动效调快时换页更勤，调慢时更从容。
+                delay((8000f / MwTokens.motionScaleK).toLong())
                 page.intValue = (page.intValue + 1) % videos.size
             }
         }
@@ -1398,8 +1934,13 @@ internal fun BoxScope.MwGyroGlow(tilt: MwTilt?, enabled: Boolean) {
                 translationY = (tilt?.y ?: 0f) * size.height * 0.18f
             }
             .drawBehind {
+                // 强度来自主题 gyro_strength（0 = 完全不画光）
+                val a = 0.09f * MwTokens.gyroScale
+                if (a <= 0f) {
+                    return@drawBehind
+                }
                 drawRect(Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.09f), Color.Transparent),
+                        colors = listOf(Color.White.copy(alpha = a), Color.Transparent),
                         center = Offset(size.width * 0.5f, size.height * 0.42f),
                         radius = size.width * 0.62f))
             })
@@ -1459,8 +2000,11 @@ internal fun MwSectionTitle(
 @Composable
 internal fun IconVec(vector: ImageVector, tint: Color, size: Dp = 18.dp,
         modifier: Modifier = Modifier) {
+    // 图标着色策略（主题 icon_tint）在令牌层统一裁决：original 原样、text 跟随文字主色、
+    // accent 跟随强调色。放在这里而不是每个调用点，才不会出现"首页变了、关于页没变"。
     Image(imageVector = vector, contentDescription = null,
-            modifier = modifier.size(size), colorFilter = ColorFilter.tint(tint))
+            modifier = modifier.size(size),
+            colorFilter = ColorFilter.tint(MwTokens.tintFor(tint)))
 }
 
 @Composable
@@ -1470,7 +2014,8 @@ internal fun IconRes(id: Int, tint: Color, size: Dp = 20.dp,
         IconVec(Icons.Rounded.Apps, tint, size, modifier)
     } else {
         Image(painter = painterResource(id), contentDescription = null,
-                modifier = modifier.size(size), colorFilter = ColorFilter.tint(tint))
+                modifier = modifier.size(size),
+                colorFilter = ColorFilter.tint(MwTokens.tintFor(tint)))
     }
 }
 
@@ -1504,8 +2049,18 @@ private fun MwStoryBanner(
         1f
     }
 
+    val storyProxy = remember { arrayOfNulls<android.view.View>(1) }
+    val storyRect = remember { android.graphics.Rect() }
+    val storyCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
     MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
-            quality = MwGlassQuality.LITE, radius = spec.radius, onClick = onClick) {
+            quality = MwGlassQuality.LITE, radius = spec.radius, onClick = {
+                val bmp = (storyCtx as? android.app.Activity)?.let {
+                    MwSharedView.prepareBitmap(it, storyRect)
+                }
+                MwSharedView.setSourceView(storyProxy[0], bmp)
+                onClick()
+            }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1519,6 +2074,23 @@ private fun MwStoryBanner(
                     style = MwType.headline.copy(fontSize = 22.sp,
                             color = Color.White.copy(alpha = 0.42f)))
         }
+    }
+        androidx.compose.ui.viewinterop.AndroidView(
+                factory = { c ->
+                    android.widget.ImageView(c).apply {
+                        transitionName = MwSharedView.TRANSITION_NAME
+                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
+                        // 平时透明，点击瞬间由 setSourceView 塞入卡片截图并置 1
+                        alpha = 0f
+                        isClickable = false
+                        isFocusable = false
+                        storyProxy[0] = this
+                    }
+                },
+                modifier = Modifier.matchParentSize().onGloballyPositioned { coords ->
+                    val r = coords.boundsInWindow()
+                    storyRect.set(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
+                })
     }
 }
 
@@ -1574,9 +2146,21 @@ fun MwGlassPanel(
         chromatic: Boolean = false,
         liquid: Boolean = false,
         onClick: (() -> Unit)? = null,
+        /** 调用点直接指定形状（搜索框要跟 search_style 走，不能按 radius 推）。 */
+        shapeOverride: Shape? = null,
         content: @Composable BoxScope.() -> Unit,
 ) {
-    val shape = if (radius >= 100.dp) Capsule() else RoundedRectangle(radius)
+    // 胶囊（radius≥100）保持正圆端；其余走主题圆角风格（round/pill/squircle/flat）。
+    val shape = shapeOverride
+            ?: if (radius >= 100.dp) Capsule() else MwTokens.shape(radius)
+    // 主题 glass_quality 可以强制全效果 / 省合成，压过调用点传的 quality。
+    val effQuality = when (MwTokens.glassQualityOverride) {
+        "full" -> MwGlassQuality.FULL
+        "lite" -> MwGlassQuality.LITE
+        else -> quality
+    }
+    // 主题玻璃染色：调用点没指定 tint 时用主题那支，叠在暗底上。
+    val effTint = if (tint.isSpecified) tint else MwTokens.panelTint
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     // ui_motion=0：按压不动画（直接到位），高光也不随按压增强
@@ -1589,11 +2173,21 @@ fun MwGlassPanel(
         Modifier
     }
     // 深色玻璃要有"暗底"：照片亮部（银河/山脊）透过来时，白字才压得住。
-    val base = if (tint.isSpecified) tint else Color(0xFF0A0C12).copy(alpha = 0.40f)
+    val base = if (effTint.isSpecified) {
+        Color(0xFF0A0C12).copy(alpha = 0.40f).compositeOver(effTint)
+    } else {
+        Color(0xFF0A0C12).copy(alpha = 0.40f)
+    }
 
     if (!glassOn) {
         Box(modifier.clip(shape).background(base)
-                .border(1.dp, Color.White.copy(alpha = 0.10f), shape).then(click),
+                .then(if (MwTokens.cardBorder > 0.dp) {
+                    Modifier.border(MwTokens.cardBorder,
+                            Color.White.copy(alpha = 0.10f * MwTokens.glassEdge), shape)
+                } else {
+                    Modifier
+                })
+                .then(click),
                 content = content)
         return
     }
@@ -1604,8 +2198,8 @@ fun MwGlassPanel(
         drawRect(Brush.verticalGradient(listOf(
                 Color.White.copy(alpha = 0.05f + 0.05f * press),
                 Color.Transparent), startY = 0f, endY = size.height * 0.38f))
-        if (tint.isSpecified) {
-            drawRect(tint.copy(alpha = 0.16f))
+        if (effTint.isSpecified) {
+            drawRect(effTint.copy(alpha = 0.16f))
         }
     }
     val sheen: ((androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit))? =
@@ -1618,7 +2212,7 @@ fun MwGlassPanel(
             } else {
                 null
             }
-    val m = if (quality == MwGlassQuality.LITE) {
+    val m = if (effQuality == MwGlassQuality.LITE) {
         modifier.drawPlainBackdrop(
                 backdrop = bd,
                 shape = { shape },
@@ -1641,14 +2235,17 @@ fun MwGlassPanel(
                     val refr = if (radius >= 100.dp) minOf(16.dp, spec.refractDp)
                     else minOf(spec.refractDp, radius)
                     lens(refr.toPx(), spec.refractDp.toPx(),
-                            chromaticAberration = chromatic && tier == MwTier.HIGH)
+                            chromaticAberration = chromatic && MwTokens.glassChroma &&
+                                    tier == MwTier.HIGH)
                 },
                 highlight = {
+                    // 边缘亮度（glass_edge）直接乘在高光 alpha 上：压到 0 就是一块没边的玻璃。
                     Highlight(width = 0.8f.dp, blurRadius = 0.4f.dp,
-                            alpha = 0.18f + 0.40f * press,
+                            alpha = (0.18f + 0.40f * press) * MwTokens.glassEdge,
                             style = HighlightStyle.Default(angle = -2.356f, falloff = 1.5f))
                 },
-                shadow = { Shadow(alpha = 0.10f + 0.24f * press) },
+                // 投影强度（glass_shadow 0–100）：压到 0 就是一块完全贴平的玻璃。
+                shadow = { Shadow(alpha = (0.10f + 0.24f * press) * MwTokens.glassShadow) },
                 innerShadow = { InnerShadow(radius = 4f.dp + 8f.dp * press,
                         alpha = 0.12f + 0.30f * press) },
                 layerBlock = sheen,

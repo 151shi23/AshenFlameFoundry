@@ -90,10 +90,35 @@ public final class MwViews {
     private MwViews() {
     }
 
+    /**
+     * 强调色上的文字：按当前强调色的相对亮度选黑或白。
+     * 不写死 —— 强调色可能来自云控 ui_accent 或新年主题，任何一支都可能让固定色看不清。
+     */
+    public static int onAccent() {
+        int c = S.accent;
+        float r = ((c >> 16) & 0xFF) / 255f;
+        float g = ((c >> 8) & 0xFF) / 255f;
+        float b = (c & 0xFF) / 255f;
+        float lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+        return lum > 0.55f ? 0xFF000000 : 0xFFFFFFFF;
+    }
+
     /** 读云控覆盖；读不到就出厂值。 */
     public static Style style(Context ctx) {
         FeatureGate gate = CloudCatalog.gate();
-        S.accent = parseColor(com.mineways.cloud.CloudFlags.str(gate, "ui_accent", ""), ACCENT);
+        // 强调色优先级：云控显式 ui_accent > 新年主题（颜色本身也可云控下发）> 出厂白。
+        // 后两级由 FestivalTheme 算好，这里只取值。
+        String accentRaw = com.mineways.cloud.CloudFlags.str(gate, "ui_accent", "");
+        if (accentRaw != null && accentRaw.trim().length() > 0) {
+            S.accent = parseColor(accentRaw, ACCENT);
+        } else if (com.mineways.newyear.FestivalTheme.active()) {
+            S.accent = com.mineways.newyear.FestivalTheme.accent();
+        } else {
+            // 节日关闭时必须回用户主题强调色；只回 FestivalTheme 会变成出厂白。
+            S.accent = com.mineways.ui.skin.MwSkin.accent(ctx);
+        }
+        // 流光带与强调色同源（页底流光 / 面板折射都从 MwFlow 取色）
+        MwFlow.setTint(com.mineways.newyear.FestivalTheme.flowTint());
         S.radiusDp = com.mineways.cloud.CloudFlags.num(gate, "ui_radius", S.radiusDp, 0, 32);
         // 机型策略（ui_glass_models）优先：命中 off 就直接不画玻璃，命中 low 顺带关动效
         S.glass = com.mineways.GlassPolicy.glassOn(ctx,
@@ -260,6 +285,18 @@ public final class MwViews {
         if (t.getHint() != null && cur == Color.TRANSPARENT) {
             return;
         }
+        // 文字压在不透明实色底上时，字色是跟底一起挑的（主按钮的深色字压强调色底）。
+        // 这里按字号一律刷白，就会刷成「白字压白底」—— 强调色出厂是白、云控/主题把它
+        // 调深成新年蓝时，整颗按钮的文字直接看不见（真机上就是「按钮上文字消失」
+        // 与「按钮和文字一个颜色」这两类）。底是实色的，按实测对比度决定：
+        // 够看就原样保留，不够看就按底的亮度换黑/白，绝不按字号硬刷。
+        int solid = solidFill(t);
+        if (solid != 0) {
+            if (contrastRatio(flat(cur, solid), solid) < 3.0) {
+                t.setTextColor(onColor(solid));
+            }
+            return;
+        }
         // 旧品牌橙 = 退役的强调色，全部转成现在的强调色（白）；语义橙 WARN 0xFFE09551 不在列
         if (cur == 0xFFD9603A) {
             cur = st.accent;
@@ -284,6 +321,77 @@ public final class MwViews {
     private static void bold(TextView t) {
         t.setTypeface(android.graphics.Typeface.create(t.getTypeface(),
                 android.graphics.Typeface.BOLD));
+    }
+
+    /**
+     * 这颗文字的底是不是「不透明实色」—— 强调色实底的主按钮、色块上的标签都属于这一类。
+     *
+     * <p>这类文字的颜色是和底一起配好的（浅底配深字、深底配浅字），按字号统一重刷必然
+     * 有一半组合刷错。判据取 alpha ≥ 0xE0：半透明的玻璃、1px 描边、chip 的淡色底都不算，
+     * 它们底下透出来的是页面流光，该跟着页面走。
+     *
+     * @return 不透明底色（ARGB）；不是实底返回 0
+     */
+    private static int solidFill(TextView t) {
+        Drawable d = t.getBackground();
+        if (d == null) {
+            return 0;
+        }
+        int color;
+        try {
+            if (d instanceof GradientDrawable) {
+                android.content.res.ColorStateList cs = ((GradientDrawable) d).getColor();
+                color = cs == null ? 0 : cs.getDefaultColor();
+            } else if (d instanceof android.graphics.drawable.ColorDrawable) {
+                color = ((android.graphics.drawable.ColorDrawable) d).getColor();
+            } else {
+                return 0;
+            }
+        } catch (Throwable ignored) {
+            return 0;
+        }
+        return (color >>> 24) >= 0xE0 ? color : 0;
+    }
+
+    /** 压在任意实色上的文字色：按该色的相对亮度选黑或白。 */
+    public static int onColor(int bg) {
+        float r = ((bg >> 16) & 0xFF) / 255f;
+        float g = ((bg >> 8) & 0xFF) / 255f;
+        float b = (bg & 0xFF) / 255f;
+        float lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+        return lum > 0.55f ? 0xFF000000 : 0xFFFFFFFF;
+    }
+
+    /** 半透明文字按自身 alpha 合成到底色上 —— 对比度要拿「实际看到的颜色」算。 */
+    private static int flat(int color, int bg) {
+        int a = color >>> 24;
+        if (a >= 0xFF) {
+            return color;
+        }
+        float k = a / 255f;
+        int r = Math.round(Color.red(color) * k + Color.red(bg) * (1 - k));
+        int g = Math.round(Color.green(color) * k + Color.green(bg) * (1 - k));
+        int b = Math.round(Color.blue(color) * k + Color.blue(bg) * (1 - k));
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    /** WCAG 相对亮度。 */
+    private static double relLum(int c) {
+        double r = channel(Color.red(c) / 255.0);
+        double g = channel(Color.green(c) / 255.0);
+        double b = channel(Color.blue(c) / 255.0);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    private static double channel(double v) {
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+
+    /** 两色的 WCAG 对比度（1~21）；3.0 是大字/按钮的最低可读线。 */
+    public static double contrastRatio(int a, int b) {
+        double la = relLum(a);
+        double lb = relLum(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     }
 
     /** 有彩色倾向（不是灰白黑）就当语义色保留：橙/绿/蓝/红/紫，还有色卡页的那些真颜色。 */
@@ -477,7 +585,7 @@ public final class MwViews {
         t.setText(label);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setTextColor(primary ? ON_ACCENT : TEXT_2);
+        t.setTextColor(primary ? onAccent() : TEXT_2);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(c, 20), dp(c, 11), dp(c, 20), dp(c, 11));
         t.setBackground(primary ? accentFill(c, 100, true) : outline(c, 100, HAIRLINE));
@@ -952,11 +1060,14 @@ public final class MwViews {
                 paint.setShader(scrim);
                 canvas.drawRect(0, 0, w, h, paint);
                 // 两道很淡的白光带：原生面板的"折射"靠它们错位显形。
+                // 流光峰值接主题 flow_peak（100% = 原来的 0.10 / 0.05，0 = 完全关掉）
+                float flowK = Math.max(0f, Math.min(1.5f,
+                        com.mineways.ui.MwTokens.INSTANCE.getFlowPeak() / 0.13f));
                 MwFlow.band(w, h, 24_000L, MwFlow.PERIOD_MAIN, 0f, MwFlow.BASE_ANGLE, pts);
-                drawBand(canvas, w, h, pts, 0.10f);
+                drawBand(canvas, w, h, pts, 0.10f * flowK);
                 MwFlow.band(w, h, 24_000L, MwFlow.PERIOD_SECOND, 0.5f,
                         MwFlow.BASE_ANGLE, pts);
-                drawBand(canvas, w, h, pts, 0.05f);
+                drawBand(canvas, w, h, pts, 0.05f * flowK);
             } else {
                 paint.setShader(base);
                 canvas.drawRect(0, 0, w, h, paint);

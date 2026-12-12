@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Google / 微软 的 OAuth 端点与参数装配（纯逻辑，不碰安卓类，所以能用 javac 断言）。
+ * Google 的 OAuth 端点与参数装配（纯逻辑，不碰安卓类，所以能用 javac 断言）。
  *
  * <p>Client ID 一律<b>云控下发</b>（{@code login_google_client_id} / {@code login_ms_client_id}）：
  * 这两个值是你在开发者后台申请出来的东西，写进包里就等于每次改都要重新出包；下发之后
@@ -33,7 +33,7 @@ public final class SocialClients {
         public String userinfo = "";
         public String redirect = "";
         public String scopes = "";
-        /** 额外表单（微软要带 {@code scope}，Google 不用；这里是原文追加的 {@code k=v}）。 */
+        /** 额外表单（个别供应商要带 {@code scope} 之类的参数；这里是原文追加的 {@code k=v}）。 */
         public String extra = "";
         public String off = "";
         public String name = "";
@@ -74,14 +74,11 @@ public final class SocialClients {
         }
     }
 
-    /** 出厂端点。Google 用 v2 授权端点；微软用 common 租户（消费者+企业账号都能登）。 */
+    /** 出厂端点。只剩 Google 一家 —— 微软档 3.9.31 已下线，配置项一并作废。 */
     private static final String GOOGLE_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
     private static final String GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
     private static final String GOOGLE_USERINFO = "https://openidconnect.googleapis.com/v1/userinfo";
     private static final String GOOGLE_SCOPES = "openid email profile";
-    private static final String MS_HOST = "https://login.microsoftonline.com/";
-    private static final String MS_USERINFO = "https://graph.microsoft.com/oidc/userinfo";
-    private static final String MS_SCOPES = "openid profile email offline_access";
 
     /** 回调用的自定义 scheme：不需要域名验证，也不会被别的 App 抢注（我们只在自己的 WebView/浏览器里用）。 */
     public static final String DEFAULT_REDIRECT = "mineways://login";
@@ -101,31 +98,16 @@ public final class SocialClients {
             c.userinfo = trim(f.get("login_google_userinfo", GOOGLE_USERINFO));
             c.scopes = trim(f.get("login_google_scopes", GOOGLE_SCOPES));
             c.off = trim(f.get("login_google", "1"));
-        } else if (LoginPolicy.MS.equals(p)) {
-            String tenant = orDefault(trim(f.get("login_ms_tenant", "common")), "common");
-            c.name = "微软";
-            c.clientId = trim(f.get("login_ms_client_id", ""));
-            c.authorize = trim(f.get("login_ms_authorize",
-                    MS_HOST + tenant + "/oauth2/v2.0/authorize"));
-            c.token = trim(f.get("login_ms_token", MS_HOST + tenant + "/oauth2/v2.0/token"));
-            c.userinfo = trim(f.get("login_ms_userinfo", MS_USERINFO));
-            c.scopes = trim(f.get("login_ms_scopes", MS_SCOPES));
-            c.off = trim(f.get("login_ms", "1"));
         } else {
             c.name = p;
             c.off = "0";
             return c;
         }
-        // 回调按供应商各配一条：Google 的 Android 客户端把回调固定成
-        // com.googleusercontent.apps.<客户端ID>:/oauth2redirect，微软那边用的是自定义 scheme
-        // mineways://login。只留一条 login_redirect 会让两家互相顶掉，所以先读带档名的，
-        // 再退回公用的，最后退回出厂默认。
+        // 回调按档位各配一条：Google 的 Android 客户端把回调固定成
+        // com.googleusercontent.apps.<客户端ID>:/oauth2redirect。先读带档名的 login_<档>_redirect，
+        // 再退回公用的 login_redirect，最后退回出厂默认 —— 以后再加供应商也不用改代码。
         c.redirect = orDefault(trim(f.get("login_" + p + "_redirect", "")),
                 orDefault(trim(f.get("login_redirect", "")), DEFAULT_REDIRECT));
-        // 覆盖过的端点也要跟着租户走：只改了 authorize 而没改 token 时，从 authorize 反推 token
-        if (LoginPolicy.MS.equals(p) && c.token.length() == 0 && c.authorize.length() > 0) {
-            c.token = c.authorize.replace("authorize", "token");
-        }
         return c;
     }
 

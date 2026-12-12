@@ -182,7 +182,11 @@ public final class ValidationSuite {
             String det = String.format(Locale.US,
                 "腿[欧拉] %s | 臂[方向] %s | 头[欧拉] %s | 实体yaw %s",
                 legs.fmt(), arms.fmt(), head.fmt(), yaw.fmt());
-            check(ok, "T3 " + label + " 精度", det);
+            // 抖动指标：先采集、不改判定阈值 —— 阈值要等基线数字出来再定，
+            // 否则一上来就红，没人知道是算法退步还是阈值拍错。
+            MocapMetrics metrics = MocapMetrics.of(label, frames, 33.0, -1);
+            System.out.println("[METRICS] " + metrics.toJson());
+            check(ok, "T3 " + label + " 精度", det + " | " + metrics.toJson());
         } catch (Exception ex) {
             check(false, "T3 " + label + " 精度", "异常: " + ex);
         }
