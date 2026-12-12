@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceAtMost
@@ -93,7 +95,11 @@ fun LiquidTitleChip(
     backdrop: Backdrop,
     title: String,
     isDark: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 标题字号。主题 topbar_title_size 从这里进来；默认 17sp 是原来的视觉。 */
+    titleSize: TextUnit = 17.sp,
+    /** 胶囊高度。默认 38dp。 */
+    chipHeight: Dp = 38.dp
 ) {
     val animScope = rememberCoroutineScope()
     val hl = remember(animScope) { InteractiveHighlight(animScope) }
@@ -102,7 +108,7 @@ fun LiquidTitleChip(
 
     Box(
         modifier
-            .height(38.dp)
+            .height(chipHeight)
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { Capsule() },
@@ -148,7 +154,7 @@ fun LiquidTitleChip(
             title,
             style = TextStyle(
                 color = if (isDark) Color.White else Color(0xFF1A1A2E),
-                fontSize = 17.sp,
+                fontSize = titleSize,
                 fontWeight = FontWeight.SemiBold
             )
         )

@@ -125,6 +125,9 @@
     <string name="preview_reload">重新加载</string>
     <string name="preview_diag">诊断</string>
     <string name="preview_close">关闭</string>
+    <string name="preview_ar">AR 实景</string>
+    <string name="home_ar_title">AR 实景摆放</string>
+    <string name="home_ar_desc">用摄像头把作品摆在真实桌面上看比例：three.js 透明叠加，离线可用、不依赖 ARCore，支持拖动/缩放/跟随视角</string>
     <string name="home_preview_title">3D 预览（独立界面）</string>
     <string name="home_preview_desc">用开源 three.js 打开导出的 .obj：单指旋转、双指缩放，自动读同目录贴图；也可直接挑文件或看 ZIP</string>
     <string name="ai_title">AI 动画助手（logo）</string>

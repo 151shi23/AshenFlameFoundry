@@ -76,20 +76,163 @@ public final class PixelArtConverter {
     // ring 中 dist2<=tol² 的占比 >= 0.6 判定纯色背景成立。
     // ------------------------------------------------------------------
 
+    /**
+     * 背景检测：多假设 + 透明底优先。
+     *
+     * <p>旧实现只认「四角众数」，三类常见图会判错：
+     * <ul>
+     *   <li><b>透明底</b>：四角颜色是 (0,0,0)，但真正的前景判定应该按 alpha，
+     *       颜色距离会把深色前景一起当背景；</li>
+     *   <li><b>阴影底</b>（拍屏/扫描）：四角颜色碰巧一致，但边缘整体偏暗，
+     *       众数命中的比例上不去；</li>
+     *   <li><b>四角被前景占住</b>：众数直接取到前景色，整张图反了。</li>
+     * </ul>
+     *
+     * <p>现在同时试三个候选（四角众数 / 边缘中位色 / 全图量化众数），
+     * 取「边缘命中率」最高的那个；透明像素占比过半时优先按透明底处理。
+     *
+     * <p>渐变底<b>不假装支持</b>：边缘颜色跨度大且平滑时返回 solid=false，
+     * 由界面提示用户改纯色/透明底 —— 硬猜会把前景吞掉，比失败更糟。
+     */
     public static BgResult detectBackground(int[][] px, int w, int h, int tol) {
-        int[] corners = { px[0][0], px[0][w - 1], px[h - 1][0], px[h - 1][w - 1] };
-        int bg = mode(corners);
-        int hit = 0, ringLen = 2 * w + 2 * h;
-        for (int x = 0; x < w; x++) {
-            if (dist2(px[0][x], bg) <= tol * tol) hit++;
-            if (dist2(px[h - 1][x], bg) <= tol * tol) hit++;
+        int[] ring = buildRing(px, w, h);
+        int ringLen = ring.length;
+        if (ringLen == 0) {
+            return new BgResult(0, false, 0);
         }
-        for (int y = 0; y < h; y++) {
-            if (dist2(px[y][0], bg) <= tol * tol) hit++;
-            if (dist2(px[y][w - 1], bg) <= tol * tol) hit++;
+
+        // 1) 透明底优先：边缘过半像素 alpha=0
+        int transparent = 0;
+        for (int c : ring) {
+            if (((c >>> 24) & 0xFF) == 0) {
+                transparent++;
+            }
         }
-        double ratio = (double) hit / ringLen;
-        return new BgResult(bg, ratio >= 0.6, ratio);
+        if (transparent >= ringLen * 0.6) {
+            return new BgResult(0, true, (double) transparent / ringLen);
+        }
+
+        // 2) 渐变底：边缘颜色跨度大且相邻变化平滑 —— 明确判为不支持，不硬猜
+        if (looksLikeGradient(ring, tol)) {
+            return new BgResult(medianColor(ring), false, 0);
+        }
+
+        // 3) 三个候选，取边缘命中率最高者
+        int[] corners = {px[0][0], px[0][w - 1], px[h - 1][0], px[h - 1][w - 1]};
+        int[] candidates = {
+                mode(corners),
+                medianColor(ring),
+                quantizedMode(px, w, h)
+        };
+        int t2 = tol * tol;
+        int best = candidates[0];
+        double bestRatio = -1;
+        for (int c : candidates) {
+            int hit = 0;
+            for (int v : ring) {
+                if (dist2(v, c) <= t2) {
+                    hit++;
+                }
+            }
+            double r = (double) hit / ringLen;
+            if (r > bestRatio) {
+                bestRatio = r;
+                best = c;
+            }
+        }
+        return new BgResult(best, bestRatio >= 0.6, bestRatio);
+    }
+
+    /** 边缘环：顶行 + 底行 + 左列 + 右列（四角各计一次，长度 2w+2h-4）。 */
+    private static int[] buildRing(int[][] px, int w, int h) {
+        int[] out = new int[Math.max(0, 2 * w + 2 * h - 4)];
+        int k = 0;
+        for (int x = 0; x < w; x++) out[k++] = px[0][x];
+        for (int x = 1; x < w; x++) out[k++] = px[h - 1][x];
+        for (int y = 1; y < h - 1; y++) out[k++] = px[y][0];
+        for (int y = 1; y < h - 1; y++) out[k++] = px[y][w - 1];
+        return k == out.length ? out : java.util.Arrays.copyOf(out, k);
+    }
+
+    /**
+     * 渐变判定：边缘颜色跨度大（p95-p5 距离 > 3×tol²），但沿边缘的相邻变化很小。
+     * 返回 true 时调用方不做前景提取，避免把整张图当成前景。
+     */
+    private static boolean looksLikeGradient(int[] ring, int tol) {
+        if (ring.length < 16) {
+            return false;
+        }
+        int[] lum = new int[ring.length];
+        for (int i = 0; i < ring.length; i++) {
+            int c = ring[i];
+            lum[i] = (((c >>> 16) & 0xFF) * 30 + ((c >>> 8) & 0xFF) * 59 + (c & 0xFF) * 11) / 100;
+        }
+        int[] sorted = lum.clone();
+        java.util.Arrays.sort(sorted);
+        int p5 = sorted[(int) (sorted.length * 0.05)];
+        int p95 = sorted[(int) (sorted.length * 0.95)];
+        int span = p95 - p5;
+        if (span <= tol * 3) {
+            return false;
+        }
+        // 沿环相邻亮度差的中位数：平滑渐变时很小，噪声/纹理时很大
+        int[] step = new int[lum.length - 1];
+        for (int i = 1; i < lum.length; i++) {
+            step[i - 1] = Math.abs(lum[i] - lum[i - 1]);
+        }
+        java.util.Arrays.sort(step);
+        int medStep = step[step.length / 2];
+        // 有明确突变（例如白底上压着几个前景块）就不是渐变。
+        // 这里必须看最大值而不是 p95：角落几个前景块只占边缘的百分之几，
+        // p95 会被大量「相邻相同」的像素压成 0，于是把「纯色底 + 角落前景」误判成渐变。
+        int maxStep = step[step.length - 1];
+        if (maxStep > tol * 3) {
+            return false;
+        }
+        return medStep <= Math.max(2, tol / 2);
+    }
+
+    /** 边缘中位色：逐通道排序取中位，抗阴影/少量异色边缘。 */
+    private static int medianColor(int[] ring) {
+        int n = ring.length;
+        int[] r = new int[n], g = new int[n], b = new int[n];
+        for (int i = 0; i < n; i++) {
+            r[i] = (ring[i] >>> 16) & 0xFF;
+            g[i] = (ring[i] >>> 8) & 0xFF;
+            b[i] = ring[i] & 0xFF;
+        }
+        java.util.Arrays.sort(r);
+        java.util.Arrays.sort(g);
+        java.util.Arrays.sort(b);
+        return 0xFF000000 | (r[n / 2] << 16) | (g[n / 2] << 8) | b[n / 2];
+    }
+
+    /** 全图量化众数：4bit/通道（4096 桶），处理「四角被前景占住」的情况。 */
+    private static int quantizedMode(int[][] px, int w, int h) {
+        int[] buckets = new int[4096];
+        int stepX = Math.max(1, w / 256);
+        int stepY = Math.max(1, h / 256);
+        for (int y = 0; y < h; y += stepY) {
+            for (int x = 0; x < w; x += stepX) {
+                int c = px[y][x];
+                if (((c >>> 24) & 0xFF) == 0) {
+                    continue;
+                }
+                int idx = (((c >>> 20) & 0xF) << 8) | (((c >>> 12) & 0xF) << 4) | ((c >>> 4) & 0xF);
+                buckets[idx]++;
+            }
+        }
+        int best = 0, bestCount = -1;
+        for (int i = 0; i < buckets.length; i++) {
+            if (buckets[i] > bestCount) {
+                bestCount = buckets[i];
+                best = i;
+            }
+        }
+        int r = ((best >>> 8) & 0xF) * 17;
+        int g = ((best >>> 4) & 0xF) * 17;
+        int b = (best & 0xF) * 17;
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
     /** 对应 Python max(set(corners), key=corners.count)：按出现次数取众数 */
@@ -406,6 +549,7 @@ public final class PixelArtConverter {
     public static ConvertResult convert(int[][] px, int w, int h, int blk, int tol,
                                         double thickness, String name) {
         check(w % blk == 0 && h % blk == 0, "尺寸 " + w + "x" + h + " 不是 " + blk + " 的整数倍");
+        com.mineways.perf.PerfProbe.begin("pixelart.convert");
         int lw = w / blk, lh = h / blk;
         int[][] logical = aggregateToLogical(px, w, h, blk);
 
@@ -437,6 +581,8 @@ public final class PixelArtConverter {
         r.lw = lw; r.lh = lh;
         r.cubes = fg.size();
         r.bgEdgeRatio = bgRes.ratio;
+        com.mineways.perf.PerfProbe.end("pixelart.convert");
+        com.mineways.perf.PerfProbe.count("pixelart.cubes", fg.size());
         return r;
     }
 

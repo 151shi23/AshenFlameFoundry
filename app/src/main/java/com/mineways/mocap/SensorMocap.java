@@ -129,10 +129,13 @@ public final class SensorMocap {
         }
         double step = 1000.0 / Math.max(10.0, Math.min(200.0, hz));
 
+        // 性能打点放在前置校验之后：校验失败是参数错误，不该污染耗时统计。
+        com.mineways.perf.PerfProbe.begin("mocap.solve");
+
         Vec3 axis = reversed ? new Vec3(0, -1, 0) : new Vec3(0, 1, 0);
-        OneEuro fx = OneEuro.poseDefault();
-        OneEuro fy = OneEuro.poseDefault();
-        OneEuro fz = OneEuro.poseDefault();
+        // 三级滤波：中值 3 去尖峰 + 双路 One-Euro 按速度混合（静止稳 / 快速跟手）。
+        // 原先是三条独立的 OneEuro.poseDefault()，静止段仍在颤。
+        PoseFilterChain chain = PoseFilterChain.sensor();
 
         List<PoseSolver.Frame> frames = new ArrayList<PoseSolver.Frame>();
         int gaps = 0;
@@ -180,9 +183,7 @@ public final class SensorMocap {
                         new double[]{b.w, b.x, b.y, b.z}, clamp(u, 0, 1));
                 d = dirOf(axis, reversed, q0, q);
             }
-            d = new Vec3(fx.filter(t / 1000.0, d.x),
-                    fy.filter(t / 1000.0, d.y),
-                    fz.filter(t / 1000.0, d.z));
+            d = chain.filter(t / 1000.0, d);
             Vec3 tgt = Vec3.norm(d);
             double[] init = {-Math.asin(clamp(tgt.z, -1, 1)), 0,
                     Math.asin(clamp(tgt.x, -1, 1))};
@@ -205,6 +206,9 @@ public final class SensorMocap {
             raw.add(new KeyframeDecimator.Sample(f.tMs / 1000.0, f.rotDeg.get(limb.bone)));
         }
         List<KeyframeDecimator.Sample> dec = KeyframeDecimator.decimate(raw, tolDeg);
+        com.mineways.perf.PerfProbe.end("mocap.solve");
+        com.mineways.perf.PerfProbe.count("mocap.keyframes", dec.size());
+        com.mineways.perf.PerfProbe.count("mocap.gaps", gaps);
         return new Result(dec, (t1 - t0) / 1000.0, gaps, maxRate(fused), step > 0 ? 1000.0 / step : 0);
     }
 

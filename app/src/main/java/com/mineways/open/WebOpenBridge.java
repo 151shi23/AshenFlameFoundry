@@ -39,6 +39,40 @@ public final class WebOpenBridge {
         return pendingUri != null;
     }
 
+    /** 待投文件的 Uri（专用加载路径用；调用方读完内容后应调 {@link #clear()}）。 */
+    public static Uri pendingUri() {
+        return pendingUri;
+    }
+
+    /** 待投文件的展示名。 */
+    public static String pendingName() {
+        return pendingName;
+    }
+
+    /** 待投文件的扩展名（小写，不含点）。 */
+    public static String pendingExt() {
+        return pendingExt;
+    }
+
+    /** 把任意字符串安全地转成 JS 单引号字符串字面量（防文件名里的引号/换行破坏脚本）。 */
+    public static String safeJs(String s) {
+        String v = s == null ? "" : s;
+        StringBuilder out = new StringBuilder(v.length() + 8).append('\'');
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            switch (c) {
+                case '\\': out.append("\\\\"); break;
+                case '\'': out.append("\\'"); break;
+                case '\n': out.append("\\n"); break;
+                case '\r': out.append("\\r"); break;
+                case '<': out.append("\\u003c"); break;   // 防止 </script> 之类闭合标签
+                case '>': out.append("\\u003e"); break;
+                default: out.append(c);
+            }
+        }
+        return out.append('\'').toString();
+    }
+
     public static void clear() {
         pendingUri = null;
         pendingName = null;

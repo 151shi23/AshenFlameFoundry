@@ -2,6 +2,12 @@
 <resources>
     <!-- API 30+：允许内容延伸进刘海/挖孔区（与原包的 values-v30/styles.xml 一致）。 -->
     <style name="Theme.Mineways.MineImator" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowActivityTransitions">true</item>
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowSharedElementEnterTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementExitTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementReturnTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementReenterTransition">@transition/mw_shared</item>
         <item name="android:windowBackground">@color/mim_window_background</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>

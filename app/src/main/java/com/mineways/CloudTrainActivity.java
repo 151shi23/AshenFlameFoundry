@@ -360,6 +360,8 @@ public class CloudTrainActivity extends AppCompatActivity {
     protected void onDestroy() {
         try {
             if (webView != null) {
+                // pauseTimers() 进程级，本页退出时要全局解冻，否则后续 WebView 页面停摆
+                webView.resumeTimers();
                 webView.loadUrl("about:blank");
                 webView.destroy();
             }

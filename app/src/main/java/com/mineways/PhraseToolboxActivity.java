@@ -102,7 +102,7 @@ public class PhraseToolboxActivity extends Activity {
         Intent from = getIntent();
         if (!PhraseFlags.on()) {
             Toast.makeText(this, "串词工具箱已被云端关闭", Toast.LENGTH_SHORT).show();
-            finish();
+            com.mineways.ui.MwSharedView.finish(this);
             return;
         }
         activationToken = from == null ? null : from.getStringExtra("activation_token");

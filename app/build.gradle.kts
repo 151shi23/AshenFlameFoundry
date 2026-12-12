@@ -48,6 +48,13 @@ android {
         buildConfigField("String", "AFF_OAUTH_APP_KEY", "\"${affProps.getProperty("AFF_OAUTH_APP_KEY", "")}\"")
         buildConfigField("String", "AFF_OAUTH_APP_SECRET", "\"${affProps.getProperty("AFF_OAUTH_APP_SECRET", "")}\"")
         buildConfigField("String", "AFF_OAUTH_REDIRECT", "\"${affProps.getProperty("AFF_OAUTH_REDIRECT", "")}\"")
+        // Shiply / RFix 热修复凭证：留空时 App 正常运行，只是不初始化热修
+        buildConfigField("String", "RFIX_APP_ID", "\"${affProps.getProperty("RFIX_APP_ID", "")}\"")
+        buildConfigField("String", "RFIX_APP_KEY", "\"${affProps.getProperty("RFIX_APP_KEY", "")}\"")
+        // 只保留中英两种语言资源：依赖里带的 40 多种翻译（含 values-ar/values-hi 等）
+        // 对这套全中文界面没有意义，纯占体积。
+        resourceConfigurations += listOf("zh", "en")
+
         // 显式锁定已安装的 NDK 版本（r26.3），避免 AGP 自动下载其它 NDK
         ndkVersion = "26.3.11579264"
         ndk {
@@ -66,6 +73,7 @@ android {
                 targets += "seedmap"
                 targets += "fmtconv"
                 targets += "packcore"
+                targets += "mdsp_selftest"
             }
         }
     }
@@ -79,7 +87,18 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 默认关闭：本工程大量按名反射（Shizuku / RFix / JNI / WebView 桥 /
+            // 云端按类名引用 Activity），在没有真机回归的前提下全量混淆是赌运行时。
+            // 需要验证时显式打开：
+            //   ./gradlew :app:assembleRelease -Pminify=true
+            // 回退：不带参数（默认）或 -PnoMinify=true。
+            val wantMinify = (project.findProperty("minify") as String?) == "true" &&
+                    (project.findProperty("noMinify") as String?) != "true"
+            isMinifyEnabled = wantMinify
+            isShrinkResources = wantMinify
+            proguardFiles(
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
+                    "proguard-rules.pro")
         }
     }
 
@@ -105,8 +124,14 @@ android {
         // 调试内置版：加 -PkeepOpencut=true
         val keepOpencut = (project.findProperty("keepOpencut") as String?) == "true"
         val assetRules = "!.svn:!.git:!.hg:!.cvsignore:.*:!Thumbs.db:!desktop.ini:!*.iml"
+        // 动捕模型（pose_landmarker_heavy.task / hand_landmarker.task，共 36.7MB）
+        // **必须内置**：用户明确要求开箱即用、不下载。它们同时被 noCompress 保持
+        // store 方式（MediaPipe 要拿 fd 直接 mmap，deflate 过的 asset 拿不到 fd）。
+        //
+        // AstrBot 的 plugins.zip 也继续内置：那套安装流程本来就要求 root + 联网拉
+        // Ubuntu rootfs，再叠一层"插件包下载"只会多一个失败点，而它只有 11MB。
         ignoreAssetsPattern = if (keepOpencut) assetRules
-                else "$assetRules:!opencut:!minigame:!rhinelab"
+        else "$assetRules:!opencut:!minigame:!rhinelab"
         // 动捕模型（MediaPipe .task）必须**不压缩**：tasks-vision 用 AAssetManager 的
         // 文件描述符直接 mmap 模型，deflate 过的 asset 拿不到 fd → 加载直接失败。
         // 实测默认打包是 method 8（30.6MB → 28.5MB），模型必然"启动不起来"。
@@ -115,6 +140,13 @@ android {
 
     packagingOptions {
         jniLibs {
+            // 这两份引擎改为首次使用时下载（NativePacks 用绝对路径 System.load）：
+            // PhotoCraft 的 Rust 引擎 ~36MB、YSM 解析 JNI ~3MB，都只服务单一功能。
+            // 只外置 PhotoCraft（36.4MB，单功能、可预加载）。
+            // YSM 解析库只有 3.3MB，外置要额外赌 Class.forName 的加载时机，
+            // 收益远小于风险 —— 继续内置。
+            // 当前先恢复内置，保证功能完整可测；100MB 精简时再打开下面这行改为按需下载。
+            // excludes += "**/libphotocraft_android.so"
             // 必须走 legacy 打包：false（默认）时 .so 不解压、直接从 APK 映射，nativeLibraryDir
             // 里空空如也；true 时系统安装会把 .so 解压到 /data/app/<包名>/lib/<abi>，
             // 那里是应用唯一有执行权限的位置，Arnis 内核（libarnis.so）要靠它才能跑起来。
@@ -127,6 +159,21 @@ android {
             // 导出符号 android_main / GameActivity_onCreate 由 Java 胶水按名字查找；
             // 让 AGP 别重写这份 ELF，既省一次整库 strip，也避免破坏页对齐。
             keepDebugSymbols += "**/libphotocraft_android.so"
+            keepDebugSymbols += "**/libmagicloader_host.so"
+            keepDebugSymbols += "**/libmaesdk.so"
+            keepDebugSymbols += "**/libmaesdk_mb.so"
+            keepDebugSymbols += "**/libPlayFabMultiplayer.so"
+            keepDebugSymbols += "**/libPlayFabMultiplayer_mb.so"
+        }
+        // httpclient 与 httpcore 各自带一份 META-INF/DEPENDENCIES，合并时会冲突。
+        // 这类元数据对运行无意义，直接排除。
+        resources {
+            excludes += "META-INF/DEPENDENCIES"
+            excludes += "META-INF/LICENSE"
+            excludes += "META-INF/LICENSE.txt"
+            excludes += "META-INF/NOTICE"
+            excludes += "META-INF/NOTICE.txt"
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
         }
     }
 }
@@ -147,7 +194,71 @@ kotlin {
     jvmToolchain(17)
 }
 
+val magicLoaderSmaliDir = layout.projectDirectory.dir("src/main/magicloader/smali")
+val magicLoaderBuildDir = layout.buildDirectory.dir("magicloader")
+val magicLoaderToolClasses = magicLoaderBuildDir.map { it.dir("tool-classes") }
+val magicLoaderDex = magicLoaderBuildDir.map { it.file("classes.dex") }
+val magicLoaderApktoolJar = providers.gradleProperty("magicLoaderApktoolJar")
+    .orElse("C:/Android/tools/apktool/apktool.jar")
+
+tasks.register<org.gradle.api.tasks.compile.JavaCompile>("compileMagicLoaderSmaliTool") {
+    source(rootProject.file("tools/MagicLoaderSmaliBuild.java"))
+    classpath = files(magicLoaderApktoolJar)
+    destinationDirectory.set(magicLoaderToolClasses)
+    options.release.set(17)
+}
+
+tasks.register<org.gradle.api.tasks.JavaExec>("buildMagicLoaderDex") {
+    dependsOn("compileMagicLoaderSmaliTool")
+    classpath = files(magicLoaderApktoolJar, magicLoaderToolClasses)
+    mainClass.set("MagicLoaderSmaliBuild")
+    args(magicLoaderSmaliDir.asFile.absolutePath, magicLoaderDex.get().asFile.absolutePath)
+    inputs.dir(magicLoaderSmaliDir)
+    outputs.file(magicLoaderDex)
+}
+
+// 游戏本体 dex（g_classes*.dex）所在目录。默认在 neteasemc 的上一级
+// （MinewaysMobile/），可用 -PgameDexDir=... 覆盖。
+val gameDexDir: File = (project.findProperty("gameDexDir") as String?)
+    ?.let { file(it) }
+    ?: rootProject.projectDir.parentFile
+
+tasks.register<org.gradle.api.tasks.Exec>("mergeMagicLoaderDex") {
+    dependsOn("buildMagicLoaderDex")
+    val unsignedApk = layout.buildDirectory.file("outputs/apk/release/app-release-unsigned.apk")
+    commandLine(
+        "python",
+        rootProject.file("tools/merge_magicloader_dex.py").absolutePath,
+        unsignedApk.get().asFile.absolutePath,
+        magicLoaderDex.get().asFile.absolutePath,
+        gameDexDir.absolutePath
+    )
+    outputs.upToDateWhen { false }
+}
+
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    finalizedBy("mergeMagicLoaderDex")
+}
+
+// Shiply / RFix 热修复：插件必须在 android 插件之后应用
+apply(plugin = "com.tencent.rfix")
+// RFixPatch 扩展只有 Groovy 风格闭包，单独放 rfix.gradle 配置（补丁输入/输出路径见该文件）
+apply(from = "rfix.gradle")
+
+repositories {
+    // 本机 ~/.gradle/init.gradle 会往每个工程塞阿里云镜像；PREFER_PROJECT 下必须在这里
+    // 显式声明 RFix 仓库，否则运行时/注解依赖会解析失败
+    maven { url = uri("https://maven.cnb.cool/tencent-tds/shiply-public/-/packages//") }
+}
+
 dependencies {
+    compileOnly(files("libs/magicloader-compile-stubs.jar"))
+
+    // 金标联盟 SharedView Kit（一镜到底 / 无缝动画）原版 AAR。
+    // 来自 http://nexus.itgsa.com:5566/repository/sharedViewKit/，12KB API 壳，
+    // 没有传递依赖；运行时动画由设备 ROM 实现，AAR 自带 keep 规则。
+    implementation(files("libs/sharedview-kit-1.0.0.5.aar"))
+
     // YSM（Yes Steve Model）解密：OpenYSM/YSMParser 官方 JNI 封装 + arm64-v8a 预编译库
     implementation(files("libs/YSMParserJNI.jar"))
 
@@ -188,6 +299,8 @@ dependencies {
     // 页面路由用安卓官方的 Navigation（玄戒工具箱用的是它的 Compose 版 NavHost）
     implementation("androidx.navigation:navigation-fragment:2.7.7")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // 主题二维码：只编/解二维码，纯 Java 离线运行，不碰摄像头（分享码 → 图片，图片 → 导入）
+    implementation("com.google.zxing:core:3.5.3")
     // WebViewAssetLoader / WebViewCompat：用于离线加载内置 Blockbench 网页版
     implementation("androidx.webkit:webkit:1.10.0")
 
@@ -218,4 +331,90 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Core library desugaring 运行时依赖
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+
+    // ── Xbox / XAL 的 HTTP 通道依赖 OkHttp ──────────────────────────────────
+    // com.xbox.httpclient.HttpClientWebSocket 直接 extends okhttp3.WebSocketListener，
+    // HttpClientRequestBody extends okhttp3.RequestBody。这两个类在 classes12.dex
+    // （游戏 + XAL 层）里，由宿主 classloader 加载；而宿主 classloader 看不到游戏
+    // dex 里的 okhttp3，于是类加载即 NoClassDefFoundError。
+    //
+    // 版本必须对齐**原版 MagicLoader 打包的那份**（原版 dex 里是 okhttp/4.12.0），
+    // 因为宿主这套 com.xbox.httpclient 就是从原版复刻的、按 4.12.0 的 API 编译。
+    // 用 4.9.1 会请求回调静默失败 → native 一直等 → 卡在「正在查找 Microsoft 服务器」。
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // ── Xbox Live 服务层用的 Apache HTTP ────────────────────────────────────
+    // com.microsoft.xbox.service.network.managers 里用到 DefaultHttpClient /
+    // ThreadSafeClientConnManager / SchemeRegistry（4.0 时代的 API，4.5 里仍是
+    // @Deprecated 但保留），同时 com.microsoft.xbox.toolkit.network.XLEHttpClient
+    // 还用到 CloseableHttpResponse —— 这个类在 SDK 的 org.apache.http.legacy.jar
+    // 里没有（那是 4.0 的实现），只有 httpclient 4.3+ 才有。
+    // 因此改用完整版 httpclient 4.5.14（含 httpcore + commons-codec + commons-logging），
+    // 一次性覆盖 DefaultHttpClient 与 CloseableHttpResponse 两套 API。
+    implementation("org.apache.httpcomponents:httpclient:4.5.14")
+
+    // ── Xbox 服务模型 XML 序列化 ────────────────────────────────────────────
+    // com.microsoft.xbox.service.model 里大量 @Root/@Element/@Attribute 注解，
+    // 由 org.simpleframework.xml 的 Persister/Serializer 解析。
+    implementation("org.simpleframework:simple-xml:2.7.1")
+
+    // ── XAL 登录页启动器依赖 Custom Tabs ────────────────────────────────────
+    // com.microsoft.xal.browser.BrowserLaunchActivity 里直接 new
+    // androidx.browser.customtabs.CustomTabsIntent$Builder 来拉起登录页。
+    // 宿主 APK 原本 androidx/browser 类数为 0，走到这条分支就 NoClassDefFoundError，
+    // 表现是「正在查找 Microsoft 服务器」之后进程闪退。
+    implementation("androidx.browser:browser:1.8.0")
+
+    // ── MAESDK 离线事件存储依赖 Room ────────────────────────────────────────
+    // com.microsoft.applications.events.OfflineRoom / OfflineRoomDatabase_Impl
+    // 是 Room 生成的实现，SLSXsapiServiceManager 会引用到。
+    // 版本按生成代码的实际签名锁定：RoomOpenHelper$ValidationResult 构造是
+    // (Z, String)，即 Room 2.3.x 及以前的签名（2.4 起改成 (I, String)）。
+    implementation("androidx.room:room-runtime:2.3.0")
+
+    // Shiply（腾讯 RFix）热修复：运行时 + 编译期注解（生成 Application 代理类）
+    implementation("com.tencent.rfix:RFix-android-lib:2.1.0")
+    compileOnly("com.tencent.rfix:RFix-android-anno:2.1.0")
+    add("annotationProcessor", "com.tencent.rfix:RFix-android-anno:2.1.0")
+}
+
+/**
+ * 归档热修基线：每次发版后执行一次，把「线上安装包 + 该版本的 R.txt/mapping」存到 app/RFix。
+ * 用法：./gradlew :app:rfixArchiveBaseline -PoldApk=<线上已签名 APK 的绝对路径>
+ * 没有基线产物就无法为这个版本生成补丁。
+ */
+tasks.register("rfixArchiveBaseline") {
+    group = "rfix"
+    description = "归档 RFix 热修基线：old.apk + old_R.txt + old_mapping.txt"
+    doLast {
+        val old = (project.findProperty("oldApk") as String?)?.trim().orEmpty()
+        require(old.isNotEmpty()) {
+            "用法：./gradlew :app:rfixArchiveBaseline -PoldApk=<线上已签名 APK 的绝对路径>"
+        }
+        val src = File(old)
+        require(src.isFile) { "找不到 APK：$old" }
+
+        val dir = File(project.layout.projectDirectory.asFile, "RFix")
+        dir.mkdirs()
+        src.copyTo(File(dir, "old.apk"), overwrite = true)
+
+        val buildDir = project.layout.buildDirectory.asFile.get()
+        // AGP 8.x 把 app 模块的 R.txt 放在 processReleaseResources 子目录下
+        val rtxt = listOf(
+            File(buildDir, "intermediates/runtime_symbol_list/release/processReleaseResources/R.txt"),
+            File(buildDir, "intermediates/runtime_symbol_list/release/R.txt"),
+        ).firstOrNull { it.isFile }
+        if (rtxt != null) {
+            rtxt.copyTo(File(dir, "old_R.txt"), overwrite = true)
+        } else {
+            logger.warn("未找到 release R.txt，请先执行 :app:assembleRelease")
+        }
+        val mapping = File(buildDir, "outputs/mapping/release/mapping.txt")
+        if (mapping.isFile) {
+            mapping.copyTo(File(dir, "old_mapping.txt"), overwrite = true)
+        } else {
+            logger.warn("未找到 mapping.txt（release 未开混淆时属于正常）")
+        }
+        logger.lifecycle("热修基线已归档到 ${dir.path}")
+    }
 }

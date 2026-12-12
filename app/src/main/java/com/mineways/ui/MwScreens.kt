@@ -65,12 +65,30 @@ import com.mineways.R
 
 @Composable
 fun MwTabScreen(host: MwUiHost, index: Int, bottomPad: Dp) {
-    val spec = remember(host) { host.spec() }
+    val context = LocalContext.current
+    // 键里带上主题版本号：调试切主题时 spec 必须重算，否则 remember(host) 会一直返回旧配色。
+    // scoped：主题只在 scopeTabs 里生效，其他页签回落到云控/出厂基线。
+    val spec = remember(host, index, MwFestival.version,
+            com.mineways.ui.skin.MwSkin.version(context)) {
+        com.mineways.ui.skin.MwSkin.scoped(context, host.spec(), index)
+    }
     val meta = remember(host, index) { host.tabMeta(index) }
     var query by rememberSaveable("q$index") { mutableStateOf("") }
     var rail by rememberSaveable("r$index") { mutableStateOf(0) }
     val blocks = remember(host, index, rail) { host.blocksFiltered(index, rail) }
 
+    val onCell: (MwCell) -> Unit = { cell ->
+        if (cell.action >= 0) {
+            host.run(cell.action, cell.item, cell.url)
+        } else {
+            cell.item?.let { host.run(MwUiHost.ACTION_OPEN_ITEM, it, null) }
+        }
+    }
+    val onAsk: (MwCell) -> Unit = { cell ->
+        cell.item?.let { host.run(MwUiHost.ACTION_AI_ASK, it, cell.title) }
+    }
+
+    // 自定义画布已整体移除：四个页签统一走经典首页，结构由云端 spec 决定。
     MwHomeScreen(
             host = host,
             index = index,
@@ -82,22 +100,15 @@ fun MwTabScreen(host: MwUiHost, index: Int, bottomPad: Dp) {
             rail = rail,
             onRail = { rail = it },
             bottomPad = bottomPad,
-            onCell = { cell ->
-                if (cell.action >= 0) {
-                    host.run(cell.action, cell.item, cell.url)
-                } else {
-                    cell.item?.let { host.run(MwUiHost.ACTION_OPEN_ITEM, it, null) }
-                }
-            },
-            onAsk = { cell ->
-                cell.item?.let { host.run(MwUiHost.ACTION_AI_ASK, it, cell.title) }
-            })
+            onCell = onCell,
+            onAsk = onAsk)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
-    val spec = remember(host) { host.spec() }
+    // 键里带上主题版本号：调试切主题时 spec 必须重算，否则 remember(host) 会一直返回旧配色
+    val spec = remember(host, MwFestival.version) { host.spec() }
     val meta = remember(host) { host.aboutMeta() }
     val blocks = remember(host) { host.aboutBlocks() }
     val tier = rememberMwTier(LocalContext.current)
@@ -125,35 +136,18 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // 背景层：云端背景图优先，包内星空兜底；暗幕 + 陀螺仪高光都画在这一层
         Box(Modifier.fillMaxSize().layerBackdrop(sceneBd)) {
-            if (spec.flow) {
-                val cloudBg = remember(photoVer) {
-                    com.mineways.cloud.CloudAssets.backgroundBitmap(context)
-                }
-                if (cloudBg != null) {
-                    Image(
-                            bitmap = cloudBg.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            colorFilter = ColorFilter.colorMatrix(
-                                    ColorMatrix().apply { setToScale(0.45f, 0.45f, 0.45f, 1f) }),
-                            modifier = Modifier.fillMaxSize())
-                } else {
-                    Image(
-                            painter = painterResource(R.drawable.mw_bg),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            colorFilter = ColorFilter.colorMatrix(
-                                    ColorMatrix().apply { setToScale(0.45f, 0.45f, 0.45f, 1f) }),
-                            modifier = Modifier.fillMaxSize())
-                }
+            val theme = spec.theme
+            val isPhoto = theme.bgMode == "image" || (theme.bgMode == "auto" && spec.flow)
+            if (isPhoto) {
+                MwBackdropImage(theme, tier, context, photoVer, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
                         Color.Black.copy(alpha = 0.35f),
                         Color.Black.copy(alpha = 0.10f),
                         Color.Black.copy(alpha = 0.45f)))))
-                MwGyroGlow(tilt, spec.motion)
+                if (theme.bgParallax) MwGyroGlow(tilt, spec.motion)
             } else {
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-                        Color(0xFF07080D), Color(0xFF0C0E16), Color(0xFF05060A)))))
+                Box(Modifier.fillMaxSize().background(
+                        MwBackgroundBrush(theme, spec.accent, theme.bgFollowAccent)))
             }
         }
 
@@ -164,13 +158,13 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                 state = listState,
                 modifier = Modifier.fillMaxSize()
                         .then(contentModifier),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp,
+                contentPadding = PaddingValues(start = MwTokens.gutter, end = MwTokens.gutter,
                         top = if (spec.showTopBar) 84.dp else 24.dp,
                         bottom = navPad + 26.dp),
         ) {
             if (spec.showIntro && spec.descVisible && spec.descAbout.isNotBlank()) {
                 item(key = "about-intro") {
-                    Column(Modifier.then(rememberMwEnter(0, spec.motion, played))) {
+                    Column(Modifier.then(rememberMwEnter(0, spec.motion, played, spec.theme.motionScale))) {
                         BasicText(spec.descAbout.ifEmpty { meta.hint },
                                 style = MwType.body.copy(fontSize = 12.5.sp,
                                         color = Color.White.copy(alpha = 0.72f), shadow = textShadow()),
@@ -180,7 +174,7 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                 }
             }
             itemsIndexed(blocks, key = { i, b -> "a" + i + "-" + (b.title ?: "") }) { i, block ->
-                val enter = if (i < 3) rememberMwEnter(2 + i, spec.motion, played) else Modifier
+                val enter = if (i < 3) rememberMwEnter(2 + i, spec.motion, played, spec.theme.motionScale) else Modifier
                 Column(Modifier.then(enter)) {
                     if (block.cells.isNotEmpty()) {
                         MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
@@ -213,13 +207,18 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                             modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
                 }
             }
+            // 最底部：已接入的联盟 / 官方标准声明（图标为官方原始素材，不是自绘）
+            item(key = "about-standard") {
+                Spacer(Modifier.height(4.dp))
+                MwStandardBadge(spec, tier, sceneBd, context)
+            }
         }
         }
 
         // 悬浮玻璃顶栏（折射照片与滚动内容）
         if (spec.showTopBar) {
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    .padding(horizontal = MwTokens.gutter, vertical = 10.dp)) {
                 MwTopBar(
                         title = "关于",
                         spec = spec, tier = tier, bd = chromeBd,
@@ -232,6 +231,108 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
         MwLoginSheet(host, spec, tier, chromeBd, tilt)
     }
 }
+/**
+ * 关于页最底部的「标准与 SDK」声明卡。
+ *
+ * <p>图标全部来自各平台官方素材（金标联盟官网、Shizuku 官方仓库、MediaPipe / Android 官方品牌图形），
+ * 没有自绘；每一行可点，打开对应官网。
+ */
+@Composable
+private fun MwStandardBadge(spec: MwTokens.Spec, tier: MwTier, bd: Backdrop?,
+        context: android.content.Context) {
+    MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
+            quality = MwGlassQuality.LITE, radius = spec.radius) {
+        Column(Modifier.fillMaxWidth().padding(top = 11.dp, bottom = 8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                BasicText("本应用已接入以下标准与 SDK",
+                        style = MwType.headline.copy(fontSize = 13.5.sp, shadow = textShadow()))
+                Spacer(Modifier.height(3.dp))
+                BasicText("图标均来自各平台官方素材",
+                        style = MwType.caption.copy(fontSize = 10.5.sp,
+                                color = Color.White.copy(alpha = 0.42f)))
+            }
+            Spacer(Modifier.height(6.dp))
+            MwDivider(inset = 14.dp)
+            MwBadgeRow("金标联盟（ITGSA）", "公平运行内存机制 · 内存预警主动释放",
+                    "https://www.itgsa.com/", context) {
+                Image(painter = painterResource(R.drawable.itgsa_logo),
+                        contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize())
+            }
+            MwDivider(inset = 14.dp)
+            MwBadgeRow("Shizuku", "系统级权限调用 · 玩机工具箱",
+                    "https://shizuku.rikka.app", context) {
+                Image(painter = painterResource(R.drawable.shizuku_logo),
+                        contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize())
+            }
+            MwDivider(inset = 14.dp)
+            MwBadgeRow("MediaPipe", "端侧姿态与手势识别 · 动作捕捉",
+                    "https://ai.google.dev/edge/mediapipe/solutions/guide", context) {
+                Image(painter = painterResource(R.drawable.ic_mediapipe),
+                        contentDescription = null,
+                        modifier = Modifier.size(21.dp))
+            }
+            MwDivider(inset = 14.dp)
+            MwBadgeRow("Android", "官方 API · AndroidX · Jetpack Compose",
+                    "https://developer.android.com/jetpack/androidx", context) {
+                Image(painter = painterResource(R.drawable.ic_android),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp))
+            }
+            MwDivider(inset = 14.dp)
+            MwBadgeRow("腾讯 Shiply · 热修复", "RFix 补丁下发 · 无需发版修复线上问题",
+                    "https://shiply.tds.qq.com/", context) {
+                Image(painter = painterResource(R.drawable.tencent_logo),
+                        contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize())
+            }
+            MwDivider(inset = 14.dp)
+            BasicText("另有 CameraX、Lottie、Accompanist 等组件；完整清单见上方「开源项目鸣谢」。",
+                    style = MwType.caption.copy(fontSize = 10.5.sp,
+                            color = Color.White.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, top = 8.dp))
+        }
+    }
+}
+
+/** 声明卡里的一行：官方图标 + 名称 + 用途，点击打开官网。 */
+@Composable
+private fun MwBadgeRow(title: String, sub: String, url: String,
+        context: android.content.Context, icon: @Composable () -> Unit) {
+    val open: () -> Unit = {
+        try {
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse(url)))
+        } catch (t: Throwable) {
+        }
+    }
+    Row(Modifier.fillMaxWidth()
+            .clickable(interactionSource = remember { MutableInteractionSource() },
+                    indication = null, onClick = open)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(34.dp).clip(RoundedRectangle(9.dp))
+                .background(Color.White.copy(alpha = 0.07f)),
+                contentAlignment = Alignment.Center) {
+            icon()
+        }
+        Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(title, style = MwType.body.copy(fontSize = 13.sp,
+                    color = Color.White.copy(alpha = 0.92f), shadow = textShadow()),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(1.dp))
+            BasicText(sub, style = MwType.caption.copy(fontSize = 10.5.sp,
+                    color = Color.White.copy(alpha = 0.5f)),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        BasicText("↗", style = MwType.caption.copy(fontSize = 11.sp,
+                color = Color.White.copy(alpha = 0.28f)))
+    }
+}
+
 /** 关于页的一行：整段说明 / 工具行 / 带按钮的行 / 「标签—值」行 / 纯文字行。 */
 @Composable
 private fun MwAboutCell(cell: MwCell, host: MwUiHost, spec: MwTokens.Spec,

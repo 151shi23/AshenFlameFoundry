@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  一镜到底（共享元素）转场。
+
+  不写这个资源时，Window 的 sharedElementEnter/ExitTransition 都是 null，
+  框架会直接跳过共享元素动画，只剩窗口动画——表现就是「点了还是滑动/淡入」。
+  这里把 bounds / 变换 / 裁剪 / 图片矩阵四件事一起做，卡片和页面才能连续变形。
+-->
+<transitionSet xmlns:android="http://schemas.android.com/apk/res/android"
+    android:transitionOrdering="together"
+    android:duration="380"
+    android:interpolator="@android:interpolator/fast_out_slow_in">
+    <changeBounds />
+    <changeTransform />
+    <changeClipBounds />
+    <changeImageTransform />
+</transitionSet>

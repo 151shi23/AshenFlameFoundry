@@ -265,7 +265,7 @@ public class ExportActivity extends AppCompatActivity {
             getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
                 @Override
                 public void handleOnBackPressed() {
-                    finish();
+                    com.mineways.ui.MwSharedView.finish(ExportActivity.this);
                 }
             });
         }
@@ -1312,6 +1312,12 @@ public class ExportActivity extends AppCompatActivity {
                 }
             }
             final boolean ok = coreOk || modMerged;
+            // 创作账本：记一笔真实的模型导出（统计失败绝不影响导出主流程）
+            if (ok) {
+                com.mineways.stats.CreationLedger.recordResult(this,
+                        com.mineways.stats.CreationLedger.K_EXPORT_MODEL,
+                        "存档导出 " + fileType + " files>0", true);
+            }
             // 成功时把结果（obj/mtl/贴图）打包成 zip 放到用户可见的「下载/MinewaysMobile/」：
             // 否则文件全在 Android/data/... 里，Android 11+ 文件管理器根本进不去，等于拿不到模型。
             final boolean wantZip = exportOpts().getBoolean("zip", true);
@@ -1427,6 +1433,9 @@ public class ExportActivity extends AppCompatActivity {
      * 所以把"报错文件"作为主通道，剪贴板只当作加速通道。
      */
     private void reportExportFailure(String report) {
+        // 创作账本：导出失败记一笔（报错维度，年度总结只取核心指标，不展示失败明细）
+        com.mineways.stats.CreationLedger.recordError(this, "存档导出",
+                report == null ? "" : report.substring(0, Math.min(120, report.length())));
         ErrorReport out = writeErrorReportFile(report);
         boolean copied = copyToClipboardQuiet(report);
         // 界面只显示"短提示"（协议行 + [原因与处理]）；超长技术报告仍完整写进报错文件并可由按钮复制

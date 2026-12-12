@@ -129,12 +129,22 @@ public final class Pipeline {
         }
         finalClamp(img);
         QualityMetrics after = new QualityMetrics(img);
+        long elapsed = System.currentTimeMillis() - t0;
+        double mp = img.width * (double) img.height / 1_000_000.0;
+        // 指标闸门：把「耗时/吞吐/五项指标前后值」固定写进报告。
+        // 跨设备对比只看「秒/百万像素」，绝对毫秒数在不同 CPU 上不可比。
+        log.append(String.format(java.util.Locale.US,
+                "闸门: 耗时 %d ms · %.2f 秒/百万像素 · %.2f MP%n",
+                elapsed, mp > 0 ? (elapsed / 1000.0) / mp : 0, mp));
+        log.append("闸门: 指标(前→后) ").append(after.diff(before)).append('\n');
+        com.mineways.perf.PerfProbe.count("landscape.megapixels.x1000", (long) (mp * 1000));
+
         Result r = new Result();
         r.output = img;
         r.log = log.toString();
         r.before = before;
         r.after = after;
-        r.elapsedMs = System.currentTimeMillis() - t0;
+        r.elapsedMs = elapsed;
         return r;
     }
 

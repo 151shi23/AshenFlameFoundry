@@ -14,6 +14,8 @@
         android:required="false" />
     <!-- Blockbench 在线网页版加载需要网络 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 「开源商店」下载开源应用 APK 后直接调起系统安装器（仍需用户在系统里允许安装未知应用） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 动捕实时采集（MediaPipe Pose） -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -21,6 +23,9 @@
          缺少本权限时可能恒定误报为 false，会连带影响 Blockbench 商店列表的填充
          与内置插件加载时的网络探测；同时本应用展示联网状态也需要它。 -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- 故事墙的定向条件要判断"本机装了某个包"。Android 11+ 默认看不到别的应用，
          而包名是云控下发的、没法写死 <queries>，所以只能声明这条普通权限。
          注意：它是 protectionLevel=normal，安装即授予，没有运行时弹窗 ——
@@ -47,6 +52,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 本地播放器的真实频谱（Visualizer 挂在自己的 audioSession 上）。
+         不授权时只是频谱退回装饰动画，播放本身不受影响。 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 系统音效链（Equalizer/BassBoost 等）官方要求这条权限：之前没声明，
+         部分机型上音效会静默失效。顺手修复，与母带-V 无耦合。 -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- 人工确认窗要能盖在别的 App 上：Android 14+ 没这条会被降级成横幅通知（仍能点进确认窗）。 -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- 「安全守护」要读前台切换与使用记录（判"没人碰但界面自己在动"归属到哪个包）。
@@ -57,6 +68,9 @@
     <!-- 「安全守护」跨重启续状态：Lockdown / 静默模式 / 累计触发数 / 复活监测目标，
          靠开机广播接回来。只恢复保护与监测，不会在开机时自动断网。 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 新年祝福 1/1 0:00 准点发通知。Android 12+ 没这条权限时 setExact* 会抛异常，
+         代码里已退到非精确闹钟 + onResume 兜底；声明它是为了让用户在系统设置里能手动放开。 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- 系统级悬浮条（用户可在音乐页菜单里开/关；没授权时只影响这一项） -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- 棱镜玩机：没有 Shizuku 时仍能读写 settings 三张表（动画倍率/不锁屏/极暗等）。
@@ -69,6 +83,7 @@
          一律返回 null，App 就会误判成"这台设备没有文件选择器"（实际系统文件管理器、
          MT 管理器都能处理）。startActivity 本身不受限制，但探测要准确就得声明。 -->
     <queries>
+        <package android:name="com.mojang.minecraftpe" />
         <intent>
             <action android:name="android.intent.action.OPEN_DOCUMENT" />
             <category android:name="android.intent.category.OPENABLE" />
@@ -90,8 +105,19 @@
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:extractNativeLibs="true"
+        android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network_security_config"
         tools:targetApi="s">
+
+        <!--
+            Xbox IDP 的旧网络层（com.microsoft.xbox.toolkit.network.*）走 org.apache.http。
+            API 28 起这些类已从 boot classpath 移除，必须显式挂 legacy 共享库才能解析；
+            不挂的话，一旦某条路径真的用到 XLEHttpClient 就是 NoClassDefFoundError。
+            required=false：即使个别 ROM 没提供也不影响安装。
+        -->
+        <uses-library
+            android:name="org.apache.http.legacy"
+            android:required="false" />
 
         <!-- Shizuku 服务提供者（用于检测/连接 Shizuku） -->
         <provider
@@ -108,12 +134,38 @@
             android:name=".UpdateGateActivity"
             android:exported="true"
             android:theme="@style/Theme.MinewaysMobile"
-            android:configChanges="orientation|screenSize|uiMode">
+            android:configChanges="orientation|screenSize|uiMode" />
+
+        <!-- 桌面图标：闸门本身不挂 LAUNCHER，改由两个别名提供，运行时二选一。
+             常规图标 / 2027 新年图标（12-31 00:00 ~ 01-07 自动换，见 IconSwitch）。
+             两个都指向 .UpdateGateActivity，所以换了图标点进去还是同一个入口。 -->
+        <activity-alias
+            android:name=".IconDefault"
+            android:targetActivity=".UpdateGateActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconNewYear"
+            android:targetActivity=".UpdateGateActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_2027"
+            android:roundIcon="@mipmap/ic_launcher_2027_round"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- 故事墙：内容读仓库根目录 story.txt，10 分钟生效，不用发版。
              入口是首页那条金色横幅，由云控 story_off / story_hide 控制；
@@ -134,7 +186,15 @@
             android:name="com.mineways.mocap.MocapActivity"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:theme="@style/Theme.AppCompat.NoActionBar"
+            android:theme="@style/Theme.MinewaysMobile.Fullscreen"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+
+        <!-- 通用资源提取：APK / 压缩包 / PSD / GLB / BBModel / PMX / OBJ 扫描、预览、选择性导出（纯本地）。 -->
+        <activity
+            android:name="com.mineways.uniextract.UniversalExtractActivity"
+            android:exported="false"
+            android:label="通用资源提取"
+            android:theme="@style/Theme.MinewaysMobile.Fullscreen"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
 
         <!-- 棱镜玩机：按本机系统（澎湃 / OriginOS / ColorOS / 通用）自动裁剪功能表。
@@ -196,6 +256,73 @@
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode" />
 
+        <activity
+            android:name="com.mineways.magicloader.MagicLoaderActivity"
+            android:exported="false"
+            android:enabled="@bool/magicloader_supported"
+            android:label="基岩版启动器"
+            android:theme="@style/Theme.MinewaysMobile"
+            android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
+
+        <activity
+            android:name="com.magicloader.app.host.runtime.GameBootActivity"
+            android:exported="false"
+            android:process=":game"
+            android:taskAffinity="com.magicloader.app.game"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.MinewaysMobile.Fullscreen"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+
+        <activity
+            android:name="com.magicloader.app.host.runtime.HostedGameActivity"
+            android:exported="false"
+            android:process=":game"
+            android:taskAffinity="com.magicloader.app.game"
+            android:launchMode="singleTask"
+            android:alwaysRetainTaskState="true"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.MinewaysMobile.Fullscreen"
+            android:configChanges="fontScale|layoutDirection|density|smallestScreenSize|screenSize|uiMode|screenLayout|orientation|navigation|keyboardHidden|keyboard|touchscreen|locale|mnc|mcc" />
+
+        <!--
+            微软账号登录（XAL）组件。
+            XAL 的登录页是在 com.mojang.minecraftpe 的 Manifest 里声明的，宿主代理方案里
+            这份 Manifest 不会被带过来，所以必须在这里补声明；否则 XAL 调 startActivity
+            会直接 ActivityNotFoundException，表现为「点登录没反应」。
+            三点约束：
+              1) 必须 :game 进程 —— XAL 的 native 句柄是进程内的，跨进程即失效；
+              2) taskAffinity 必须与游戏 Activity 一致 —— 否则登录页落到独立任务栈，
+                 返回时游戏 Activity 被回收；
+              3) exported=false —— 只在应用内拉起，避免被外部应用调起登录页。
+        -->
+        <!-- 与原版 0.1.4 逐属性对齐：原版 XAL 组件没有 android:enabled，
+             不得引入 @bool 引用，否则 PackageManager 解析路径与原版不同。 -->
+        <activity
+            android:name="com.microsoft.xal.browser.BrowserLaunchActivity"
+            android:exported="false"
+            android:process=":game"
+            android:taskAffinity="com.magicloader.app.game"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" />
+
+        <activity
+            android:name="com.microsoft.xal.browser.WebKitWebViewController"
+            android:exported="false"
+            android:label="Sign in"
+            android:process=":game"
+            android:taskAffinity="com.magicloader.app.game"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" />
+
+        <service
+            android:name="com.mojang.minecraftpe.ImportService"
+            android:exported="false"
+            android:enabled="@bool/magicloader_supported"
+            android:process=":game" />
+
         <!-- androidx.games 的 GameActivity 是原生胶水的入口（继承 AppCompatActivity，必须用 AppCompat 主题）。
              这里声明的是它的子类 PhotoCraftGameActivity：原生胶水仍然拿 this 当 activity 句柄，
              但多出来的 onActivityResult 用来接 SAF 打开/另存为，再把结果通过 JNI 推回 Rust。
@@ -206,7 +333,7 @@
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|smallestScreenSize|density|fontScale|layoutDirection|locale|mcc|mnc|touchscreen"
-            android:theme="@style/Theme.AppCompat.NoActionBar">
+            android:theme="@style/Theme.MinewaysMobile.Fullscreen">
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="photocraft_android" />
@@ -226,7 +353,7 @@
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
 
-        <service
+<service
             android:name=".music.MusicService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
@@ -254,6 +381,21 @@
             android:exported="false"
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode" />
+
+        <!-- 开源商店：GitHub 开源安卓应用发现 / 搜索 / 中文 README / 镜像下载与安装。
+             引擎为纯 Java 的 KomiCore（零第三方依赖），页面沿用首页玻璃材质。 -->
+        <activity
+            android:name="com.mineways.komi.KomiStoreActivity"
+            android:exported="false"
+            android:label="开源商店"
+            android:theme="@style/Theme.MinewaysMobile"
+            android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
+        <activity
+            android:name="com.mineways.komi.KomiDetailActivity"
+            android:exported="false"
+            android:label="应用详情"
+            android:theme="@style/Theme.MinewaysMobile"
+            android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
 
         <activity
             android:name="com.mineways.astrbot.AstrBotActivity"
@@ -283,6 +425,13 @@
             android:exported="false"
             android:theme="@style/Theme.MinewaysMobile.Toolbox"
             android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|uiMode" />
+
+        <!-- 一级页面个性化：主题令牌编辑，保存后回首页 onResume 重建一次 -->
+        <activity
+            android:name=".ui.skin.SkinActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MinewaysMobile.Toolbox"
             android:configChanges="orientation|screenSize|uiMode" />
 
         <!-- 原主界面（导出 / 网易 / 转换 / 工具页）迁出为独立 Activity，由工具箱卡片进入 -->
@@ -326,6 +475,35 @@
         <!-- OBJ 自动贴图预览（全屏 WebView + 内置离线 WebGL 查看器 assets/objviewer） -->
         <activity
             android:name=".ObjPreviewActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|uiMode|keyboard|keyboardHidden"
+            android:theme="@style/Theme.MinewaysMobile" />
+
+        <!-- AR 实景摆放（CameraX 摄像头背景 + 透明 WebGL 叠加，离线、不依赖 ARCore） -->
+        <activity
+            android:name="com.mineways.ar.ArPlaceActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|uiMode|keyboard|keyboardHidden"
+            android:theme="@style/Theme.MinewaysMobile" />
+
+        <!-- 创作足迹（年度报告）：Compose 动态叙事页，数据来自本机 CreationLedger -->
+        <activity
+            android:name="com.mineways.stats.ReportActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|uiMode"
+            android:theme="@style/Theme.MinewaysMobile" />
+
+        <!-- .bbmodel 直接渲染预览（three.js 按立方体 + 面 UV 渲染，贴图取内嵌 base64） -->
+        <activity
+            android:name=".BbPreviewActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|uiMode|keyboard|keyboardHidden"
+            android:theme="@style/Theme.MinewaysMobile" />
+
+        <!-- OBJ 地图模型（zip）：下载解压后用 ObjPreviewActivity 渲染 -->
+        <activity
+            android:name=".ObjZipPreviewActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|uiMode|keyboard|keyboardHidden"
             android:theme="@style/Theme.MinewaysMobile" />
@@ -433,6 +611,26 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|uiMode|keyboard|keyboardHidden"
+            android:theme="@style/Theme.MinewaysMobile" />
+
+        <!-- 角色皮肤工作室：内嵌 SkinCrafter（2D 像素笔刷 + 3D 实时预览，Apache-2.0）。
+             导出 PNG 由 MwSkinHost 桥回原生落盘到「下载/MinewaysMobile/皮肤/」。 -->
+        <activity
+            android:name=".SkinStudioActivity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden"
+            android:theme="@style/Theme.MinewaysMobile" />
+
+        <!-- 蓝图中心：导入 .schematic / .schem / .litematic / .mcstructure，
+             前端自行解码并做体素渲染，原生只提供 WebView 壳与文件选择器。 -->
+        <activity
+            android:name=".BlueprintActivity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden"
             android:theme="@style/Theme.MinewaysMobile" />
 
         <!-- App 内一键授权登录（WebView 打开论坛授权页 → 取码 → 立即兑换，不抄码） -->
@@ -586,6 +784,15 @@
             android:theme="@style/Theme.MinewaysMobile"
             android:label="文件修复" />
 
+        <!-- 稀疏文件制作器：声明大小 = 输入值，磁盘占用 0 字节（ftruncate，不写数据块） -->
+        <activity
+            android:name=".SparseFileActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|uiMode|keyboard|keyboardHidden"
+            android:theme="@style/Theme.MinewaysMobile"
+            android:label="稀疏文件制作器" />
+
         <!-- 日志诊断：日志包 → 自动识别 18 类来源 → 中文诊断报告（引擎 com.ember.logan，全离线） -->
         <activity
             android:name="com.mineways.logan.LogAnalyzerActivity"
@@ -659,6 +866,20 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 新年祝福：1/1 0 点精确闹钟 + 开机重设 + 时间变更补发。准点兜底靠 MainActivity.onResume。 -->
+        <receiver
+            android:name="com.mineways.newyear.NewYearReceiver"
+            android:exported="false"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="com.mineways.newyear.FIRED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
 

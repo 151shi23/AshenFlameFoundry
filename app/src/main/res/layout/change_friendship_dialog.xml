@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:layout_gravity="center" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <com.microsoft.xbox.toolkit.ui.SwitchPanel android:id="@id/change_friendship_switch_panel" android:layout_width="fill_parent" android:layout_height="fill_parent">
+        <com.microsoft.xbox.toolkit.ui.SwitchPanelItem android:layout_width="fill_parent" android:layout_height="fill_parent">
+            <ScrollView android:layout_width="fill_parent" android:layout_height="fill_parent">
+                <androidx.appcompat.widget.LinearLayoutCompat android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="wrap_content">
+                    <RelativeLayout android:layout_width="fill_parent" android:layout_height="80.0dip" android:paddingStart="20.0dip">
+                        <com.microsoft.xbox.toolkit.ui.XLERoundedUniversalImageView android:id="@id/change_friendship_profile_pic" android:layout_width="60.0dip" android:layout_height="60.0dip" android:src="@drawable/gamerpic_missing" android:layout_centerVertical="true" />
+                        <com.microsoft.xbox.toolkit.ui.CustomTypefaceTextView android:textSize="11.0sp" android:textColor="@color/textSoftWhite" android:id="@id/people_favorites_icon" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="12.0dip" android:layout_alignTop="@id/change_friendship_profile_pic" android:layout_marginEnd="12.0dip" android:layout_alignStart="@id/change_friendship_profile_pic" />
+                        <include />
+                    </RelativeLayout>
+                    <androidx.appcompat.widget.LinearLayoutCompat android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_marginLeft="15.0dip" android:layout_marginTop="10.0dip" android:layout_marginRight="15.0dip" android:layout_weight="1.0">
+                        <RadioGroup android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="wrap_content">
+                            <RadioButton android:id="@id/add_as_friend" android:layout_width="wrap_content" android:layout_height="wrap_content" android:button="@drawable/apptheme_btn_radio_holo_light" />
+                            <com.microsoft.xbox.toolkit.ui.CustomTypefaceTextView android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginStart="35.0dip" />
+                            <RadioButton android:id="@id/add_as_favorite" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/settingsScreenPropertySeparator" android:button="@drawable/apptheme_btn_radio_holo_light" />
+                            <com.microsoft.xbox.toolkit.ui.CustomTypefaceTextView android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginStart="35.0dip" />
+                        </RadioGroup>
+                        <com.microsoft.xbox.toolkit.ui.XLECheckBox android:id="@id/share_real_name_checkbox" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="30.0dip" />
+                        <include android:id="@id/remove_friend_btn_layout" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10.0dip" android:layout_marginStart="5.0dip" />
+                        <androidx.appcompat.widget.LinearLayoutCompat android:layout_width="fill_parent" android:layout_height="wrap_content" android:weightSum="2.0" android:layout_alignParentBottom="true">
+                            <com.microsoft.xbox.toolkit.ui.XLEButton android:gravity="center" android:id="@id/cancel_button" android:layout_width="0.0dip" android:layout_height="40.0dip" android:layout_weight="1.0" android:layout_marginEnd="5.0dip" />
+                            <com.microsoft.xbox.toolkit.ui.XLEButton android:gravity="center" android:orientation="horizontal" android:id="@id/submit_button" android:layout_width="0.0dip" android:layout_height="40.0dip" android:layout_weight="1.0" />
+                        </androidx.appcompat.widget.LinearLayoutCompat>
+                    </androidx.appcompat.widget.LinearLayoutCompat>
+                </androidx.appcompat.widget.LinearLayoutCompat>
+            </ScrollView>
+            <com.microsoft.xbox.toolkit.ui.FastProgressBar android:layout_gravity="center" android:id="@id/overlay_loading_indicator" android:visibility="gone" android:layout_width="64.0dip" android:layout_height="64.0dip" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/loading" />
+        </com.microsoft.xbox.toolkit.ui.SwitchPanelItem>
+        <com.microsoft.xbox.toolkit.ui.SwitchPanelItem android:layout_gravity="center" android:layout_width="fill_parent" android:layout_height="fill_parent">
+            <com.microsoft.xbox.toolkit.ui.FastProgressBar android:layout_gravity="center" android:layout_width="64.0dip" android:layout_height="64.0dip" android:indeterminateOnly="true" />
+        </com.microsoft.xbox.toolkit.ui.SwitchPanelItem>
+    </com.microsoft.xbox.toolkit.ui.SwitchPanel>
+</FrameLayout>

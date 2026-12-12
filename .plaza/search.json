@@ -1,0 +1,633 @@
+{
+  "schema": 2,
+  "catalog_version": "2026-11-19.7",
+  "hot": [
+    "空岛",
+    "国风",
+    "低配",
+    "YSM",
+    "建筑"
+  ],
+  "categories": [
+    {
+      "id": "cat-java-map",
+      "label": "Java 地图",
+      "level": "big",
+      "type": "map"
+    },
+    {
+      "id": "cat-java-map-survival",
+      "label": "生存",
+      "level": "small",
+      "parent": "cat-java-map",
+      "type": "map",
+      "tag": "生存"
+    },
+    {
+      "id": "cat-java-map-build",
+      "label": "建筑",
+      "level": "small",
+      "parent": "cat-java-map",
+      "type": "map",
+      "tag": "建筑"
+    },
+    {
+      "id": "cat-java-map-adventure",
+      "label": "冒险",
+      "level": "small",
+      "parent": "cat-java-map",
+      "type": "map",
+      "tag": "冒险"
+    },
+    {
+      "id": "cat-java-map-skyblock",
+      "label": "空岛",
+      "level": "small",
+      "parent": "cat-java-map",
+      "type": "map",
+      "tag": "空岛"
+    },
+    {
+      "id": "cat-java-map-scenery",
+      "label": "风景",
+      "level": "small",
+      "parent": "cat-java-map",
+      "type": "map",
+      "tag": "风景"
+    },
+    {
+      "id": "cat-java-model",
+      "label": "Java 模型",
+      "level": "big",
+      "type": "model"
+    },
+    {
+      "id": "cat-java-model-creature",
+      "label": "生物模型",
+      "level": "small",
+      "parent": "cat-java-model",
+      "type": "model",
+      "tag": "生物模型"
+    },
+    {
+      "id": "cat-java-model-character",
+      "label": "人物模型",
+      "level": "small",
+      "parent": "cat-java-model",
+      "type": "model",
+      "tag": "YSM"
+    },
+    {
+      "id": "cat-java-model-anim",
+      "label": "动画模型",
+      "level": "small",
+      "parent": "cat-java-model",
+      "type": "model",
+      "tag": "动画"
+    },
+    {
+      "id": "cat-java-texture",
+      "label": "Java 材质",
+      "level": "big",
+      "type": "texture"
+    },
+    {
+      "id": "cat-java-texture-real",
+      "label": "写实材质",
+      "level": "small",
+      "parent": "cat-java-texture",
+      "type": "texture",
+      "tag": "写实"
+    },
+    {
+      "id": "cat-java-texture-cartoon",
+      "label": "卡通材质",
+      "level": "small",
+      "parent": "cat-java-texture",
+      "type": "texture",
+      "tag": "卡通"
+    },
+    {
+      "id": "cat-java-mod",
+      "label": "Java 模组",
+      "level": "big",
+      "type": "other"
+    },
+    {
+      "id": "cat-java-mod-tech",
+      "label": "科技模组",
+      "level": "small",
+      "parent": "cat-java-mod",
+      "type": "other",
+      "tag": "科技"
+    },
+    {
+      "id": "cat-java-mod-magic",
+      "label": "魔法模组",
+      "level": "small",
+      "parent": "cat-java-mod",
+      "type": "other",
+      "tag": "魔法"
+    },
+    {
+      "id": "cat-java-shader",
+      "label": "Java 光影",
+      "level": "big",
+      "type": "other"
+    },
+    {
+      "id": "cat-java-shader-real",
+      "label": "写实光影",
+      "level": "small",
+      "parent": "cat-java-shader",
+      "type": "other",
+      "tag": "光影"
+    },
+    {
+      "id": "cat-java-shader-cartoon",
+      "label": "卡通光影",
+      "level": "small",
+      "parent": "cat-java-shader",
+      "type": "other",
+      "tag": "卡通光影"
+    },
+    {
+      "id": "cat-java-skin",
+      "label": "Java 皮肤",
+      "level": "big",
+      "type": "other"
+    },
+    {
+      "id": "cat-java-skin-male",
+      "label": "男皮肤",
+      "level": "small",
+      "parent": "cat-java-skin",
+      "type": "other",
+      "tag": "男皮肤"
+    },
+    {
+      "id": "cat-java-skin-female",
+      "label": "女皮肤",
+      "level": "small",
+      "parent": "cat-java-skin",
+      "type": "other",
+      "tag": "女皮肤"
+    },
+    {
+      "id": "cat-java-tool",
+      "label": "Java 工具",
+      "level": "big",
+      "type": "other"
+    },
+    {
+      "id": "cat-java-tool-editor",
+      "label": "编辑器",
+      "level": "small",
+      "parent": "cat-java-tool",
+      "type": "other",
+      "tag": "编辑器"
+    },
+    {
+      "id": "cat-java-tool-convert",
+      "label": "转换器",
+      "level": "small",
+      "parent": "cat-java-tool",
+      "type": "other",
+      "tag": "转换器"
+    },
+    {
+      "id": "cat-bedrock-map",
+      "label": "基岩地图",
+      "level": "big",
+      "type": "map"
+    },
+    {
+      "id": "cat-bedrock-map-survival",
+      "label": "生存",
+      "level": "small",
+      "parent": "cat-bedrock-map",
+      "type": "map",
+      "tag": "生存"
+    },
+    {
+      "id": "cat-bedrock-map-build",
+      "label": "建筑",
+      "level": "small",
+      "parent": "cat-bedrock-map",
+      "type": "map",
+      "tag": "建筑"
+    },
+    {
+      "id": "cat-bedrock-model",
+      "label": "基岩模型",
+      "level": "big",
+      "type": "model"
+    },
+    {
+      "id": "cat-bedrock-model-creature",
+      "label": "生物模型",
+      "level": "small",
+      "parent": "cat-bedrock-model",
+      "type": "model",
+      "tag": "生物模型"
+    },
+    {
+      "id": "cat-bedrock-model-character",
+      "label": "人物模型",
+      "level": "small",
+      "parent": "cat-bedrock-model",
+      "type": "model",
+      "tag": "YSM"
+    },
+    {
+      "id": "cat-bedrock-model-anim",
+      "label": "动画模型",
+      "level": "small",
+      "parent": "cat-bedrock-model",
+      "type": "model",
+      "tag": "动画"
+    },
+    {
+      "id": "cat-bedrock-texture",
+      "label": "基岩材质",
+      "level": "big",
+      "type": "texture"
+    },
+    {
+      "id": "cat-bedrock-texture-real",
+      "label": "写实材质",
+      "level": "small",
+      "parent": "cat-bedrock-texture",
+      "type": "texture",
+      "tag": "写实"
+    },
+    {
+      "id": "cat-bedrock-texture-cartoon",
+      "label": "卡通材质",
+      "level": "small",
+      "parent": "cat-bedrock-texture",
+      "type": "texture",
+      "tag": "卡通"
+    },
+    {
+      "id": "cat-bedrock-addon",
+      "label": "基岩附加包",
+      "level": "big",
+      "type": "other"
+    },
+    {
+      "id": "cat-bedrock-addon-gameplay",
+      "label": "玩法附加",
+      "level": "small",
+      "parent": "cat-bedrock-addon",
+      "type": "other",
+      "tag": "玩法"
+    },
+    {
+      "id": "cat-bedrock-addon-tech",
+      "label": "科技附加",
+      "level": "small",
+      "parent": "cat-bedrock-addon",
+      "type": "other",
+      "tag": "科技"
+    },
+    {
+      "id": "cat-bedrock-skin",
+      "label": "基岩皮肤",
+      "level": "big",
+      "type": "other"
+    },
+    {
+      "id": "cat-bedrock-skin-cute",
+      "label": "Q版皮肤",
+      "level": "small",
+      "parent": "cat-bedrock-skin",
+      "type": "other",
+      "tag": "Q版"
+    },
+    {
+      "id": "cat-bedrock-skin-male",
+      "label": "男皮肤",
+      "level": "small",
+      "parent": "cat-bedrock-skin",
+      "type": "other",
+      "tag": "男皮肤"
+    },
+    {
+      "id": "cat-bedrock-tool",
+      "label": "基岩工具",
+      "level": "big",
+      "type": "other"
+    },
+    {
+      "id": "cat-bedrock-tool-editor",
+      "label": "编辑器",
+      "level": "small",
+      "parent": "cat-bedrock-tool",
+      "type": "other",
+      "tag": "编辑器"
+    },
+    {
+      "id": "cat-cross",
+      "label": "通用跨版本",
+      "level": "big",
+      "type": "all"
+    },
+    {
+      "id": "cat-cross-ui",
+      "label": "界面 UI",
+      "level": "small",
+      "parent": "cat-cross",
+      "type": "all",
+      "tag": "UI"
+    },
+    {
+      "id": "cat-cross-audio",
+      "label": "音效音乐",
+      "level": "small",
+      "parent": "cat-cross",
+      "type": "all",
+      "tag": "音频"
+    },
+    {
+      "id": "cat-cross-anim",
+      "label": "动捕动画",
+      "level": "small",
+      "parent": "cat-cross",
+      "type": "all",
+      "tag": "动捕"
+    },
+    {
+      "id": "cat-cross-model-map",
+      "label": "地图模型",
+      "level": "small",
+      "parent": "cat-cross",
+      "type": "model",
+      "tag": "地图模型"
+    },
+    {
+      "id": "cat-other",
+      "label": "其他资源",
+      "level": "big",
+      "type": "other"
+    },
+    {
+      "id": "cat-other-misc",
+      "label": "杂项",
+      "level": "small",
+      "parent": "cat-other",
+      "type": "other",
+      "tag": "杂项"
+    }
+  ],
+  "synonyms": {
+    "人物模型": [
+      "YSM",
+      "yes steve model",
+      "人物"
+    ],
+    "材质包": [
+      "纹理包",
+      "texture pack",
+      "资源包"
+    ],
+    "基岩模型": [
+      "bedrock model",
+      "基岩版模型"
+    ],
+    "Java 模组": [
+      "mod",
+      "forge",
+      "fabric"
+    ]
+  },
+  "aliases": {
+    "bone-dragon": [
+      "骨龙",
+      "Bone Dragon",
+      "骷髅龙"
+    ],
+    "giant-zombie": [
+      "巨人僵尸",
+      "僵尸巨人",
+      "Giant Zombie"
+    ],
+    "naiwa": [
+      "奶蛙",
+      "青蛙",
+      "奶蛙蛙"
+    ],
+    "curse-wing-spirit": [
+      "咒翼灵骸",
+      "咒翼",
+      "灵骸",
+      "Curse Wing Spirit"
+    ],
+    "mountain-giant": [
+      "山岭巨人",
+      "山岭",
+      "岩石巨人",
+      "Mountain Giant"
+    ],
+    "fire-dragon-king": [
+      "火龙王",
+      "火龙",
+      "火龙之王",
+      "Fire Dragon King"
+    ],
+    "qinglv-annual-gala": [
+      "青绿山水",
+      "年度盛典",
+      "青绿山水·年度盛典",
+      "国风建筑",
+      "Qinglv Annual Gala"
+    ],
+    "taishan": [
+      "泰山",
+      "南天门",
+      "玉皇顶",
+      "五岳",
+      "Taishan"
+    ],
+    "tc-map-01": [
+      "三条公路分叉口"
+    ],
+    "tc-map-02": [
+      "体育03"
+    ],
+    "tc-map-03": [
+      "体育04 游泳比赛"
+    ],
+    "tc-map-04": [
+      "体育场01"
+    ],
+    "tc-map-05": [
+      "体育场02"
+    ],
+    "tc-map-06": [
+      "停车场"
+    ],
+    "tc-map-07": [
+      "公园&房子"
+    ],
+    "tc-map-08": [
+      "别墅区01"
+    ],
+    "tc-map-09": [
+      "别墅区02"
+    ],
+    "tc-map-10": [
+      "别墅区03"
+    ],
+    "tc-map-11": [
+      "别墅区04"
+    ],
+    "tc-map-12": [
+      "办公楼&公园"
+    ],
+    "tc-map-13": [
+      "包围建筑01"
+    ],
+    "tc-map-14": [
+      "大型建筑01"
+    ],
+    "tc-map-15": [
+      "小独栋社区01"
+    ],
+    "tc-map-16": [
+      "小独栋社区02"
+    ],
+    "tc-map-17": [
+      "小独栋社区03"
+    ],
+    "tc-map-18": [
+      "小独栋社区04"
+    ],
+    "tc-map-19": [
+      "小独栋社区05"
+    ],
+    "tc-map-20": [
+      "小独栋社区06"
+    ],
+    "tc-map-21": [
+      "小独栋社区07"
+    ],
+    "tc-map-22": [
+      "小独栋社区08"
+    ],
+    "tc-map-23": [
+      "工厂"
+    ],
+    "tc-map-24": [
+      "工厂2"
+    ],
+    "tc-map-25": [
+      "工地01"
+    ],
+    "tc-map-26": [
+      "工地02（EC小游戏同款）"
+    ],
+    "tc-map-27": [
+      "度假酒店"
+    ],
+    "tc-map-28": [
+      "房子群 （矿物材质全改为铁块）"
+    ],
+    "tc-map-29": [
+      "机场1 停车场部分"
+    ],
+    "tc-map-30": [
+      "机场1 建筑部分"
+    ],
+    "tc-map-31": [
+      "某私人基地"
+    ],
+    "tc-map-32": [
+      "泳池"
+    ],
+    "tc-map-33": [
+      "泳池2"
+    ],
+    "tc-map-34": [
+      "海上嘉年华"
+    ],
+    "tc-map-35": [
+      "海上嘉年华2 游乐场部分"
+    ],
+    "tc-map-36": [
+      "海上嘉年华2 马戏团基地部分"
+    ],
+    "tc-map-37": [
+      "演唱会"
+    ],
+    "tc-map-38": [
+      "演讲台"
+    ],
+    "tc-map-39": [
+      "跑场"
+    ],
+    "tc-map-40": [
+      "海港"
+    ],
+    "tc-map-41": [
+      "城市郊区草坪&公路"
+    ],
+    "tc-map-42": [
+      "飞机模型"
+    ],
+    "tc-map-43": [
+      "恐怖地图 001"
+    ],
+    "tc-map-44": [
+      "恐怖地图 002"
+    ],
+    "tc-map-45": [
+      "恐怖地图 003"
+    ],
+    "tc-map-46": [
+      "海洋沉船"
+    ],
+    "tc-map-47": [
+      "废墟岸边"
+    ],
+    "tc-map-48": [
+      "废弃房屋群"
+    ],
+    "tc-map-49": [
+      "废弃平地 停车场&河"
+    ],
+    "tc-map-50": [
+      "废弃平地2 40000平方米的"
+    ],
+    "tc-map-51": [
+      "入海口"
+    ],
+    "tc-map-52": [
+      "森林01"
+    ],
+    "tc-map-53": [
+      "森林02"
+    ],
+    "tc-map-54": [
+      "沙滩2"
+    ],
+    "tc-map-55": [
+      "海岸边"
+    ],
+    "tc-map-56": [
+      "田野"
+    ],
+    "tc-map-57": [
+      "草坪+两个长椅"
+    ],
+    "tc-map-58": [
+      "田野公路段"
+    ],
+    "tc-map-59": [
+      "郊区公路桥湖水风景"
+    ],
+    "tc-map-60": [
+      "钓鱼的好地方"
+    ]
+  }
+}

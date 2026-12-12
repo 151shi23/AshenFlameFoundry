@@ -41,6 +41,11 @@ public final class AvatarLoader {
     private AvatarLoader() {
     }
 
+    /** 金标联盟内存预警：释放头像内存缓存，磁盘缓存保留。 */
+    public static void clearMemory() {
+        MEM.evictAll();
+    }
+
     /** 相对路径 → 绝对地址（已是 http(s) 或空值则原样返回）。 */
     public static String resolve(String url) {
         if (url == null || url.trim().length() == 0) {

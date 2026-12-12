@@ -34,6 +34,13 @@ public class PhotoCraftActivity extends Activity {
             showUnsupported();
             return;
         }
+        // 引擎不随安装包分发：首次进入先下载到 filesDir/assets/photocraft-engine/，
+        // 就绪后再拉起 GameActivity（那里会用 System.load 绝对路径预加载）。
+        com.mineways.assets.NativePacks.ensure(this, "photocraft-engine",
+                "libphotocraft_android.so", "PhotoCraft 引擎", this::launch);
+    }
+
+    private void launch() {
         try {
             // 分享码导入的预设：引擎启动时只读一次文件，所以必须在拉起 GameActivity 之前写回。
             com.mineways.share.PresetBridge.applyPendingFile(this);
@@ -45,9 +52,8 @@ public class PhotoCraftActivity extends Activity {
         }
         // 真正的界面在 GameActivity 里，这层壳拉起后就没用了；退掉它，
         // 从 PhotoCraft 退出时直接回首页，而不是回到一张空白页。
-        finish();
+        com.mineways.ui.MwSharedView.finish(this);
     }
-
     /** 本包自带的 native 库只覆盖 arm64-v8a。 */
     private boolean hasArm64() {
         for (String abi : Build.SUPPORTED_ABIS) {

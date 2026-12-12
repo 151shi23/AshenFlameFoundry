@@ -114,6 +114,18 @@ public class PhotoCraftGameActivity extends com.google.androidgamesdk.GameActivi
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // 引擎库不随 APK 分发：必须在 GameActivity 的原生胶水启动前，
+        // 用绝对路径把下载到 filesDir 的 libphotocraft_android.so 载入进程。
+        try {
+            com.mineways.assets.NativePacks.load(this, "photocraft-engine",
+                    "libphotocraft_android.so");
+        } catch (Throwable t) {
+            Log.e(TAG, "PhotoCraft 引擎未就绪", t);
+            Toast.makeText(this, "PhotoCraft 引擎尚未下载完成，请返回重进",
+                    Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         super.onCreate(savedInstanceState);
         // 先交句柄：super.onCreate 已经把 native 库载起来了（GameActivity 的原生胶水）。
         try {
@@ -130,7 +142,7 @@ public class PhotoCraftGameActivity extends com.google.androidgamesdk.GameActivi
                 try {
                     nativeBackKey();
                 } catch (Throwable t) {
-                    finish();      // 原生没接住时至少还能退出
+                    com.mineways.ui.MwSharedView.finish(PhotoCraftGameActivity.this);      // 原生没接住时至少还能退出
                 }
             }
         });

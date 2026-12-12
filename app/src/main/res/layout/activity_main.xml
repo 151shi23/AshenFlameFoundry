@@ -9,9 +9,7 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="@color/md_theme_primary"
-        app:title="@string/app_name"
-        app:titleTextColor="@color/white" />
+        android:background="@color/md_theme_primary" />
 
     <FrameLayout
         android:id="@+id/content_container"
@@ -35,7 +33,6 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/export_title"
                     android:textColor="@color/onSurface"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -45,7 +42,6 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="@string/export_subtitle"
                     android:textColor="@color/outline"
                     android:textSize="14sp" />
 
@@ -67,18 +63,17 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_pick_world"
+                    android:text="@string/btn_pick_world"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_pick_world" />
+                    android:minHeight="48dp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
-                    android:text="@string/coords_label"
                     android:textColor="@color/onSurface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -94,21 +89,18 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center"
-                        android:text="@string/x_label"
                         android:textColor="@color/outline" />
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center"
-                        android:text="@string/y_label"
                         android:textColor="@color/outline" />
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center"
-                        android:text="@string/z_label"
                         android:textColor="@color/outline" />
                 </LinearLayout>
 
@@ -124,7 +116,6 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:inputType="numberSigned"
-                        android:text="-64"
                         android:textAlignment="center" />
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/et_miny"
@@ -132,7 +123,6 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:inputType="numberSigned"
-                        android:text="-64"
                         android:textAlignment="center" />
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/et_minz"
@@ -140,7 +130,6 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:inputType="numberSigned"
-                        android:text="-64"
                         android:textAlignment="center" />
                 </LinearLayout>
                 <LinearLayout
@@ -154,7 +143,6 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:inputType="numberSigned"
-                        android:text="64"
                         android:textAlignment="center" />
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/et_maxy"
@@ -162,7 +150,6 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:inputType="numberSigned"
-                        android:text="319"
                         android:textAlignment="center" />
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/et_maxz"
@@ -170,7 +157,6 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:inputType="numberSigned"
-                        android:text="64"
                         android:textAlignment="center" />
                 </LinearLayout>
 
@@ -178,7 +164,6 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="@string/file_type_label"
                     android:textColor="@color/onSurface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -202,7 +187,6 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="@string/cull_mode_label"
                     android:textColor="@color/onSurface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -226,7 +210,6 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="@string/decimate_label"
                     android:textColor="@color/onSurface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -236,43 +219,42 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:checked="false"
-                    android:text="@string/decimate_desc" />
+                    android:checked="false" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_export"
+                    android:text="@string/btn_export"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
-                    android:minHeight="52dp"
-                    android:text="@string/btn_export" />
+                    android:minHeight="52dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_export_options"
+                    android:text="@string/btn_export_options"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_export_options" />
+                    android:minHeight="48dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_preview_model"
+                    android:text="@string/btn_preview_model"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_preview_model" />
+                    android:minHeight="48dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_preview_zip"
+                    android:text="@string/btn_preview_zip"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_preview_zip" />
+                    android:minHeight="48dp" />
 
                 <TextView
                     android:id="@+id/tv_result"
@@ -281,7 +263,6 @@
                     android:layout_marginTop="20dp"
                     android:background="@color/surfaceVariant"
                     android:padding="12dp"
-                    android:text="@string/result_hint"
                     android:textColor="@color/onSurface"
                     android:textSize="14sp" />
             </LinearLayout>
@@ -303,7 +284,6 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/world_title"
                     android:textColor="@color/onSurface"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -312,59 +292,57 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="@string/world_subtitle"
                     android:textColor="@color/outline"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_world_scan"
+                    android:text="@string/btn_world_scan"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:minHeight="52dp"
-                    android:text="@string/btn_world_scan" />
+                    android:minHeight="52dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_world_scan_shizuku"
+                    android:text="@string/btn_world_scan_shizuku"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_world_scan_shizuku" />
+                    android:minHeight="48dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_world_pick"
+                    android:text="@string/btn_world_pick"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_world_pick" />
+                    android:minHeight="48dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_world_export"
+                    android:text="@string/btn_world_export"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:enabled="false"
-                    android:minHeight="52dp"
-                    android:text="@string/btn_world_export" />
+                    android:minHeight="52dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_world_open_download"
+                    android:text="@string/btn_world_open_download"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/btn_world_open_download" />
+                    android:layout_marginTop="4dp" />
 
                 <TextView
                     android:id="@+id/tv_shizuku_status"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="@string/shizuku_hint"
                     android:textColor="@color/outline"
                     android:textSize="13sp" />
 
@@ -373,18 +351,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="@string/not_loaded"
                     android:textColor="@color/onSurface"
                     android:textSize="14sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_shizuku_import"
+                    android:text="@string/btn_shizuku_import"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
-                    android:minHeight="48dp"
-                    android:text="@string/btn_shizuku_import" />
+                    android:minHeight="48dp" />
                 </LinearLayout>
                 </ScrollView>
 
@@ -404,7 +381,6 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/convert_title"
                     android:textColor="@color/onSurface"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -414,7 +390,6 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="@string/convert_subtitle"
                     android:textColor="@color/outline"
                     android:textSize="14sp" />
 
@@ -436,18 +411,17 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_pick_convert_src"
+                    android:text="@string/convert_btn_pick_source"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="48dp"
-                    android:text="@string/convert_btn_pick_source" />
+                    android:minHeight="48dp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
-                    android:text="@string/convert_target_label"
                     android:textColor="@color/onSurface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -469,21 +443,21 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_convert"
+                    android:text="@string/convert_btn_start"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
-                    android:minHeight="52dp"
-                    android:text="@string/convert_btn_start" />
+                    android:minHeight="52dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_convert_cancel"
+                    android:text="@string/convert_btn_cancel"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:minHeight="48dp"
-                    android:visibility="gone"
-                    android:text="@string/convert_btn_cancel" />
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/tv_convert_result"
@@ -492,7 +466,6 @@
                     android:layout_marginTop="20dp"
                     android:background="@color/surfaceVariant"
                     android:padding="12dp"
-                    android:text="@string/convert_result_hint"
                     android:textColor="@color/onSurface"
                     android:textSize="14sp" />
             </LinearLayout>
@@ -514,7 +487,6 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/about_title"
                     android:textColor="@color/onSurface"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -523,18 +495,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="@string/about_body"
                     android:textColor="@color/onSurface"
                     android:textSize="15sp"
                     android:lineSpacingExtra="4dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_join"
+                    android:text="@string/about_join_btn"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
-                    android:minHeight="48dp"
-                    android:text="@string/about_join_btn" />
+                    android:minHeight="48dp" />
             </LinearLayout>
         </ScrollView>
 
@@ -554,7 +525,6 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/tools_title"
                     android:textColor="@color/onSurface"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -563,7 +533,6 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="@string/tools_subtitle"
                     android:textColor="@color/outline"
                     android:textSize="14sp" />
 
@@ -574,63 +543,62 @@
                     android:layout_marginTop="12dp"
                     android:background="@color/surfaceVariant"
                     android:padding="12dp"
-                    android:text="@string/tools_no_world"
                     android:textColor="@color/onSurface"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_tools_open_exports"
+                    android:text="@string/tools_open_exports"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
-                    android:minHeight="50dp"
-                    android:text="@string/tools_open_exports" />
+                    android:minHeight="50dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_tools_open_converted"
+                    android:text="@string/tools_open_converted"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="50dp"
-                    android:text="@string/tools_open_converted" />
+                    android:minHeight="50dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_tools_copy_world"
+                    android:text="@string/tools_copy_world"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="50dp"
-                    android:text="@string/tools_copy_world" />
+                    android:minHeight="50dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_tools_probe"
+                    android:text="@string/tools_probe"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="50dp"
-                    android:text="@string/tools_probe" />
+                    android:minHeight="50dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_tools_bb_docs"
+                    android:text="@string/tools_bb_docs"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="50dp"
-                    android:text="@string/tools_bb_docs" />
+                    android:minHeight="50dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_tools_bb_repo"
+                    android:text="@string/tools_bb_repo"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:minHeight="50dp"
-                    android:text="@string/tools_bb_repo" />
+                    android:minHeight="50dp" />
             </LinearLayout>
         </ScrollView>
     </FrameLayout>

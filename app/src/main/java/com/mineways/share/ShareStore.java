@@ -276,6 +276,9 @@ public final class ShareStore {
     /** 保存一次「生成」记录（码本身不落盘，只记元信息与摘要）。 */
     public static void rememberGenerated(Context c, ShareCodec.Snapshot s, String code) {
         try {
+            com.mineways.stats.CreationLedger.record(c,
+                    com.mineways.stats.CreationLedger.K_SHARE,
+                    "生成分享码：" + (s.name == null ? "" : s.name));
             JSONArray arr = new JSONArray(sp(c).getString(K_HISTORY, "[]"));
             JSONObject o = new JSONObject();
             o.put("kind", "gen");

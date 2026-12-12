@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  shrinkResources 的资源保留清单。
+
+  这个工程的工具图标是按名字取的（HomeIndex / MainActivity 的 iconOf(key) →
+  getIdentifier("ic_" + key, "drawable", ...)），resource shrinker 看不到这种引用，
+  会把它们当「未使用」删掉 —— 表现就是工具卡片全部变成空白方块。
+
+  因此这里按前缀保留：
+    - 所有 ic_* 图标（工具、分类、动作按钮）
+    - 两个桌面图标（常规 / 2027 新年）及其自适应图标前景/背景
+    - 启动画面与品牌图
+
+  shrinkMode="safe"：不确定时保留，宁可多一点体积，不要线上白图。
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:shrinkMode="safe"
+    tools:keep="@drawable/ic_*,@mipmap/ic_launcher*,@mipmap/ic_launcher_2027*,@drawable/mw_*,@drawable/splash_*,@drawable/brand_*" />

@@ -42,12 +42,37 @@ public final class MwChrome implements Application.ActivityLifecycleCallbacks {
     @Override
     public void onActivityResumed(@NonNull Activity act) {
         schedule(act);
+        // 从工具页返回：转场结束后复位卡片截图代理，别让旧图一直盖在列表行上
+        try {
+            com.mineways.ui.MwSharedView.onSourceResumed(act);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void schedule(final Activity act) {
         View root = act.findViewById(android.R.id.content);
         if (root == null) {
             return;
+        }
+        // 共享元素的目标名：不能只挂在玻璃顶栏注入上，否则 ui_restyle=0 / 非单一根 View
+        // 的目标页没有这个名字，系统会等一个不存在的元素，表现为卡两三秒再硬切。
+        // 目标就是 content 根：转场时整页从卡片位置长出来，返回再收回卡片。
+        // MainActivity 是源页，不设，避免它和卡片代理 View 同名。
+        try {
+            if (!"MainActivity".equals(act.getClass().getSimpleName())) {
+                String name = act.getIntent() == null ? null : act.getIntent().getStringExtra(
+                        com.mineways.ui.MwSharedView.EXTRA_SHARED_NAME);
+                // 只有从首页卡片带名字过来的页面才挂目标元素；普通跳转（通知/外部 Intent）
+                // 不能挂，否则可能和一个没点过的透明代理同名，收尾时缩到看不见的格子里。
+                if (name != null && !name.isEmpty()) {
+                    // 优先用卡片截图做整页共享元素（进入/返回都能看到缩略图）；
+                    // 截图不可用时才退回收缩整页 content 根。
+                    if (!com.mineways.ui.MwSharedView.attachTarget(act, name)) {
+                        root.setTransitionName(name);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
         }
         root.post(new Runnable() {
             @Override
@@ -112,6 +137,25 @@ public final class MwChrome implements Application.ActivityLifecycleCallbacks {
             return;     // 已经套过玻璃顶栏，别重复包一层
         }
         box.setTag(R.id.mw_overlay, Boolean.TRUE);
+        // 官方 Demo 的目标页根布局有圆角 Outline 且 alpha=1：
+        // 返回一镜到底收回时要靠它做圆角与透明度收尾，缺了形态会不对。
+        try {
+            final float r = 24f * act.getResources().getDisplayMetrics().density;
+            box.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override
+                public void getOutline(android.view.View v, android.graphics.Outline o) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r);
+                }
+            });
+            box.setClipToOutline(false);
+            box.setAlpha(1f);
+            String shared = act.getIntent() == null ? null : act.getIntent().getStringExtra(
+                    com.mineways.ui.MwSharedView.EXTRA_SHARED_NAME);
+            if (shared != null && !shared.isEmpty()) {
+                box.setTransitionName(shared);
+            }
+        } catch (Throwable ignored) {
+        }
         // 剪辑 / Blockbench / 小游戏这类自绘界面在 MwPageGlass.SKIP 名单里，不套顶栏
         if (MwPageGlass.allowed(act)) {
             MwPageGlass.attach(act);
@@ -124,6 +168,14 @@ public final class MwChrome implements Application.ActivityLifecycleCallbacks {
 
     @Override
     public void onActivityPaused(@NonNull Activity act) {
+        // 一镜到底的返回落点：只在真的在关闭（finish）时刷新，
+        // 必须在系统转场跑起来之前，晚一帧就会被 Kit 取消整场动画。
+        try {
+            if (act.isFinishing()) {
+                com.mineways.ui.MwSharedView.overrideOnPause(act);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override

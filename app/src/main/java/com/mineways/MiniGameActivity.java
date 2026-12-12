@@ -162,7 +162,7 @@ public class MiniGameActivity extends AppCompatActivity {
                     .setNegativeButton(R.string.mg_exit_cancel, null)
                     .show();
         } catch (Throwable t) {
-            finish();
+            com.mineways.ui.MwSharedView.finish(this);
         }
     }
 

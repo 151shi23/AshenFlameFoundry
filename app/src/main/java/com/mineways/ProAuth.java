@@ -457,43 +457,4 @@ public final class ProAuth {
         return s == 429 || s == 404 || s == 500 || s == 502 || s == 503 || s == 504 || s == 0;
     }
 
-    /**
-     * 账密登录（论坛账号邮箱 + 密码）：POST {base}/api/auth/login-password。
-     * 身份直接来自响应，无需再调 userinfo；同样带限流重试 + 名单校验。
-     */
-    public static Result loginPassword(String email, String password) {
-        final Result out = new Result();
-        if (email == null || email.trim().length() == 0 || password == null || password.length() == 0) {
-            out.message = "请填写论坛邮箱和密码";
-            return out;
-        }
-        final OAuthClient.LoginUser u = retryLogin(() -> OAuthClient.loginPassword(email, password));
-        if (u == null) {
-            out.message = "网络异常，请稍后重试";
-            return out;
-        }
-        if (!u.ok) {
-            out.message = u.message.length() > 0
-                    ? u.message
-                    : OAuthClient.friendlyError(u.codeName, u.message, u.httpStatus, u.rawBody);
-            return out;
-        }
-        final Record r = new Record();
-        r.token = u.token;
-        r.id = u.id;
-        r.username = u.username;
-        // 服务端没回邮箱时用输入值兜底：白名单是按邮箱配的话，缺了邮箱就等于"不在名单里"
-        r.email = u.email.length() > 0 ? u.email : email.trim();
-        r.avatar = u.avatar;
-        r.savedAt = System.currentTimeMillis();
-        r.source = "password";
-        out.record = r;
-        if (!whitelistHit(r)) {
-            out.message = "这个论坛账号不在授权名单里"
-                    + (r.username.length() > 0 ? "（当前账号：" + r.username + "）" : "");
-            return out;
-        }
-        out.ok = true;
-        return out;
-    }
 }

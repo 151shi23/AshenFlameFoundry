@@ -68,6 +68,55 @@
 		log(msg);
 	};
 
+	/**
+	 * 导出后的工具联动条：落在页面右下角，给「预览 / 转 OBJ / 转 P3D / 分享」四个直达按钮。
+	 * 底层调 BBAndroid.openExportIn(path,tool)，由原生跳对应 Activity 并带 Uri。
+	 * 只在桥支持时出现（老包没有这个方法时静默跳过），点任何按钮或 8 秒后自动收起。
+	 */
+	let nextBar = null;
+	let nextTimer = null;
+	const showNextActions = (path) => {
+		try {
+			const b = bridge();
+			if (!b || typeof b.openExportIn !== 'function' || !path) return;
+			if (!nextBar) {
+				const st = document.createElement('style');
+				st.textContent = '#mw_export_next{position:fixed;right:12px;bottom:16px;z-index:2147483002;'
+					+ 'display:flex;gap:6px;align-items:center;padding:7px 9px;border-radius:22px;'
+					+ 'background:rgba(18,20,24,.92);border:1px solid rgba(255,255,255,.16);'
+					+ 'box-shadow:0 6px 20px rgba(0,0,0,.45);font:12px/1 system-ui,sans-serif;color:#eaeaea;}'
+					+ '#mw_export_next span{color:#8d949c;margin-right:2px;}'
+					+ '#mw_export_next button{background:rgba(255,255,255,.10);color:#eaeaea;border:1px solid rgba(255,255,255,.14);'
+					+ 'border-radius:14px;padding:5px 9px;font-size:11px;cursor:pointer;}'
+					+ '#mw_export_next button:active{background:rgba(255,255,255,.24);}';
+				document.head.appendChild(st);
+				nextBar = document.createElement('div');
+				nextBar.id = 'mw_export_next';
+				nextBar.innerHTML = '<span>已导出 · 接着</span>'
+					+ '<button data-tool=preview>预览</button>'
+					+ '<button data-tool=obj>转 OBJ</button>'
+					+ '<button data-tool=p3d>转 P3D</button>'
+					+ '<button data-tool=share>分享</button>';
+				nextBar.addEventListener('click', (ev) => {
+					const btn = ev.target.closest('button');
+					if (!btn) return;
+					ev.preventDefault(); ev.stopPropagation();
+					try { b.openExportIn(nextBar.getAttribute('data-path'), btn.getAttribute('data-tool')); } catch (e) { log('openExportIn fail', e); }
+					hideNextActions();
+				});
+				document.body.appendChild(nextBar);
+			}
+			nextBar.setAttribute('data-path', path);
+			nextBar.style.display = 'flex';
+			if (nextTimer) clearTimeout(nextTimer);
+			nextTimer = setTimeout(hideNextActions, 8000);
+		} catch (e) { log('showNextActions fail', e); }
+	};
+	const hideNextActions = () => {
+		if (nextBar) nextBar.style.display = 'none';
+		if (nextTimer) { clearTimeout(nextTimer); nextTimer = null; }
+	};
+
 	// ---------------------------------------------------------------- 编码工具
 
 	/** Uint8Array → base64（分片调用原生 btoa，避免超长参数与堆峰值）。 */
@@ -181,6 +230,7 @@
 				throw new Error('保存失败：' + (typeof path === 'string' ? path.slice(4) : '未知错误'));
 			}
 			remember(name, path);
+			showNextActions(path);
 			return path;
 		} catch (e) {
 			try { b.abortSave(id); } catch (e2) { /* 忽略 */ }

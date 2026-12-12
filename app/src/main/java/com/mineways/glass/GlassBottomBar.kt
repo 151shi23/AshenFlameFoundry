@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +42,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -53,6 +56,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.mineways.ui.MwTokens
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
@@ -103,19 +107,42 @@ fun GlassBottomBar(
     controller: GlassNavController = remember { GlassNavController() },
     modifier: Modifier = Modifier,
     barHeight: Dp = 64.dp,
+    /** 0=图标+文字，1=仅图标，2=仅文字。 */
+    labelMode: Int = 0,
+    /** 导航图标与文字尺寸，由「界面与主题 → 底部导航」滑块给出。 */
+    iconSize: Dp = 22.dp,
+    labelSize: androidx.compose.ui.unit.TextUnit = 10.sp,
+    /**
+     * 玻璃浓度：背板那层白纱的不透明度（0..0.30）。
+     * 之前这个值写死 0.10，主题里的「玻璃浓度」滑块改了不生效。
+     */
+    surfaceAlpha: Float = 0.10f,
+    /** 采样兜底色：源视图没画到的位置用它，避免玻璃透出死黑。 */
+    sceneColor: Color = Color(0xFF07080D),
+    /**
+     * 玻璃色调：透明 = 中性；给一支色相就按 18% 掺进白纱里（冷偏蓝 / 暖偏琥珀）。
+     * 掺比固定 18% —— 再高就不是"色调"而是"染色"，会和背景照片打架。
+     */
+    tintColor: Color = Color.Transparent,
 ) {
     val tabsCount = titles.size
     if (tabsCount == 0 || iconRes.size != tabsCount) {
         return
     }
     // 库的模糊要 API 31+、折射要 33+；更低的机器上改用接近不透明的底色兜底。
-    // 白纱 10%：栏是玻璃，透出的是黑底 + 流光，不再叠黑色再压一档亮度
     val containerColor =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Color.White.copy(alpha = 0.10f)
+            val base = if (tintColor.alpha == 0f) {
+                Color.White
+            } else {
+                androidx.compose.ui.graphics.lerp(Color.White, tintColor, 0.18f)
+            }
+            base.copy(alpha = surfaceAlpha.coerceIn(0f, 0.30f))
         } else {
-            Color(0xFF1A1A1A).copy(alpha = 0.94f)
+            sceneColor.copy(alpha = 0.94f)
         }
+    // 主题 nav_dim：未选中项透明度（30–100%），出厂 36% 与原来的 DIM2 一致。
+    val effectiveDim = dimColor.copy(alpha = MwTokens.navDim)
     val animationScope = rememberCoroutineScope()
     val currentOnSelect by rememberUpdatedState(onSelect)
     var tabWidth by remember { mutableFloatStateOf(0f) }
@@ -189,7 +216,10 @@ fun GlassBottomBar(
                     iconRes = iconRes[index],
                     selected = index == selectedIndex,
                     accentColor = accentColor,
-                    dimColor = dimColor
+                    dimColor = effectiveDim,
+                    labelMode = labelMode,
+                    iconSize = iconSize,
+                    labelSize = labelSize
                 )
             }
         }
@@ -230,15 +260,16 @@ fun GlassBottomBar(
                         // 折射才采得到形状之外的真实画面
                         vibrancy()
                         colorControls(brightness = 0.02f, contrast = 1.08f, saturation = 1.25f)
+                        val lensDp = MwTokens.navGlassLens.value
                         lens(
-                            28f.dp.toPx(),
-                            38f.dp.toPx(),
+                            (lensDp * 0.74f).dp.toPx(),
+                            lensDp.dp.toPx(),
                             depthEffect = true,
                             chromaticAberration = true
                         )
-                        // 折射链原样；只把糊的半径 14 → 6：14dp 的糊把文字折射出来的错位抹掉了，
-                        // 6dp 保留"模糊光感"的同时，文字边缘的折光能看见
-                        blur(6f.dp.toPx())
+                        // 折射链原样；糊的半径交给主题 nav_glass_blur（默认 6dp：
+                        // 14dp 的糊会把文字折射出来的错位抹掉）
+                        blur(MwTokens.navGlassBlur.value.dp.toPx())
                     },
                     highlight = {
                         Highlight(
@@ -265,6 +296,15 @@ fun GlassBottomBar(
                         drawRect(Color.White.copy(0.34f * progress), blendMode = BlendMode.Plus)
                     }
                     drawContent()
+                    // 主题 nav_hairline：栏顶 1px 白线，把导航和内容分开
+                    if (MwTokens.navHairline) {
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.14f),
+                            start = androidx.compose.ui.geometry.Offset(0f, 1f),
+                            end = androidx.compose.ui.geometry.Offset(size.width, 1f),
+                            strokeWidth = 1f
+                        )
+                    }
                 }
                 .height(barHeight)
                 .fillMaxWidth()
@@ -274,8 +314,34 @@ fun GlassBottomBar(
             tabsContent()
         }
 
-        // ③ 滑块（最上层）：拖动时边缘碾过图标与文字 —— 折射 + 模糊实时跟着走
-        Box(
+        // ③ 指示器（最上层）：主题 nav_indicator 决定形状
+        //    glass = 原版玻璃胶囊滑块；dot/underline = 小圆点/下划线；none = 不画
+        when (MwTokens.navIndicator) {
+            "dot", "underline" -> {
+                val underline = MwTokens.navIndicator == "underline"
+                Box(
+                    Modifier
+                        .padding(horizontal = 4.dp)
+                        .graphicsLayer {
+                            translationX = dampedDragAnimation.value * tabWidth
+                        }
+                        .fillMaxWidth(1f / tabsCount)
+                        .height(barHeight),
+                    contentAlignment = if (underline) Alignment.BottomCenter else Alignment.Center
+                ) {
+                    Box(
+                        (if (underline) {
+                            Modifier.padding(bottom = 6.dp).width(18.dp).height(2.dp)
+                        } else {
+                            Modifier.size(6.dp)
+                        })
+                            .clip(Capsule())
+                            .background(accentColor.copy(alpha = 0.85f))
+                    )
+                }
+            }
+            "none" -> Unit
+            else -> Box(
             Modifier
                 .padding(horizontal = 4.dp)
                 .graphicsLayer {
@@ -341,9 +407,10 @@ fun GlassBottomBar(
                         drawRect(Color.Black.copy(alpha = 0.05f * progress))
                     }
                 )
-                .height(56.dp)
+                .height(barHeight)
                 .fillMaxWidth(1f / tabsCount)
-        )
+            )
+        }
     }
 }
 
@@ -355,6 +422,9 @@ private fun TabItem(
     selected: Boolean,
     accentColor: Color,
     dimColor: Color,
+    labelMode: Int = 0,
+    iconSize: Dp = 22.dp,
+    labelSize: androidx.compose.ui.unit.TextUnit = 10.sp,
 ) {
     val color = if (selected) accentColor else dimColor
     Column(
@@ -362,21 +432,27 @@ private fun TabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(color),
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(Modifier.height(4.dp))
-        BasicText(
-            text = title,
-            style = TextStyle(
-                color = color,
-                fontSize = 10.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        if (labelMode != 2) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(color),
+                modifier = Modifier.size(iconSize)
             )
-        )
+            if (labelMode != 1) {
+                Spacer(Modifier.height(4.dp))
+            }
+        }
+        if (labelMode != 1) {
+            BasicText(
+                text = title,
+                style = TextStyle(
+                    color = color,
+                    fontSize = labelSize,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                )
+            )
+        }
     }
 }
 

@@ -58,6 +58,18 @@ public class YsmActivity extends Activity {
             finish();
             return;
         }
+        // YSM 解析 JNI 不随 APK 分发：先确保下载到 filesDir，再预加载并反射内核类。
+        if (!com.mineways.assets.NativePacks.ready(this, "ysm-engine", "libYSMParserJNI.so")) {
+            setContentView(waitView());
+            com.mineways.assets.NativePacks.ensure(this, "ysm-engine",
+                    "libYSMParserJNI.so", "YSM 解析内核", () -> recreate());
+            return;
+        }
+        try {
+            com.mineways.assets.NativePacks.load(this, "ysm-engine", "libYSMParserJNI.so");
+        } catch (Throwable ignored) {
+            // 调试内置版：库仍在 APK 里时由 YSMParser 自己 System.loadLibrary。
+        }
         nativeReady = nativeReady();
         setContentView(buildUi());
         if (!nativeReady) {
@@ -76,6 +88,17 @@ public class YsmActivity extends Activity {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** 下载内核期间的最小占位页。 */
+    private View waitView() {
+        TextView tv = new TextView(this);
+        tv.setText("正在准备 YSM 解析内核…");
+        tv.setTextColor(MwViews.TEXT);
+        tv.setTextSize(15f);
+        tv.setGravity(android.view.Gravity.CENTER);
+        tv.setBackground(MwViews.pageBackground(this));
+        return tv;
     }
 
     private View buildUi() {

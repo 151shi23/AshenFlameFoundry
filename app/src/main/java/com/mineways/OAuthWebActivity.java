@@ -181,7 +181,7 @@ public class OAuthWebActivity extends AppCompatActivity {
                     status("✅ 登录成功：" + name);
                     Toast.makeText(this, "登录成功：" + name, Toast.LENGTH_SHORT).show();
                     finished = true;
-                    finish();
+                    com.mineways.ui.MwSharedView.finish(this);
                     return;
                 }
                 status("兑换失败：\n"

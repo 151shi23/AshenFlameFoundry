@@ -104,6 +104,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private static final String[][] LOCAL_TOOLS = {
             {"存档导出", "把 Java、基岩、网易存档导成带贴图的 OBJ", "export", "free local", "export"},
             {"资源广场", "官方精选地图、人物模型、纹理包与通用资源", "plaza", "free local", ""},
+            {"开源商店", "GitHub 开源安卓应用：热门、搜索、中文介绍，按机型选包下载安装", "komi", "free local", "komi"},
             {"网易存档解密", "找存档、解密、导出，都在这一页", "world", "free local", "world"},
             {"真实世界生成", "拉真实地图数据，在手机里生成 Minecraft 存档", "realworld", "free local", ""},
             {"Mine-imator 动画", "内置动画工作室：建模、摆动作、渲染出片，全离线", "mineimator", "limit local", ""},
@@ -111,6 +112,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             // 免费功能：出厂不设激活码。要做限制只能由云控下发（FEATURE tier=limited）
             {"文件修复", "修 P3D 工程包（2.0/3.0）、ZIP、图片、音频、BB 导出格式", "repair", "limit local", ""},
             {"文件保险箱", "口令 + 密钥双因子，任意文件 ⇄ 加密容器 .寂密，密码学全程离线", "vault", "free local", ""},
+            {"稀疏文件制作器", "填名字和大小，生成声明大小很大、磁盘实际占用 0 字节的稀疏文件", "sparse", "free local", ""},
+            {"基岩版启动器", "托管 Minecraft 基岩版，加载 MagicLoader 渲染引擎和光影包", "magicloader", "free local", ""},
             {"日志诊断", "把日志包扔进来：自动认出是谁的日志（MC / 安卓 / Windows / Linux / macOS / Gradle），再出中文诊断报告", "logan", "free local", ""},
             {"安全守护", "检测「没人碰屏幕但界面自己在动」：远程操控 / 自动点击器一露头就 Lockdown，先只掐它自己的联网，真人按压才确认处置", "guard", "free local", ""},
             {"格式转换", "图片、音频、模型互转；支持 PMX → GLB、.blend、OBJ、STL", "fmtconv", "free local", ""},
@@ -124,7 +127,10 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             {"基岩材质包转 Java", "把 .mcpack 材质包离线转成 Java 版：贴图无损、动画拆帧、语言与声音，附降级清单", "packconv", "free local", ""},
             {"Java 材质包转基岩", "把 Java 材质包离线转成基岩 .mcpack：改名表反查、动画帧重排成竖条、lang 与声音反写，附降级清单", "packj2b", "free local", ""},
             {"3D 预览", "离线看 OBJ 和 MTL，不用装软件", "preview", "free local", ""},
+            {"AR 实景摆放", "摄像头把作品摆在桌面上看比例：选好模型后点右上角 AR 实景，离线、不依赖 ARCore", "arplace", "free local", ""},
             {"图片转模型", "像素图转 bbmodel，用 1 个激活码", "png2model", "limit local", ""},
+            {"角色皮肤工作室", "2D 像素笔刷 + 3D 实时预览：64×64 / 128×128，粗细模型、镜像绘制，能直接在模型上涂色，改完存进「下载」", "skinstudio", "free local", ""},
+            {"蓝图中心", "导入 Java / 基岩的建筑文件，直接在手机上转着看三维预览、尺寸与方块构成，不用先装进存档", "blueprint", "free local", ""},
             {"bb 模型转 OBJ", "离线跑 Blockbench 内核", "bb2obj", "free local", ""},
             {"粒子编辑器", "Snowstorm 离线版，界面已经汉化", "particle", "free local", ""},
             {"Blockbench", "方块建模，网页版打包在本地", "blockbench", "free local", ""},
@@ -137,6 +143,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             {"音乐播放器", "多音源搜索与播放，后台/锁屏不断，悬浮条随意拖", "music", "free local", ""},
             {"GIF 工具", "视频转 GIF、拆帧、合成、旋转、材质动画贴图", "gif", "free local", ""},
             {"动作捕捉", "手机相机实时采集 → MC 五骨骼 .animation.json（本地解算，One-Euro + 欧拉拟合 + RDP 0.5°）", "mocap", "free local", ""},
+            {"通用资源提取", "APK、压缩包、PSD、GLB、BBModel、PMX、OBJ 一键扫描清单，先预览再挑条目导出，全程离线", "uniextract", "free local", ""},
             {"风景增强", "一张风景照自动精修：多尺度分析算出逐块修改计划，去雾、提亮、提饱和、清晰度，全程离线", "landscape", "free local", ""},
             {"PhotoCraft 修图", "Rust 引擎的完整修图软件：图层、选区、画笔、调色、曲线、滤镜，原生渲染，全离线（仅 64 位 ARM）", "photocraft", "free local", ""},
             {"串词工具箱", "复制自动换谐音字、一键出表情包，可导入 txt 串词 / 谐音表，用 1 个激活码", "phrase", "limit local", ""},
@@ -344,6 +351,24 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         super.onCreate(savedInstanceState);
         setContentView(buildRoot());
         sHome = new java.lang.ref.WeakReference<>(this);
+        // 首次启动：未同意服务条款/用户协议/隐私声明之前，权限申请、公告、定时任务一律不执行
+        if (!com.mineways.LegalConsent.ensure(this)) {
+            // 标记协议未完成。onResume 必须直接返回，不能再走云控对照，
+            // 否则 builtWithCloudVersion 还是空串，onResume 会立刻 recreate，
+            // 新 Activity 又弹协议，形成「一直刷新、按钮点不动」的死循环。
+            legalPending = true;
+            builtWithCloudVersion = cloudStamp();
+            return;
+        }
+        legalPending = false;
+        // 通知权限：新年祝福要靠系统通知送达，启动就问一次（Android 13+ 才需要）
+        requestNotificationPermission();
+        // 新年祝福：App 一启动就把明年 1/1 0 点的闹钟设上（开机广播也会重设）
+        try {
+            // 先记首次使用时间（老用户从账本回溯），标题要靠它区分「老朋友」
+            com.mineways.newyear.NewYearGreeting.ensureFirstSeen(this);
+            com.mineways.newyear.NewYearGreeting.ensureScheduled(this);
+        } catch (Throwable ignored) {}
         // 记下"这次建列表用的是哪一份云端配置"，onResume 里对照版本号+生效次数，不一致就重建
         builtWithCloudVersion = cloudStamp();
         WatermarkView.attach(this);
@@ -371,6 +396,68 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private String builtWithCloudVersion = "";
 
     /**
+     * 上次渲染界面时用的是不是新年主题。
+     *
+     * <p>存在的理由：{@code IconSwitch.apply()} 只报告「它自己算出来的状态变了」。
+     * 闹钟（{@code NewYearReceiver}）在后台进程里已经把 {@code FestivalTheme} 的静态
+     * {@code sOn} 改了，用户回 App 时 apply 看到状态已到位就返回 false —— 于是既不
+     * {@code MwFestival.bump()} 也不刷新原生 View 树，界面停在切换前那一帧。
+     * 拿这个字段再比一次，才能真正做到「开关同步」。
+     */
+    private boolean festivalRenderedOn = false;
+    /** 是否已经渲染过至少一次（首帧不做无意义的重组）。 */
+    private boolean festivalRenderKnown = false;
+
+    /** 前台跨年检查：每 60 秒比一次日期，跨过窗口边界就把主题切过来。 */
+    private final Runnable festivalTick = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            try {
+                // refresh 自己会判 TTL/云控/日期；这里只负责「periodically 叫醒它」
+                com.mineways.newyear.FestivalTheme.refresh(MainActivity.this);
+                boolean nowOn = com.mineways.newyear.FestivalTheme.active();
+                if (!festivalRenderKnown || nowOn != festivalRenderedOn) {
+                    festivalRenderedOn = nowOn;
+                    festivalRenderKnown = true;
+                    com.mineways.ui.MwFestival.INSTANCE.bump();
+                    refreshThemeViews();
+                    try {
+                        com.mineways.ui.skin.MwSkin.onFestival(
+                                MainActivity.this, nowOn);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            postFestivalTick();
+        }
+    };
+
+    private void postFestivalTick() {
+        try {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            getWindow().getDecorView().removeCallbacks(festivalTick);
+            getWindow().getDecorView().postDelayed(festivalTick, 60000L);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void cancelFestivalTick() {
+        try {
+            getWindow().getDecorView().removeCallbacks(festivalTick);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 隐私政策还没同意：这段时间 onResume 直接返回，禁止任何 recreate/云控重建。 */
+    private boolean legalPending;
+
+    /**
      * 这次界面是照着哪一份配置建的：<b>版本号 + 生效次数</b>。只用版本号不够 —— 同一版本号
      * 被重新下发（内容改了、版本没 bump）时比不出来，就会停在旧界面。
      */
@@ -396,6 +483,64 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     @Override
     protected void onResume() {
         super.onResume();
+        // 协议没同意前什么都不做：尤其是后面的云控版本对照，会在这里反复 recreate，
+        // 把刚弹出来的协议对话框一遍遍换掉，用户看到的就是「一直刷新、点不了」。
+        if (legalPending) {
+            return;
+        }
+        // 主题/布局保存过：回首页只重建一次，避免每次 onResume 都闪。
+        try {
+            if (com.mineways.ui.skin.MwSkin.consumeDirty()) {
+                recreate();
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        // 创作账本：回到首页 = 上一个功能页停留结束，结算时长（必须在 recreate 早退分支之前）
+        try { com.mineways.stats.FeatureUsage.closed(this); } catch (Throwable ignored) {}
+        // 桌面图标 + 新年主题：跨过窗口边界或云控改过配置后，进一次 App 就切到位
+        //（幂等，没变就零开销；变了才通知界面重组）
+        try {
+            boolean applied = com.mineways.newyear.IconSwitch.apply(this);
+            /*
+             * 闹钟可能在后台进程里已经把 FestivalTheme 的静态 sOn 改了，此时 apply
+             * 看到状态已到位就返回 false。只用 applied 判断会漏掉这种情况 ——
+             * 界面停在切换前那一帧，用户看到的还是旧配色。这里拿「上次渲染用的值」
+             * 再比一次，才是真正的同步。
+             */
+            boolean nowFestival = com.mineways.newyear.FestivalTheme.active();
+            if (applied || !festivalRenderKnown || nowFestival != festivalRenderedOn) {
+                festivalRenderedOn = nowFestival;
+                festivalRenderKnown = true;
+                com.mineways.ui.MwFestival.INSTANCE.bump();
+                refreshThemeViews();
+            }
+            com.mineways.newyear.IconSwitch.ensureAlarm(this);
+        } catch (Throwable ignored) {}
+        // App 蹲在前台跨年（12-31 23:59 → 01-01 00:00）也要切，不能只靠 onResume
+        postFestivalTick();
+        // 新年祝福兜底：1/1–1/7 内首次进 App 弹窗
+        // 注意两条判断要分开：checkAndFire 只在今年还没发过通知时为真，
+        // 但通知可能早就发过了（用户没点），所以窗口内进 App 也要弹，弹窗自身按年份去重。
+        try {
+            boolean fired = com.mineways.newyear.NewYearGreeting.checkAndFire(this);
+            // 有 Shizuku 就顺手把精确闹钟权限放开，闹钟从"大概准"变成"准点"
+            com.mineways.newyear.NewYearGreeting.tryArmExact(this);
+            // 跨年开场：节日窗口内首次启动播一次（约 2.2 秒，可点击跳过）。
+            // 播完再弹祝福，避免「开场 + 公告弹窗」两层同时压上来。
+            // 调试：切图标会重启 Activity，重启回来后在这里补播第二次开场 + 祝福
+            boolean intro = consumeDebugNewYearReplay()
+                    || com.mineways.ui.NewYearIntro.maybeShow(this, this::showNewYearDialog);
+            if (!intro) {
+                if (fired || com.mineways.newyear.NewYearGreeting.inWindow(this)
+                        || com.mineways.newyear.FestivalTheme.isDebugForced(this)) {
+                    showNewYearDialog();
+                } else if (isNewYearIntent(getIntent())) {
+                    showNewYearDialog();
+                    clearNewYearIntent();
+                }
+            }
+        } catch (Throwable ignored) {}
         // AI 的放行人群/环境跟登录态有关：回前台重算一次（白名单可能刚登录/过期）
         com.mineways.AiAccess.refresh(this);
         // 悬浮条：可能在音乐页里刚答完「退出后要不要在软件内播放」，回来就要按新答案决定画不画
@@ -415,10 +560,299 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         com.mineways.cloud.CloudCatalog.resumeIfNeeded(this);
     }
 
+    @Override
+    protected void onPause() {
+        // 后台不再每分钟查日期：后台切换由 IconSwitch.ensureAlarm 的闹钟负责，
+        // 前台定时器只覆盖「用户盯着屏幕跨年」这一种场景，离开就停，别白耗电。
+        cancelFestivalTick();
+        super.onPause();
+    }
+
     /**
      * AI 用 {@code pick} 工具让用户自己选文件时，选择器是从这个 Activity 发出去的，
      * 结果也必须由它转交 —— 对话面板只是叠在界面上的一层 View，收不到 onActivityResult。
      */
+    /** 启动即申请通知权限（POST_NOTIFICATIONS，Android 13+）。拒绝也不影响其它功能。 */
+    private void requestNotificationPermission() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(
+                        new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 9133);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * 新年弹窗：祝福文案 + 「查看创作数据」按钮（复用年度报告面板，但这次只作数据统计展示）。
+     * 用 pref 保证同一年只弹一次，避免每次 onResume 都弹。
+     */
+    private void showNewYearDialog() {
+        showNewYearDialog(false);
+    }
+
+    /**
+     * 调试：把「桌面图标 + 新年主题」一起在常规 / 2027 之间来回切一次，返回值拼到提示里。
+     *
+     * <p>图标走 activity-alias 的启用状态，主题走 {@link com.mineways.newyear.FestivalTheme}
+     * 的静态状态；两边都切完再 {@code MwFestival.bump()} 通知 Compose 重组，并对原生 View 树
+     * 重写一次视觉 —— 否则当前这一屏要等下次进页面才变色。
+     * 正常路径由 {@code IconSwitch.apply} 按日期决定，下次进 App 会自动还原。
+     */
+    private String debugToggleFestival() {
+        try {
+            boolean on = com.mineways.newyear.FestivalTheme.active()
+                    || com.mineways.newyear.IconSwitch.isNewYearIcon(this);
+            if (on) {
+                com.mineways.newyear.IconSwitch.forceDefault(this);
+                com.mineways.newyear.FestivalTheme.forceDefault(this);
+                com.mineways.ui.MwFestival.INSTANCE.bump();
+                refreshThemeViews();
+                return " · 图标/主题已还原";
+            }
+            com.mineways.newyear.IconSwitch.forceNewYear(this);
+            com.mineways.newyear.FestivalTheme.forceNewYear(this);
+            com.mineways.ui.MwFestival.INSTANCE.bump();
+            refreshThemeViews();
+            return " · 图标/主题已换 2027";
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /**
+     * 调试：完整走一遍新年演示。
+     * 强制切新年主题 → 清「今年播过/弹过」→ 播开场 → 开场结束弹祝福。
+     * 开场加不上时直接弹祝福，不会因为开场失败而什么都看不到。
+     */
+    private void debugFireNewYear() {
+        /*
+         * 不再要求「处于节日窗口」。
+         *
+         * 之前这里加了一道 inWindow() 守卫，结果就是：11 月测试期连点 10 次毫无反应，
+         * 落雪、堆雪、开场、祝福一个都验证不了 —— 把开发调试入口锁死了。
+         *
+         * 门槛本来就在入口上：3 秒内连点「立即刷新」10 次，普通用户不会碰到。
+         * 强制态只写在本机 prefs，下次冷启动按日期自动还原，不会把节日皮肤发给所有人。
+         */
+        try {
+            // 不切桌面图标：setComponentEnabledSetting 动的是 LAUNCHER alias，
+            // 部分系统会重建 Activity，开场和强制态一起丢，表现就是「闪退并回到普通主题」。
+            com.mineways.newyear.FestivalTheme.forceNewYear(this);
+            com.mineways.ui.MwFestival.INSTANCE.bump();
+            refreshThemeViews();
+            com.mineways.ui.NewYearIntro.resetForDebug(this);
+            com.mineways.ui.NewYearDialog.resetForDebug(this);
+        } catch (Throwable ignored) {
+        }
+        boolean intro = false;
+        try {
+            intro = com.mineways.ui.NewYearIntro.maybeShow(
+                    this, this::showNewYearDialog, true);
+        } catch (Throwable ignored) {
+        }
+        if (!intro) {
+            showNewYearDialog(true);
+        }
+        // 开场卡住、回调丢失、Activity 被重建，4 秒后都补一次祝福。
+        // showNewYearDialog 自己有年份去重，开场正常弹过就不会重复。
+        try {
+            getWindow().getDecorView().postDelayed(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    showNewYearDialog(false);
+                }
+            }, 4000L);
+        } catch (Throwable ignored) {
+        }
+        toast(intro ? "新年演示：开场播放中，4 秒内必出祝福"
+                : "新年演示：开场未启动，已直接弹祝福");
+    }
+
+    /** 调试：还原常规主题，并清掉演示期间的「已播」标记与跨进程强制态。 */
+    private void debugRestoreNewYear() {
+        try {
+            // 先把节日开始前的用户主题快照写回去，再关节日态；
+            // 否则 MwTokens 下一次重组会把快照清掉，只剩图标回退、主题还是新年底色。
+            com.mineways.ui.skin.MwSkin.restoreFestivalSnapshot(this);
+            // 同样不碰桌面图标，避免 alias 变更再触发一次 Activity 重建
+            com.mineways.newyear.FestivalTheme.forceDefault(this);
+            com.mineways.ui.MwFestival.INSTANCE.bump();
+            refreshThemeViews();
+            com.mineways.ui.NewYearIntro.resetForDebug(this);
+            com.mineways.ui.NewYearDialog.resetForDebug(this);
+            // 图标同样延迟切回，避免 alias 变更重建 Activity 把还原流程打断。
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                try {
+                    com.mineways.newyear.IconSwitch.forceDefault(MainActivity.this);
+                } catch (Throwable ignored) {
+                }
+            }, 700L);
+            toast("已还原常规主题与图标");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * 隐藏调试入口：连点 10 次就演示一次，每次都从头播。
+     * 还原走长按，不再用「第二次连点」，否则想看第二遍时反而会把主题关掉。
+     */
+    private void debugNewYearTap() {
+        // 切图标改的是 LAUNCHER alias，部分启动器会立刻重建/重启 Activity，
+        // 第一次播的开场与祝福会被一起打掉。所以：
+        //   1) 先写持久标记（重启后补播第二次）；
+        //   2) 播第一次开场 + 祝福；
+        //   3) 再切图标，让系统重启到新年主题。
+        try {
+            getSharedPreferences("newyear", MODE_PRIVATE).edit()
+                    .putBoolean(KEY_DEBUG_REPLAY, true).apply();
+        } catch (Throwable ignored) {
+        }
+        debugFireNewYear();
+        try {
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                try {
+                    com.mineways.newyear.IconSwitch.forceNewYear(MainActivity.this);
+                } catch (Throwable ignored) {
+                }
+            }, 700L);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 调试重播标记：切图标重启后，onResume 靠它补播第二次开场 + 祝福。 */
+    private static final String KEY_DEBUG_REPLAY = "debug_replay";
+
+    /**
+     * 消费调试重播标记。返回 true 表示这次已经安排补播，调用方不要再走常规判定。
+     *
+     * <p>开场用 force 模式（跳过日期与「今年播过」），祝福同样 force，
+     * 所以第二次一定能看到；结束后再把标记清掉。
+     */
+    private boolean consumeDebugNewYearReplay() {
+        try {
+            android.content.SharedPreferences sp =
+                    getSharedPreferences("newyear", MODE_PRIVATE);
+            if (!sp.getBoolean(KEY_DEBUG_REPLAY, false)) {
+                return false;
+            }
+            sp.edit().putBoolean(KEY_DEBUG_REPLAY, false).apply();
+            boolean intro = com.mineways.ui.NewYearIntro.maybeShow(
+                    this, () -> showNewYearDialog(true), true);
+            if (!intro) {
+                showNewYearDialog(true);
+            }
+            // 开场回调丢失、或 Activity 又被重建时，4 秒后补一次祝福
+            try {
+                getWindow().getDecorView().postDelayed(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        showNewYearDialog(true);
+                    }
+                }, 4000L);
+            } catch (Throwable ignored) {
+            }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 主题切换后让原生 View 那一半立刻跟上（Compose 那半靠 MwFestival.bump 重组）。 */
+    private void refreshThemeViews() {
+        try {
+            com.mineways.ui.MwViews.restyle(this);
+        } catch (Throwable ignored) {
+        }
+        // 玻璃栏是原生壳 + Compose 内容，主题改完要显式把浓度和兜底色再灌一次，
+        // 否则「玻璃浓度」滑块改了要等下次冷启动才生效。
+        try {
+            if (glassNav != null) {
+                com.mineways.ui.skin.MwTheme th = com.mineways.ui.skin.MwSkin.load(this);
+                glassNav.setGlass(th.getSurfaceAlpha(), th.getBg(),
+                        com.mineways.ui.skin.MwSkin.glassTintArgb(th));
+                glassNav.setSizes(th.getNavHeight(), th.getNavIconSize(), th.getNavLabelSize());
+                glassNav.setColors(navAccent(), DIM2);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void showNewYearDialog(boolean force) {
+        try {
+            final String pk = "newyear_dialog_shown";
+            int year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+            android.content.SharedPreferences sp = getSharedPreferences("newyear", MODE_PRIVATE);
+            if (!force && sp.getInt(pk, -1) == year) return;
+
+            Runnable report = () -> {
+                mwFx();
+                startActivity(new android.content.Intent(this,
+                        com.mineways.stats.ReportActivity.class));
+            };
+            boolean shown = com.mineways.ui.NewYearDialog.show(this, report,
+                    this::showNewYearDialogLegacy);
+            if (!shown) {
+                shown = showNewYearDialogLegacy();
+            }
+            // 只有真的显示出来才记「今年弹过」。加不上就不记账，下次启动还能再试。
+            if (shown) {
+                sp.edit().putInt(pk, year).apply();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * 原生兜底祝福弹窗。
+     *
+     * <p>玻璃卡是 Compose 视图，可能因为生命周期/渲染问题加不上；
+     * 这时退回系统 AlertDialog —— 丑，但保证用户看得到祝福。
+     *
+     * @return 是否成功显示
+     */
+    private boolean showNewYearDialogLegacy() {
+        try {
+            String title = com.mineways.newyear.NewYearGreeting.title(this);
+            String text = com.mineways.newyear.NewYearGreeting.text(this);
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle(title)
+                    .setMessage(text)
+                    .setPositiveButton("查看创作数据", (d, w) -> {
+                        mwFx();
+                        startActivity(new android.content.Intent(this,
+                                com.mineways.stats.ReportActivity.class));
+                    })
+                    .setNegativeButton("知道了", null)
+                    .show();
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private boolean isNewYearIntent(Intent i) {
+        return i != null && i.getBooleanExtra(
+                com.mineways.newyear.NewYearGreeting.EXTRA_SHOW_DIALOG, false);
+    }
+
+    private void clearNewYearIntent() {
+        try {
+            getIntent().removeExtra(com.mineways.newyear.NewYearGreeting.EXTRA_SHOW_DIALOG);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (isNewYearIntent(intent)) {
+            showNewYearDialog();
+            clearNewYearIntent();
+        }
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
@@ -511,7 +945,22 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             // 把父容器整个画进快照 = 玻璃把自己的上一帧又采一遍，边缘会发暗、发死。
             glassNav.setBackdropSource(host);
             // ui_accent 也要管到导航栏：选中态用它，未选中仍是 60% 白
-            glassNav.setColors(com.mineways.ui.MwViews.style(this).accent, DIM2);
+            glassNav.setColors(navAccent(), DIM2);
+            // 主题里的「玻璃浓度」与页面底色：浓度真正接到玻璃上，兜底色跟随页面，
+            // 不再让浓度一调高就露出固定深蓝黑。
+            try {
+                com.mineways.ui.skin.MwTheme th = com.mineways.ui.skin.MwSkin.load(this);
+                glassNav.setGlass(th.getSurfaceAlpha(), th.getBg(),
+                        com.mineways.ui.skin.MwSkin.glassTintArgb(th));
+                glassNav.setSizes(th.getNavHeight(), th.getNavIconSize(), th.getNavLabelSize());
+            } catch (Throwable ignored) {
+            }
+            // 用户主题的导航标签形态：labels / icons / text
+            try {
+                String lm = spec().getTheme().getNavLabels();
+                glassNav.setLabelMode("icons".equals(lm) ? 1 : ("text".equals(lm) ? 2 : 0));
+            } catch (Throwable ignored) {
+            }
             // 标签由玻璃栏自己用 Compose 画（图标 + 文字）——只有画在 Compose 层里，
             // 滑块的玻璃才能把图标文字录进背景，拖动时边缘扫过它们才会折射、模糊
             glassNav.setTabs(TAB_ICONS, TAB_TITLES);
@@ -823,7 +1272,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
 
 
-        // 登录：三档身份（论坛 / Google / 微软）合成一个入口。
+        // 登录：三档身份（论坛 / Google / 酷狗）合成一个入口。
         // 旧版在这里并排两行 —— 社区授权登录、白名单账号登录，两个按钮各说各的登录态。
         LinearLayout loginRow = new LinearLayout(this);
         loginRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -894,6 +1343,40 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
 
         sv.addView(col);
         return sv;
+    }
+
+    /** 一镜到底诊断：仅内部排查用，默认不显示。 */
+    @SuppressWarnings("unused")
+    private void addTransitionStatus(LinearLayout col) {
+        col.addView(sectionTitle("一镜到底诊断", null));
+        LinearLayout panel = card();
+        panel.setPadding(dp(16), dp(16), dp(16), dp(16));
+
+        TextView t = new TextView(this);
+        String proto;
+        try {
+            int v = com.mineways.ui.MwSharedView.protocolVersion();
+            proto = v > 0 ? ("协议 v" + v) : "本机 ROM 未声明支持（走系统转场）";
+        } catch (Throwable e) {
+            proto = "能力检测异常：" + e.getClass().getSimpleName();
+        }
+        String text;
+        try {
+            text = "状态：" + proto
+                    + "\n上次跳转：" + com.mineways.ui.MwSharedView.lastResult()
+                    + "\n卡片截图：" + com.mineways.ui.MwSharedView.lastBitmapNote()
+                    + "\n入口：快捷格 / 工具行 / 故事墙"
+                    + "\n看这里：从首页点一个功能后返回「关于」，上面会显示走了共享元素、缩放展开还是普通跳转。";
+        } catch (Throwable e) {
+            text = "一镜到底状态读取失败：" + e.getClass().getSimpleName();
+        }
+        t.setText(text);
+        t.setTextSize(12);
+        t.setTextColor(0xFFE8E8E8);
+        t.setLineSpacing(dp(4), 1f);
+        t.setTextIsSelectable(true);
+        panel.addView(t);
+        col.addView(panel);
     }
 
     /**
@@ -982,6 +1465,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         // 网页工具的流量走本机代理（自带 HTTPDNS）；开没开、最近解析到哪台，直接写在这里，
         // 出问题时不用连电脑看日志。
         sb.append("\n网络加速：").append(com.mineways.net.WebViewProxy.status());
+        // 热修复：补丁有没有下来/装上、为什么没生效，和云控状态摊在一起看。
+        sb.append("\n热修复：").append(com.mineways.hotfix.ShiplyHotfix.statusLine());
 
         TextView body = new TextView(this);
         body.setText(sb);
@@ -1012,12 +1497,29 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
 
         TextView refresh = textButton("立即刷新", true);
         refresh.setOnClickListener(v -> {
+            // 隐藏调试：连点 10 次 = 新年演示（开场 + 祝福），每次都从头播
+            if (com.mineways.newyear.NewYearGreeting.registerDebugTap(MainActivity.this)) {
+                debugNewYearTap();
+            }
             com.mineways.cloud.CloudCatalog.refresh(MainActivity.this);
             toast("正在拉取云端配置…");
+        });
+        refresh.setOnLongClickListener(v -> {
+            debugRestoreNewYear();
+            return true;
         });
         row.addView(refresh);
 
         panel.addView(row);
+
+        // 调试入口写明白，否则没人知道连点能触发
+        TextView debugHint = new TextView(this);
+        debugHint.setText("连点「立即刷新」10 次：切 2027 图标 + 重播新年开场与祝福；长按还原主题与图标");
+        debugHint.setTextSize(11);
+        debugHint.setTextColor(DIM2);
+        debugHint.setPadding(0, dp(8), 0, 0);
+        panel.addView(debugHint);
+
         col.addView(panel);
     }
 
@@ -1301,8 +1803,20 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             if ("astrbot".equals(r[2]) && !com.mineways.astrbot.AstrBotEnv.enabled(c)) {
                 continue;
             }
+            // 稀疏文件制作器：云端 sparse_on=0 时整块下架（入口不生成，页面也拒绝工作）
+            if ("sparse".equals(r[2]) && !com.mineways.sparse.SparseFlags.on()) {
+                continue;
+            }
+            // 基岩版启动器：magicloader_on=0 时整块下架
+            if ("magicloader".equals(r[2]) && !com.mineways.magicloader.MagicFlags.on()) {
+                continue;
+            }
             // 搞机工具箱：gjgjx_on=0 时入口整条隐藏（云端一票下架）
             if ("gjgjx".equals(r[2]) && !com.mineways.gjgjx.GjgjxFlags.on(c)) {
+                continue;
+            }
+            // 开源商店：komi_on=0 时入口整条隐藏
+            if ("komi".equals(r[2]) && !com.mineways.komi.KomiFlags.on()) {
                 continue;
             }
             // 棱镜玩机：prism_on=0 时入口整条隐藏；子功能由 prism_<id> / prism_risk 控制
@@ -1325,6 +1839,14 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                 continue;
             }
             if ("plaza".equals(r[2]) && !com.mineways.plaza.PlazaFlags.on()) {
+                continue;
+            }
+            // 通用资源提取：ue_on=0 时入口整条隐藏（页面内子开关见 UeFlags）
+            if ("uniextract".equals(r[2]) && !com.mineways.uniextract.UeFlags.on()) {
+                continue;
+            }
+            // AR 实景摆放：ar_on=0 时入口整条隐藏（Activity 内二次拦截）
+            if ("arplace".equals(r[2]) && !com.mineways.ar.ArFlags.on()) {
                 continue;
             }
             out.add(new HomeIndex.Row(r[0], r[1], r[2], r[3],
@@ -1928,6 +2450,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                             it.putExtra("activation_feature", feature);
                             try {
                                 startActivity(it);
+                                // 创作账本：激活码放行的功能也要记（这条分支没走 openItem）
+                                com.mineways.stats.FeatureUsage.opened(
+                                        MainActivity.this, feature, tool.title);
                             } catch (ActivityNotFoundException e) {
                                 ActivationDialog.finish(MainActivity.this, feature, operationToken, false);
                                 toast("打不开这个功能：" + tool.title);
@@ -1966,10 +2491,40 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                 .show();
     }
 
+    /**
+     * 所有从首页发起的 Activity 启动都汇到这里。
+     *
+     * <p>激活码、门禁确认这些分支以前是直接 startActivity，完全绕开一镜到底，
+     * 表现就是「进去没有缩略图、回来也没有动画」。卡片已经备好截图时，
+     * 这里统一补上共享元素；带 options 的调用（openItem 自己）原样放行，避免套两层。
+     */
+    @Override
+    public void startActivity(Intent intent, android.os.Bundle options) {
+        if (options == null
+                && com.mineways.ui.MwSharedView.hasArmedSource()
+                && com.mineways.ui.MwSharedView.start(this, intent, 18f)) {
+            return;
+        }
+        super.startActivity(intent, options);
+    }
+
     /** 真正跳转；失败要说清是哪一个打不开（真机上只看得到界面，看不到 log）。 */
     private void openItem(HomeIndex.Item tool, Intent route) {
         try {
-            startActivity(route);
+            // 一镜到底：优先原生共享元素（B 站同款），金标 SharedView Kit 仅作后备。
+            boolean shared = false;
+            try {
+                shared = com.mineways.ui.MwSharedView.start(this, route, 18f);
+            } catch (Throwable ignored) {
+            }
+            if (!shared) {
+                startActivity(route);
+            }
+            // 创作账本：功能打开事件（新旧首页、搜索、云控条目都汇合到这里）
+            // feature 用出厂稳定标识，云端改名也不会让历史统计断档
+            String fid = tool.feature != null && !tool.feature.isEmpty()
+                    ? tool.feature : tool.key;
+            com.mineways.stats.FeatureUsage.opened(this, fid, tool.title);
         } catch (ActivityNotFoundException e) {
             toast("打不开这个功能：" + tool.title);
         }
@@ -1990,6 +2545,36 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     // 标签格（图标 + 文字）已改由玻璃栏用 Compose 绘制：只有画在 Compose 层里的内容，
     // 滑块的玻璃才能把它录进背景，拖动时边缘扫过才有折射与模糊（原生 View 画在最上层，录不进去）。
     // 原来的 fillNav(...) 因此删除。
+
+    /**
+     * 导航选中色：主题里给当前页签设了独立强调色就用它，否则回全局强调色。
+     * 以前 tab_accent0~3 只是编辑器里的滑块，渲染层一次都没读过 —— 滑了完全没反应。
+     */
+    private int navAccent() {
+        /*
+         * 节日窗口内页签强调色一并接管。
+         *
+         * <p>不接管的话会出现「顶栏和主按钮是新年蓝、底栏还是用户配的四色」——
+         * 一屏里两套配色体系。MwTokens.spec 的优先级本来就是节日压用户，
+         * 底栏没理由例外。
+         */
+        try {
+            if (com.mineways.newyear.FestivalTheme.active()) {
+                return com.mineways.newyear.FestivalTheme.accent();
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            final com.mineways.ui.skin.MwTheme th = com.mineways.ui.skin.MwSkin.load(this);
+            final int[] tab = {th.getTabAccent0(), th.getTabAccent1(),
+                    th.getTabAccent2(), th.getTabAccent3()};
+            if (currentTab >= 0 && currentTab < tab.length && tab[currentTab] != 0) {
+                return tab[currentTab];
+            }
+        } catch (Throwable ignored) {
+        }
+        return com.mineways.ui.MwViews.style(this).accent;
+    }
 
     /** 点标签 → 交给官方 NavController 导航（单实例 + 恢复状态，等同 nav-compose 的用法）。 */
     private void selectTab(int index, boolean animate) {
@@ -2020,6 +2605,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         // 标签配色（选中加粗 + 强调色）由玻璃栏自己刷，这里只同步选中项
         if (glassNav != null) {
             glassNav.setSelected(idx, true);
+            // 每页签强调色跟着页签走（tab_accent0~3）
+            glassNav.setColors(navAccent(), DIM2);
             glassNav.refreshBackdrop();
         }
         // 悬浮条跟着换页：背景得换成新页那块内容，位置也要重新贴一次边
@@ -2214,6 +2801,19 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         return block;
     }
 
+    /** 徽标语义色的主题缓存：一次建页会有几十格，别每格都去解析一遍 theme_v1。 */
+    private com.mineways.ui.skin.MwTheme cellTheme;
+    private long cellThemeAt = 0L;
+
+    private com.mineways.ui.skin.MwTheme cellTheme() {
+        final long now = System.currentTimeMillis();
+        if (cellTheme == null || now - cellThemeAt > 2000L) {
+            cellTheme = com.mineways.ui.skin.MwSkin.load(this);
+            cellThemeAt = now;
+        }
+        return cellTheme;
+    }
+
     /** 一个入口 → 一格。徽标与说明沿用旧卡片的判断（已解锁 / 白名单 / 限制 / 停用原因）。 */
     private com.mineways.ui.MwCell mwCell(HomeIndex.Item tool, int number) {
         com.mineways.ui.MwCell cell = new com.mineways.ui.MwCell();
@@ -2230,8 +2830,10 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             cell.badge = lock.allowed ? "已解锁"
                     : (lock.badge.length() > 0 ? lock.badge
                     : (tool.kind == KIND_PAID ? "白名单" : "限制"));
-            cell.badgeArgb = lock.allowed ? 0xFF4FBF7B
-                    : (tool.kind == KIND_PAID || lock.gated() ? 0xFF59A8FF : 0xFFE09551);
+            // 语义色走主题「语义色（档位徽标）」：以前这里写死三支，主题里改了徽标没反应。
+            final com.mineways.ui.skin.MwTheme mt = cellTheme();
+            cell.badgeArgb = lock.allowed ? mt.getOkFree()
+                    : (tool.kind == KIND_PAID || lock.gated() ? mt.getPaidBlue() : mt.getLimitAmber());
         } else if (tool.pinned) {
             cell.badge = "常用";
             cell.badgeArgb = 0xFFE8E8E8;
@@ -2295,8 +2897,48 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         login.primary = true;
         accounts.add(login);
         out.add(mwTextBlock("登录与身份",
-                "论坛 / Google / 微软 都在这一个入口里；哪个功能要哪种登录、要不要在名单里，由云端配置逐条规定",
+                "论坛 / Google / 酷狗 都在这一个入口里；哪个功能要哪种登录、要不要在名单里，由云端配置逐条规定",
                 accounts));
+
+        // 个性化：主题令牌只作用于一级页；云端 ui_skin=0 时整块入口隐藏并强制出厂。
+        try {
+            if (com.mineways.ui.skin.MwSkin.allowed(this)) {
+                java.util.List<com.mineways.ui.MwCell> skinCells = new ArrayList<>();
+                com.mineways.ui.MwCell skin = new com.mineways.ui.MwCell();
+                skin.title = "界面与主题";
+                skin.sub = com.mineways.ui.skin.MwSkin.summary(this)
+                        + "；预设、强调色、背景、圆角、卡片样式";
+                skin.actionLabel = "打开";
+                skin.action = com.mineways.ui.MwUiHost.ACTION_SKIN;
+                skin.primary = true;
+                skinCells.add(skin);
+
+                // 兜底入口：主题 JSON 坏了或者用户就是想回出厂配色，一键清掉。
+                if (com.mineways.ui.skin.MwSkin.version(this) > 0) {
+                    com.mineways.ui.MwCell reset = new com.mineways.ui.MwCell();
+                    reset.title = "恢复默认界面";
+                    reset.sub = "清除自定义主题，回到出厂配色";
+                    reset.actionLabel = "重置";
+                    reset.action = com.mineways.ui.MwUiHost.ACTION_SKIN_RESET;
+                    skinCells.add(reset);
+                }
+                out.add(mwTextBlock("个性化", "保存后回首页立即生效；资源广场与关于页只跟随配色，不改结构",
+                        skinCells));
+            }
+        } catch (Throwable ignored) {
+        }
+
+        // 诊断与日志：自定义布局闪退、一镜到底异常，统一从 AppLog 取，
+        // 不再让用户翻遍关于页也找不到错误详情。
+        java.util.List<com.mineways.ui.MwCell> diag = new ArrayList<>();
+        com.mineways.ui.MwCell log = new com.mineways.ui.MwCell();
+        log.title = "错误日志 / 完整诊断";
+        log.sub = "最近一次崩溃、App 流水、系统崩溃缓冲；点开可复制或分享";
+        log.actionLabel = "查看";
+        log.action = com.mineways.ui.MwUiHost.ACTION_LOG;
+        log.primary = true;
+        diag.add(log);
+        out.add(mwTextBlock("诊断与日志", "自定义布局闪退、一镜到底异常都写在这里", diag));
 
         // 云控状态：以前"生效 17 条"却什么都看不出来，所以每一项都要成行成列
         java.util.List<com.mineways.ui.MwCell> cloud = new ArrayList<>();
@@ -2324,6 +2966,10 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
         // 音乐：音源、探活结果、脚本状态都摊在这；判错了不用抓 log
         cloud.add(mwValue("音乐播放", com.mineways.music.MusicSources.statusLine(this)));
+        // 热修复：补丁有没有下来/装上、为什么没生效，直接摊在关于页，不用连电脑抓 log。
+        cloud.add(mwValue("热修复", com.mineways.hotfix.ShiplyHotfix.statusLine()));
+        // 创作足迹不放在关于页做可见入口——只保留「连点检查更新 10 次」的调试触发（见 run/旧版刷新按钮）。
+        // ACTION_REPORT 分支留着兜深链/云控，但界面上不再露出。
         // 网页适配（CSS/JS）：这一版给页面注了什么、有没有正文没拉到，直接写在这行；
         // 在首次告知里关掉的功能，也从这一行重新打开。
         com.mineways.ui.MwCell adapt = new com.mineways.ui.MwCell();
@@ -2495,6 +3141,10 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                 }
                 break;
             case com.mineways.ui.MwUiHost.ACTION_REFRESH:
+                // 隐藏调试：连点 10 次 = 新年演示，再连点 10 次还原
+                if (com.mineways.newyear.NewYearGreeting.registerDebugTap(this)) {
+                    debugNewYearTap();
+                }
                 com.mineways.cloud.CloudCatalog.refresh(this);
                 break;
             case com.mineways.ui.MwUiHost.ACTION_LOGIN:
@@ -2554,6 +3204,34 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                         com.mineways.share.ShareActivity.class)
                         .putExtra(com.mineways.share.ShareActivity.EXTRA_MODE,
                                 com.mineways.share.ShareActivity.MODE_IMPORT));
+                break;
+            case com.mineways.ui.MwUiHost.ACTION_REPORT:
+                mwFx();
+                if (!com.mineways.stats.ReportFlags.on()) {
+                    toast("创作足迹已被云端关闭");
+                    break;
+                }
+                startActivity(new android.content.Intent(this, com.mineways.stats.ReportActivity.class));
+                break;
+            case com.mineways.ui.MwUiHost.ACTION_SKIN:
+                if (!com.mineways.ui.skin.MwSkin.allowed(this)) {
+                    toast("云端已关闭自定义主题");
+                    break;
+                }
+                mwFx();
+                startActivity(new android.content.Intent(this,
+                        com.mineways.ui.skin.SkinActivity.class));
+                break;
+            case com.mineways.ui.MwUiHost.ACTION_SKIN_RESET:
+                com.mineways.ui.skin.MwSkin.clear(this);
+                // 老版本残留的布局文件一并清掉（可视化排版已移除，这些文件不再被读取）。
+                com.mineways.ui.skin.MwSkin.purgeLegacyLayoutFiles(this);
+                toast("已恢复默认界面");
+                recreate();
+                break;
+            case com.mineways.ui.MwUiHost.ACTION_LOG:
+                com.mineways.AppLog.show(this,
+                        com.mineways.AppLog.bundle(this), "日志记录");
                 break;
             default:
                 break;

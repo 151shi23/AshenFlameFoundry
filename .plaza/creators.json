@@ -1,0 +1,33 @@
+{
+  "schema": 2,
+  "catalog_version": "2026-11-19.7",
+  "creators": [
+    {
+      "id": "dzy",
+      "name": "dzy",
+      "bio": "骨龙模型作者",
+      "homepage": "https://tsrcraft.cn/user/1",
+      "links": {
+        "homepage": "https://tsrcraft.cn/user/1"
+      },
+      "official": false
+    },
+    {
+      "id": "chatgpt",
+      "name": "chatGPT生成",
+      "bio": "AI 生成模型",
+      "official": false
+    },
+    {
+      "id": "triangle-cat",
+      "name": "Triangle cat（三角猫）",
+      "bio": "Minecraft 地图建筑作者",
+      "homepage": "https://space.bilibili.com/1185375719",
+      "links": {
+        "homepage": "https://space.bilibili.com/1185375719",
+        "bilibili": "https://space.bilibili.com/1185375719"
+      },
+      "official": false
+    }
+  ]
+}

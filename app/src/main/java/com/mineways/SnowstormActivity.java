@@ -302,7 +302,7 @@ public class SnowstormActivity extends AppCompatActivity {
                         json == null ? "{}" : json);
                 it.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(it);
-                finish();
+                com.mineways.ui.MwSharedView.finish(SnowstormActivity.this);
             });
         }
     }
@@ -395,6 +395,19 @@ public class SnowstormActivity extends AppCompatActivity {
         }
         s = s.replaceAll("[^0-9A-Za-z_\\u4e00-\\u9fa5\\.\\-]", "_");
         return s;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        try {
+            webView.onResume();
+            // pauseTimers() 进程级：皮肤工作室等页面退后台会全局冻结 JS timers，
+            // 本页原本没有 onResume，从来不恢复 —— 从那些页面返回后再进粒子编辑器，
+            // 页面脚本全部停摆打不开。必须显式全局解冻。
+            webView.resumeTimers();
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override

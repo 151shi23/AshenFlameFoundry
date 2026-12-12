@@ -23,7 +23,7 @@ public final class PlazaSearchData {
         List<PlazaCategory> cats = new ArrayList<>();
         JSONArray a = o.optJSONArray("categories");
         if (a != null) {
-            for (int i = 0; i < a.length() && cats.size() < 40; i++) {
+            for (int i = 0; i < a.length() && cats.size() < 120; i++) {
                 PlazaCategory c = PlazaCategory.parse(a.optJSONObject(i));
                 if (c != null) cats.add(c);
             }

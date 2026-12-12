@@ -22,7 +22,7 @@ import java.nio.charset.Charset;
 import java.util.Locale;
 
 /**
- * Google / 微软 的一键授权登录（客户端直连，不引任何 SDK）。
+ * Google 的一键授权登录（客户端直连，不引任何 SDK）。微软档已下线，酷狗走手机号验证码。
  *
  * <p>为什么用<b>系统浏览器</b>而不是内嵌 WebView：Google 对 WebView 的 UA 直接回
  * {@code 403 disallowed_useragent}，这是它家的硬规则，不是我们能绕的事。
@@ -158,8 +158,7 @@ public final class SocialLogin {
      * 回调前缀 = 云控那条 {@code login_redirect} 的「协议 + 主机」部分，路径丢掉。
      *
      * <p>为什么不能写死：Google 的客户端类型会把回调登记成 {@code mineways:/oauth2redirect}
-     * 或 {@code com.googleusercontent.apps.xxx:/oauth2redirect} 这类形态，微软那边也可能要求
-     * 换成 {@code msauth.com.mineways://auth}。前缀跟着云控走，你在后台改了回调
+     * 或 {@code com.googleusercontent.apps.xxx:/oauth2redirect} 这类形态。前缀跟着云控走，你在后台改了回调
      * 就只改配置，不用我重新出包。
      */
     public static String callbackPrefix(String scope) {

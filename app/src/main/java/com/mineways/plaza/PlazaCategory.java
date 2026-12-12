@@ -4,18 +4,27 @@ import org.json.JSONObject;
 
 import java.util.Locale;
 
-/** search.json 里的主题分类：id + 显示名 + 类型 + 标签。 */
+/** search.json 里的分类：大分类（level=big）+ 小分类（level=small，带 parent）。 */
 public final class PlazaCategory {
     public final String id;
     public final String label;
     public final String type;   // all / map / model / texture / other
     public final String tag;
+    public final String level;  // big / small
+    public final String parent; // 小分类所属大分类 id
 
     private PlazaCategory(JSONObject o) {
         id = o.optString("id", "").trim();
         label = o.optString("label", "").trim();
         type = o.optString("type", "all").trim().toLowerCase(Locale.ROOT);
         tag = o.optString("tag", "").trim();
+        String lv = o.optString("level", "small").trim().toLowerCase(Locale.ROOT);
+        level = "big".equals(lv) ? "big" : "small";
+        parent = o.optString("parent", "").trim();
+    }
+
+    public boolean isBig() {
+        return "big".equals(level);
     }
 
     public static PlazaCategory parse(JSONObject o) {
@@ -26,6 +35,9 @@ public final class PlazaCategory {
         if (!("all".equals(c.type) || "map".equals(c.type) || "model".equals(c.type)
                 || "texture".equals(c.type) || "other".equals(c.type))) return null;
         if (c.tag.length() > 40) return null;
+        if (c.parent.length() > 80) return null;
+        if (c.isBig() && c.parent.length() > 0) return null;
+        // level/parent 可缺省：旧目录的扁平分类继续可用
         return c;
     }
 }

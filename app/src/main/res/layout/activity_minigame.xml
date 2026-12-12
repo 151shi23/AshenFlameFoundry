@@ -10,8 +10,7 @@
         android:id="@+id/mg_toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="#FF161C26"
-        app:titleTextColor="@color/white" />
+        android:background="#FF161C26" />
 
     <ProgressBar
         android:id="@+id/mg_progress"

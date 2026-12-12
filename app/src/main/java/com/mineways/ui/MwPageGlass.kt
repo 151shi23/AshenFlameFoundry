@@ -57,6 +57,13 @@ class MwPageGlass private constructor(private val act: Activity) {
 
     /** 套好了 true；false 表示这个页面没被改写过。 */
     fun attach(): Boolean {
+        // 顶栏是 ComposeView：宿主必须是 ComponentActivity/AppCompatActivity，
+        // 否则 View 树上没有 ViewTreeLifecycleOwner，attach 到窗口时会直接
+        // IllegalStateException（真机 PlazaActivity 已复现过一次）。
+        // 普通 Activity 宁可不套顶栏，也不能崩。
+        if (act !is androidx.activity.ComponentActivity) {
+            return false
+        }
         val content = act.findViewById<ViewGroup>(android.R.id.content) ?: return false
         if (content !is FrameLayout || content.childCount != 1) {
             return false

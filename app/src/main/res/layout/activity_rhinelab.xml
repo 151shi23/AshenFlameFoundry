@@ -10,10 +10,7 @@
         android:id="@+id/rh_toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="#0E0F11"
-        app:navigationIconTint="#EDEDED"
-        app:title="莱茵生命终端"
-        app:titleTextColor="#EDEDED" />
+        android:background="#0E0F11" />
 
     <ProgressBar
         android:id="@+id/rh_progress"

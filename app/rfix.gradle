@@ -1,0 +1,68 @@
+// Shiply / RFix 热修复补丁构建配置（由 app/build.gradle.kts 的 apply(from = "rfix.gradle") 引入）
+//
+// 出补丁流程：
+//   1. 基线：把线上版本安装包放到 app/RFix/old.apk；同时归档该版本的
+//      mapping.txt → app/RFix/old_mapping.txt、R.txt → app/RFix/old_R.txt。
+//      R.txt 在 app/build/intermediates/runtime_symbol_list/release/R.txt。
+//      （本项目 release 未开混淆，mapping.txt 可能不存在，脚本会自动跳过）
+//   2. 修复：在旧版本代码上改 bug，按正常流程打包并用同一签名签好，产物放 app/RFix/new.apk。
+//   3. 生成补丁：./gradlew :app:RFixBuildRelease，补丁输出到 app/RFix/out/。
+//   4. 下发：Shiply 控制台创建补丁版本，上传补丁包，按版本号/灰度比例下发。
+//
+// 注意：热更新不能改 AndroidManifest（新增 Activity/权限/进程等）、不能改 Application 代理类，
+// 这些只能走整包升级（现有的更新闸门）。
+def rfixDir = new File(projectDir, "RFix")
+def oldMapping = new File(rfixDir, "old_mapping.txt")
+def oldResMapping = new File(rfixDir, "old_R.txt")
+
+// 补丁必须用与线上包相同的签名，否则安装补丁时会校验失败。
+// 凭证不写进仓库：优先读环境变量，其次读 -PrfixStoreFile=... 等 Gradle 属性。
+def rfixStore = System.getenv('RFIX_STORE_FILE') ?: project.findProperty('rfixStoreFile')
+def rfixStorePass = System.getenv('RFIX_STORE_PASS') ?: project.findProperty('rfixStorePass')
+def rfixKeyAlias = System.getenv('RFIX_KEY_ALIAS') ?: project.findProperty('rfixKeyAlias')
+def rfixKeyPass = System.getenv('RFIX_KEY_PASS') ?: project.findProperty('rfixKeyPass')
+
+RFixPatch {
+    patchType = 'Tinker'
+    oldApks = [new File(rfixDir, "old.apk").absolutePath]
+    newApks = [new File(rfixDir, "new.apk").absolutePath]
+    outputFolder = new File(rfixDir, "out").absolutePath
+    ignoreWarning = false
+    if (rfixStore) {
+        signingConfig {
+            storeFile = file(rfixStore)
+            storePassword = rfixStorePass ?: ''
+            keyAlias = rfixKeyAlias ?: ''
+            keyPassword = rfixKeyPass ?: ''
+        }
+    }
+    dex {
+        // D8 会在 RFix loader 包下生成 $$ExternalSyntheticApiModelOutline0 合成类，
+        // 它引用了 Kotlin 协程的 ClassValue 缓存实现；不登记会导致 Tinker 的
+        // “loader 类不得引用业务类”检查误报 FATAL，补丁直接生成失败。
+        loader = [
+                'com.tencent.tinker.loader.*',
+                'com.tencent.rfix.loader.*',
+                // 上面那个合成类会继续引用 Kotlin 标准库/协程；这些库在基线包里本就有，
+                // 声明为 loader 后不打进补丁即可，避免 loader 依赖检查连锁报错。
+                'kotlin.*',
+                'kotlinx.coroutines.*',
+                // kotlinx-coroutines 的调试/堆栈恢复实现引用这个包
+                '_COROUTINE.*',
+        ]
+    }
+    buildConfig {
+        // 补丁唯一标识，用于校验补丁与安装包是否匹配
+        patchId = new Date().format('MMddHHmmss')
+        appendOutputNameToPatchId = true
+        // 只有归档了旧版本的混淆产物才应用；本项目未开混淆，mapping 通常不存在
+        if (oldMapping.exists()) {
+            applyMapping = oldMapping.absolutePath
+        }
+        if (oldResMapping.exists()) {
+            applyResourceMapping = oldResMapping.absolutePath
+        }
+        enablePackageSeparate = false
+        isProtectedApp = false
+    }
+}

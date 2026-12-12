@@ -403,7 +403,7 @@ public class OpenCutActivity extends AppCompatActivity {
                         Toast.makeText(this, isUpdate ? "已取消更新" : "已取消下载",
                                 Toast.LENGTH_SHORT).show();
                         // 取消更新时页面已经在用旧素材，留在原地；首装取消才退出
-                        if (!isUpdate) finish();
+                        if (!isUpdate) com.mineways.ui.MwSharedView.finish(this);
                     } else {
                         if (isUpdate) showUpdateError(m, pack);
                         else showPackError("下载失败", m);

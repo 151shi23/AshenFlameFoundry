@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.microsoft.xbox.toolkit.ui.XLEClickableLayout android:background="@drawable/common_button_background" android:paddingTop="8.0dip" android:paddingBottom="8.0dip" android:focusable="true" android:layout_width="wrap_content" android:layout_height="wrap_content"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <androidx.appcompat.widget.LinearLayoutCompat android:orientation="horizontal" android:layout_width="@dimen/changeFriendshipButtonWidth" android:layout_height="wrap_content" android:layout_centerVertical="true">
+        <com.microsoft.xbox.toolkit.ui.CustomTypefaceTextView android:textSize="16.0sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:translationY="1.0dip" android:layout_marginStart="8.0dip" />
+        <com.microsoft.xbox.toolkit.ui.CustomTypefaceTextView android:textSize="18.0sp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:layout_marginStart="10.0dip" />
+    </androidx.appcompat.widget.LinearLayoutCompat>
+</com.microsoft.xbox.toolkit.ui.XLEClickableLayout>
