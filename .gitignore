@@ -19,3 +19,7 @@ config/
 tools/backup_so/
 tools/asset-backup/
 tools/_backup/
+
+# 内嵌仓库/缓存
+.cmake-cache/
+.plaza-repo/
