@@ -221,11 +221,12 @@ public final class PrismDialog {
         input.setHint(hint);
         input.setText(prefill == null ? "" : prefill);
         input.setSelection(input.getText().length());
-        input.setTextColor(TEXT);
-        input.setHintTextColor(0xFF6E727B);
+        input.setTextColor(MwViews.text(a));
+        input.setHintTextColor(MwViews.text3(a));
+        com.mineways.ui.MwDefaultFonts.apply(input, 400, false);
         input.setTextSize(14f);
         input.setPadding(dp(a, 14), dp(a, 12), dp(a, 14), dp(a, 12));
-        input.setBackground(glass(a, 14, 0));
+        input.setBackground(MwViews.glass(a, MwViews.style(a), 14, MwViews.surface(a), input));
         input.setInputType(number
                 ? (InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED)
                 : InputType.TYPE_CLASS_TEXT);
@@ -313,21 +314,26 @@ public final class PrismDialog {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(a, 18), dp(a, 18), dp(a, 18), dp(a, 16));
-        // 液态玻璃：与首页/工具页同一套（云控 ui_glass=0 时自动退化）
-        root.setBackground(MwViews.glass(a, MwViews.style(a), 26, 0xFF141821, root));
+        boolean dark = MwViews.isDark(a);
+        GradientDrawable dlgBg = new GradientDrawable();
+        dlgBg.setCornerRadius(dp(a, 24));
+        dlgBg.setColor(dark ? 0xF5161922 : 0xFAFFFFFF);
+        dlgBg.setStroke(Math.max(1, dp(a, 1)), MwViews.hairline(a));
+        root.setBackground(dlgBg);
 
         TextView head = new TextView(a);
         head.setText(title == null ? "" : title);
-        head.setTextColor(TEXT);
+        head.setTextColor(MwViews.text(a));
         head.setTextSize(16.5f);
-        head.setTypeface(Typeface.DEFAULT_BOLD);
+        com.mineways.ui.MwDefaultFonts.apply(head, 700, false);
         root.addView(head);
 
         if (!TextUtils.isEmpty(message)) {
             TextView msg = new TextView(a);
             msg.setText(message);
-            msg.setTextColor(DIM);
+            msg.setTextColor(MwViews.text2(a));
             msg.setTextSize(12.5f);
+            com.mineways.ui.MwDefaultFonts.apply(msg, 400, false);
             msg.setLineSpacing(dp(a, 4), 1f);
             msg.setTextIsSelectable(true);
             msg.setPadding(0, dp(a, 8), 0, dp(a, 4));
@@ -360,12 +366,11 @@ public final class PrismDialog {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(dp(a, 14), dp(a, 12), dp(a, 14), dp(a, 12));
-        // 选项行用「半透明玻璃色 + 边光」而不是折射 Drawable：
-        // 选项必须 100% 可见，折射/阴影只留给整块底与按钮。
+        boolean dark = MwViews.isDark(a);
         GradientDrawable rbg = new GradientDrawable();
-        rbg.setColor(0x26FFFFFF);
+        rbg.setColor(dark ? 0x16FFFFFF : 0x0B0F172A);
         rbg.setCornerRadius(dp(a, 14));
-        rbg.setStroke(Math.max(1, dp(a, 1)), 0x33FFFFFF);
+        rbg.setStroke(Math.max(1, dp(a, 1)), MwViews.hairline(a));
         row.setBackground(rbg);
         row.setMinimumHeight(dp(a, 52));
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -378,15 +383,17 @@ public final class PrismDialog {
 
         TextView t = new TextView(a);
         t.setText(it.title == null ? "" : it.title);
-        t.setTextColor(it.danger ? DANGER : 0xFFFFFFFF);
+        t.setTextColor(it.danger ? MwViews.danger(a) : MwViews.text(a));
         t.setTextSize(15f);
+        com.mineways.ui.MwDefaultFonts.apply(t, 600, false);
         row.addView(t);
 
         if (!TextUtils.isEmpty(it.subtitle)) {
             TextView sub = new TextView(a);
             sub.setText(it.subtitle);
-            sub.setTextColor(DIM);
+            sub.setTextColor(MwViews.text2(a));
             sub.setTextSize(11.5f);
+            com.mineways.ui.MwDefaultFonts.apply(sub, 400, false);
             sub.setPadding(0, dp(a, 4), 0, 0);
             row.addView(sub);
         }
@@ -411,15 +418,16 @@ public final class PrismDialog {
             b.setTypeface(Typeface.DEFAULT_BOLD);
             b.setPadding(dp(a, 14), dp(a, 12), dp(a, 14), dp(a, 12));
             int style = i < styles.length ? styles[i] : 0;
+            com.mineways.ui.MwDefaultFonts.apply(b, 700, false);
             if (style == 2) {
-                b.setTextColor(ON_LIGHT);
-                b.setBackground(glass(a, 22, 0xFFEDEFF3));
+                b.setTextColor(MwViews.onAccent(a));
+                b.setBackground(MwViews.accentFill(a, 100, false));
             } else if (style == 1) {
                 b.setTextColor(0xFFFFFFFF);
-                b.setBackground(glass(a, 22, 0xFFD24747));
+                b.setBackground(glass(a, 100, MwViews.danger(a)));
             } else {
-                b.setTextColor(TEXT);
-                b.setBackground(glass(a, 22, 0));
+                b.setTextColor(MwViews.text(a));
+                b.setBackground(MwViews.outline(a, 100, MwViews.hairline(a)));
             }
             b.setClickable(true);
             b.setFocusable(true);
@@ -463,6 +471,7 @@ public final class PrismDialog {
     private static Dialog present(Dialog d, LinearLayout root) {
         d.setContentView(root);
         d.show();
+        MwViews.styleDialog(d);
         return d;
     }
 

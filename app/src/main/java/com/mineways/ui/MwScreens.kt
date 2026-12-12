@@ -66,10 +66,11 @@ import com.mineways.R
 @Composable
 fun MwTabScreen(host: MwUiHost, index: Int, bottomPad: Dp) {
     val context = LocalContext.current
-    // 键里带上主题版本号：调试切主题时 spec 必须重算，否则 remember(host) 会一直返回旧配色。
+    val isDark = MwTokens.syncComposeTheme()
+    // 键里带上主题版本号与深浅色状态：切换皮肤或系统深浅色时 spec 必须重算。
     // scoped：主题只在 scopeTabs 里生效，其他页签回落到云控/出厂基线。
     val spec = remember(host, index, MwFestival.version,
-            com.mineways.ui.skin.MwSkin.version(context)) {
+            com.mineways.ui.skin.MwSkin.version(context), isDark) {
         com.mineways.ui.skin.MwSkin.scoped(context, host.spec(), index)
     }
     val meta = remember(host, index) { host.tabMeta(index) }
@@ -107,8 +108,9 @@ fun MwTabScreen(host: MwUiHost, index: Int, bottomPad: Dp) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
-    // 键里带上主题版本号：调试切主题时 spec 必须重算，否则 remember(host) 会一直返回旧配色
-    val spec = remember(host, MwFestival.version) { host.spec() }
+    val isDark = MwTokens.syncComposeTheme()
+    // 键里带上主题版本号与深浅色状态：切主题或系统深浅色时 spec 必须重算
+    val spec = remember(host, MwFestival.version, isDark) { host.spec() }
     val meta = remember(host) { host.aboutMeta() }
     val blocks = remember(host) { host.aboutBlocks() }
     val tier = rememberMwTier(LocalContext.current)
@@ -133,17 +135,26 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
         Modifier
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // 背景层：云端背景图优先，包内星空兜底；暗幕 + 陀螺仪高光都画在这一层
+    val theme = spec.theme
+    val useLightBackdrop = !isDark && theme.bgImage.isEmpty() && theme.bgMode == "auto"
+    Box(Modifier.fillMaxSize().background(if (isDark) Color(theme.bg) else MwTokens.bg)) {
+        // 背景层：浅色默认走柔和日光天光背板，深色走照片/暗幕 + 陀螺仪高光
         Box(Modifier.fillMaxSize().layerBackdrop(sceneBd)) {
-            val theme = spec.theme
             val isPhoto = theme.bgMode == "image" || (theme.bgMode == "auto" && spec.flow)
-            if (isPhoto) {
+            if (useLightBackdrop) {
+                MwLightSceneBackdrop(spec, photoVer, context)
+                if (theme.bgParallax && spec.flow) MwGyroGlow(tilt, spec.motion)
+            } else if (isPhoto) {
                 MwBackdropImage(theme, tier, context, photoVer, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-                        Color.Black.copy(alpha = 0.35f),
-                        Color.Black.copy(alpha = 0.10f),
-                        Color.Black.copy(alpha = 0.45f)))))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                        if (isDark) listOf(
+                                Color.Black.copy(alpha = 0.35f),
+                                Color.Black.copy(alpha = 0.10f),
+                                Color.Black.copy(alpha = 0.45f))
+                        else listOf(
+                                Color(0xFFF2F6FC).copy(alpha = 0.62f),
+                                Color(0xFFF7FAFF).copy(alpha = 0.46f),
+                                Color(0xFFEAF0FA).copy(alpha = 0.68f)))))
                 if (theme.bgParallax) MwGyroGlow(tilt, spec.motion)
             } else {
                 Box(Modifier.fillMaxSize().background(
@@ -159,17 +170,17 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                 modifier = Modifier.fillMaxSize()
                         .then(contentModifier),
                 contentPadding = PaddingValues(start = MwTokens.gutter, end = MwTokens.gutter,
-                        top = if (spec.showTopBar) 84.dp else 24.dp,
-                        bottom = navPad + 26.dp),
+                        top = if (spec.showTopBar) 80.dp else 24.dp,
+                        bottom = navPad + 24.dp),
         ) {
             if (spec.showIntro && spec.descVisible && spec.descAbout.isNotBlank()) {
                 item(key = "about-intro") {
                     Column(Modifier.then(rememberMwEnter(0, spec.motion, played, spec.theme.motionScale))) {
                         BasicText(spec.descAbout.ifEmpty { meta.hint },
                                 style = MwType.body.copy(fontSize = 12.5.sp,
-                                        color = Color.White.copy(alpha = 0.72f), shadow = textShadow()),
+                                        color = MwTokens.ink.copy(alpha = 0.72f), shadow = textShadow()),
                                 maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
             }
@@ -185,7 +196,7 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                     for (j in block.cells.indices) {
                                         if (j > 0) {
-                                            MwDivider(inset = if (block.cells[j].iconRes != 0) 64.dp else 14.dp)
+                                            MwDivider(inset = if (block.cells[j].iconRes != 0) 68.dp else 16.dp)
                                         }
                                         MwAboutCell(block.cells[j], host, spec, tier, sceneBd)
                                     }
@@ -193,7 +204,7 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
             }
             if (spec.showFooter && spec.descVisible && spec.descFooter.isNotBlank()) {
@@ -203,8 +214,8 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                         "MinewaysMobile · 界面由云控 ui_* 开关控制，出问题可在「关于」里回滚"
                     },
                             style = MwType.caption.copy(textAlign = TextAlign.Center,
-                                    color = Color.White.copy(alpha = 0.5f)),
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
+                                    color = MwTokens.ink.copy(alpha = 0.55f)),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
                 }
             }
             // 最底部：已接入的联盟 / 官方标准声明（图标为官方原始素材，不是自绘）
@@ -218,7 +229,7 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
         // 悬浮玻璃顶栏（折射照片与滚动内容）
         if (spec.showTopBar) {
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                    .padding(horizontal = MwTokens.gutter, vertical = 10.dp)) {
+                    .padding(horizontal = MwTokens.gutter, vertical = 12.dp)) {
                 MwTopBar(
                         title = "关于",
                         spec = spec, tier = tier, bd = chromeBd,
@@ -242,17 +253,17 @@ private fun MwStandardBadge(spec: MwTokens.Spec, tier: MwTier, bd: Backdrop?,
         context: android.content.Context) {
     MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
             quality = MwGlassQuality.LITE, radius = spec.radius) {
-        Column(Modifier.fillMaxWidth().padding(top = 11.dp, bottom = 8.dp)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 BasicText("本应用已接入以下标准与 SDK",
                         style = MwType.headline.copy(fontSize = 13.5.sp, shadow = textShadow()))
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 BasicText("图标均来自各平台官方素材",
                         style = MwType.caption.copy(fontSize = 10.5.sp,
-                                color = Color.White.copy(alpha = 0.42f)))
+                                color = MwTokens.ink.copy(alpha = 0.50f)))
             }
-            Spacer(Modifier.height(6.dp))
-            MwDivider(inset = 14.dp)
+            Spacer(Modifier.height(8.dp))
+            MwDivider(inset = 16.dp)
             MwBadgeRow("金标联盟（ITGSA）", "公平运行内存机制 · 内存预警主动释放",
                     "https://www.itgsa.com/", context) {
                 Image(painter = painterResource(R.drawable.itgsa_logo),
@@ -287,12 +298,12 @@ private fun MwStandardBadge(spec: MwTokens.Spec, tier: MwTier, bd: Backdrop?,
                         contentDescription = null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize())
             }
-            MwDivider(inset = 14.dp)
+            MwDivider(inset = 16.dp)
             BasicText("另有 CameraX、Lottie、Accompanist 等组件；完整清单见上方「开源项目鸣谢」。",
                     style = MwType.caption.copy(fontSize = 10.5.sp,
-                            color = Color.White.copy(alpha = 0.35f)),
+                            color = MwTokens.ink.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp, top = 8.dp))
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp))
         }
     }
 }
@@ -301,6 +312,7 @@ private fun MwStandardBadge(spec: MwTokens.Spec, tier: MwTier, bd: Backdrop?,
 @Composable
 private fun MwBadgeRow(title: String, sub: String, url: String,
         context: android.content.Context, icon: @Composable () -> Unit) {
+    val ink = MwTokens.ink
     val open: () -> Unit = {
         try {
             context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
@@ -311,25 +323,25 @@ private fun MwBadgeRow(title: String, sub: String, url: String,
     Row(Modifier.fillMaxWidth()
             .clickable(interactionSource = remember { MutableInteractionSource() },
                     indication = null, onClick = open)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(34.dp).clip(RoundedRectangle(9.dp))
-                .background(Color.White.copy(alpha = 0.07f)),
+        Box(Modifier.size(36.dp).clip(com.kyant.shapes.RoundedRectangle(10.dp, com.kyant.shapes.RoundedCornerStyle.Continuous))
+                .background(ink.copy(alpha = 0.07f)),
                 contentAlignment = Alignment.Center) {
             icon()
         }
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             BasicText(title, style = MwType.body.copy(fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.92f), shadow = textShadow()),
+                    color = ink.copy(alpha = 0.92f), shadow = textShadow()),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(1.dp))
+            Spacer(Modifier.height(2.dp))
             BasicText(sub, style = MwType.caption.copy(fontSize = 10.5.sp,
-                    color = Color.White.copy(alpha = 0.5f)),
+                    color = ink.copy(alpha = 0.56f)),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         BasicText("↗", style = MwType.caption.copy(fontSize = 11.sp,
-                color = Color.White.copy(alpha = 0.28f)))
+                color = ink.copy(alpha = 0.36f)))
     }
 }
 
@@ -351,16 +363,14 @@ private fun MwAboutCell(cell: MwCell, host: MwUiHost, spec: MwTokens.Spec,
                 .then(if (click != null) Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null, onClick = click) else Modifier)
-                .padding(horizontal = 14.dp, vertical = 11.dp)) {
+                .padding(horizontal = 16.dp, vertical = 12.dp)) {
             if (cell.title.isNotEmpty()) {
                 BasicText(cell.title, style = MwType.headline.copy(fontSize = 14.sp))
             }
             BasicText(paragraph, style = MwType.body.copy(fontSize = 12.5.sp),
-                    modifier = Modifier.padding(top = if (cell.title.isNotEmpty()) 5.dp else 0.dp))
+                    modifier = Modifier.padding(top = if (cell.title.isNotEmpty()) 4.dp else 0.dp))
         }
 
-        // 关于页的收录清单不需要「问 AI」，所以 onAsk 用默认空实现；onCell 必须显式命名传，
-        // 否则尾随 lambda 会绑到最后那个参数（onAsk），编译器就报 onCell 缺失。
         cell.iconRes != 0 -> MwToolRow(cell, onCell = { c ->
             if (c.action >= 0) {
                 host.run(c.action, c.item, c.url)
@@ -370,15 +380,15 @@ private fun MwAboutCell(cell: MwCell, host: MwUiHost, spec: MwTokens.Spec,
         })
 
         actionLabel != null -> Row(Modifier.fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 BasicText(cell.title, style = MwType.headline.copy(fontSize = 14.sp))
                 if (cell.sub.isNotEmpty()) {
                     BasicText(cell.sub, style = MwType.caption,
                             maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 2.dp))
+                            modifier = Modifier.padding(top = 4.dp))
                 }
             }
             MwGlassButton(actionLabel, cell.primary, spec, tier, bd) { click?.invoke() }
@@ -388,7 +398,7 @@ private fun MwAboutCell(cell: MwCell, host: MwUiHost, spec: MwTokens.Spec,
                 .then(if (click != null) Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null, onClick = click) else Modifier)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BasicText(cell.title, style = MwType.headline.copy(fontSize = 13.5.sp),
@@ -402,7 +412,7 @@ private fun MwAboutCell(cell: MwCell, host: MwUiHost, spec: MwTokens.Spec,
                 .then(if (click != null) Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null, onClick = click) else Modifier)
-                .padding(horizontal = 14.dp, vertical = 12.dp)) {
+                .padding(horizontal = 16.dp, vertical = 12.dp)) {
             BasicText(cell.title, style = MwType.headline.copy(fontSize = 14.sp))
             if (cell.sub.isNotEmpty()) {
                 BasicText(cell.sub, style = MwType.caption,

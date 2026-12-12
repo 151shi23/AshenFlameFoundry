@@ -257,7 +257,7 @@ public class UpdateGateActivity extends Activity {
 
         TextView brand = new TextView(this);
         brand.setText("M I N E W A Y S M O B I L E");
-        brand.setTextColor(0x59FFFFFF);
+        brand.setTextColor(com.mineways.ui.MwViews.text3(this));
         brand.setTextSize(10);
         brand.setGravity(Gravity.CENTER);
         brand.setLetterSpacing(0.18f);
@@ -267,7 +267,7 @@ public class UpdateGateActivity extends Activity {
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setPadding(pad, dp(22), pad, dp(20));
-        hero.setBackground(com.mineways.ui.MwViews.glass(this, st, 24, 0x12FFFFFF, hero));
+        hero.setBackground(com.mineways.ui.MwViews.glass(this, st, 24, com.mineways.ui.MwViews.surface(this), hero));
         LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         heroLp.topMargin = dp(18);
@@ -275,7 +275,7 @@ public class UpdateGateActivity extends Activity {
 
         tvTitle = new TextView(this);
         tvTitle.setText("MinewaysMobile");
-        tvTitle.setTextColor(Color.WHITE);
+        tvTitle.setTextColor(com.mineways.ui.MwViews.text(this));
         tvTitle.setTextSize(24);
         tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
         tvTitle.setGravity(Gravity.CENTER);
@@ -283,14 +283,14 @@ public class UpdateGateActivity extends Activity {
         hero.addView(tvTitle, blockParams(0));
 
         tvDesc = new TextView(this);
-        tvDesc.setTextColor(0x99FFFFFF);
+        tvDesc.setTextColor(com.mineways.ui.MwViews.text2(this));
         tvDesc.setTextSize(13);
         tvDesc.setGravity(Gravity.CENTER);
         tvDesc.setVisibility(View.GONE);
         hero.addView(tvDesc, blockParams(8));
 
         tvNotice = new TextView(this);
-        tvNotice.setTextColor(0xFF9FE8C8);
+        tvNotice.setTextColor(com.mineways.ui.MwViews.ok(this));
         tvNotice.setTextSize(13);
         tvNotice.setGravity(Gravity.CENTER);
         tvNotice.setVisibility(View.GONE);
@@ -298,14 +298,14 @@ public class UpdateGateActivity extends Activity {
 
         tvMsg = new TextView(this);
         tvMsg.setText("正在检查更新…");
-        tvMsg.setTextColor(0xCCFFFFFF);
+        tvMsg.setTextColor(com.mineways.ui.MwViews.text2(this));
         tvMsg.setTextSize(14);
         tvMsg.setGravity(Gravity.CENTER);
         tvMsg.setLineSpacing(dp(2), 1.35f);
         hero.addView(tvMsg, blockParams(14));
 
         tvRule = new TextView(this);
-        tvRule.setTextColor(0xFFE0B44C);
+        tvRule.setTextColor(com.mineways.ui.MwViews.warn(this));
         tvRule.setTextSize(11);
         tvRule.setGravity(Gravity.CENTER);
         tvRule.setVisibility(View.GONE);
@@ -320,7 +320,7 @@ public class UpdateGateActivity extends Activity {
         hero.addView(tvCountdown, cdLp);
 
         tvContent = new TextView(this);
-        tvContent.setTextColor(0xB3FFFFFF);
+        tvContent.setTextColor(com.mineways.ui.MwViews.text2(this));
         tvContent.setTextSize(13);
         tvContent.setLineSpacing(dp(4), 1.4f);
         tvContent.setTextIsSelectable(true);
@@ -333,7 +333,7 @@ public class UpdateGateActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.VERTICAL);
         actions.setPadding(pad, dp(14), pad, dp(10));
-        actions.setBackground(com.mineways.ui.MwViews.glass(this, st, 24, 0x0AFFFFFF, actions));
+        actions.setBackground(com.mineways.ui.MwViews.glass(this, st, 24, com.mineways.ui.MwViews.surface(this), actions));
         LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         actLp.topMargin = dp(14);
@@ -393,7 +393,7 @@ public class UpdateGateActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(label);
         t.setTextSize(12);
-        t.setTextColor(0x80FFFFFF);
+        t.setTextColor(com.mineways.ui.MwViews.text2(this));
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(4), dp(8), dp(4), dp(8));
         t.setOnClickListener(go);
@@ -795,8 +795,8 @@ public class UpdateGateActivity extends Activity {
 
     private void render(Decision d) {
         // 重试后要回到中性状态：上一次强更留下的红色标题/提示不能带到新结论里
-        tvTitle.setTextColor(Color.WHITE);
-        tvMsg.setTextColor(0xCCFFFFFF);
+        tvTitle.setTextColor(com.mineways.ui.MwViews.text(this));
+        tvMsg.setTextColor(com.mineways.ui.MwViews.text2(this));
         tvDesc.setVisibility(View.GONE);
         tvNotice.setVisibility(View.GONE);
         tvRule.setVisibility(View.GONE);

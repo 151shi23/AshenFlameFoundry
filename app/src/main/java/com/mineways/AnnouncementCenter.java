@@ -969,15 +969,21 @@ public final class AnnouncementCenter {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         d.setCancelable(true);
 
-        final int BG = 0xFF15171A, LINE = 0x1FFFFFFF, TEXT = 0xFFEDEDED, DIM = 0xFFC7D2DE, ACCENT = 0xFFFFFFFF;
+        final boolean dark = com.mineways.ui.MwViews.isDark(act);
+        final int TEXT = com.mineways.ui.MwViews.text(act);
+        final int DIM = com.mineways.ui.MwViews.text2(act);
+        final int ACCENT = com.mineways.ui.MwViews.accent(act);
         int pad = dp(act, 20);
-        int levelColor = levelColor(n.level, TEXT, ACCENT);
+        int levelColor = levelColor(act, n.level, TEXT, ACCENT);
 
         LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad, pad, pad);
-                root.setBackground(com.mineways.ui.MwViews.glass(
-                act, com.mineways.ui.MwViews.style(act), 18, 0xFF141821, root));    
+        GradientDrawable dlgBg = new GradientDrawable();
+        dlgBg.setCornerRadius(dp(act, 24));
+        dlgBg.setColor(dark ? 0xF5161922 : 0xFAFFFFFF);
+        dlgBg.setStroke(dp(act, 1), com.mineways.ui.MwViews.hairline(act));
+        root.setBackground(dlgBg);
 
         String title = expand(n.title, vars).trim();
         if (title.length() == 0) {
@@ -1051,24 +1057,21 @@ public final class AnnouncementCenter {
         if (btns.isEmpty()) {
             btns.add(new String[]{"知道了", "close", ""});
         }
-        for (final String[] b : btns) {
-            TextView btn = new TextView(act);
-            btn.setText(expand(b[0], vars));
-            btn.setTextSize(15);
-            btn.setTypeface(Typeface.DEFAULT_BOLD);
-            btn.setGravity(Gravity.CENTER);
-            btn.setTextColor(ACCENT);
-            btn.setPadding(0, dp(act, 12), 0, dp(act, 4));
-            btn.setClickable(true);
-            btn.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    d.dismiss();
-                    runAction(b, act);
-                }
-            });
-            root.addView(btn, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        for (int bi = 0; bi < btns.size(); bi++) {
+            final String[] b = btns.get(bi);
+            boolean primary = bi == btns.size() - 1;
+            TextView btn = com.mineways.ui.MwViews.pillButton(act, expand(b[0], vars), primary,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            d.dismiss();
+                            runAction(b, act);
+                        }
+                    });
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.topMargin = dp(act, bi == 0 ? 12 : 8);
+            root.addView(btn, blp);
         }
 
         d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
@@ -1096,21 +1099,22 @@ public final class AnnouncementCenter {
         }
         try {
             d.show();
+            com.mineways.ui.MwViews.styleDialog(d);
         } catch (Throwable ignored) {
             // Activity 已经不在前台，弹不出来就算了
         }
     }
 
-    private static int levelColor(String level, int normal, int accent) {
+    private static int levelColor(Context c, String level, int normal, int accent) {
         String l = level == null ? "" : level.toLowerCase(Locale.ROOT);
         if ("alert".equals(l) || "error".equals(l) || "紧急".equals(l) || "重要".equals(l)) {
-            return 0xFFFF6B6B;
+            return com.mineways.ui.MwViews.danger(c);
         }
         if ("warn".equals(l) || "warning".equals(l) || "警告".equals(l)) {
-            return 0xFFFFB454;
+            return com.mineways.ui.MwViews.warn(c);
         }
         if ("success".equals(l) || "福利".equals(l) || "good".equals(l)) {
-            return 0xFF7DE08A;
+            return com.mineways.ui.MwViews.ok(c);
         }
         return normal != 0 ? normal : accent;
     }

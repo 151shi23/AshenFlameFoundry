@@ -1,30 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="md_theme_primary">#2E7D32</color>
+    <!-- 浅色模式主色板（深色见 values-night/colors.xml） -->
+    <color name="md_theme_primary">#182230</color>
     <color name="md_theme_onPrimary">#FFFFFF</color>
-    <color name="md_theme_primaryContainer">#A5D6A7</color>
-    <color name="md_theme_onPrimaryContainer">#1B5E20</color>
-    <color name="md_theme_secondary">#00897B</color>
-    <color name="surface">#0E0F11</color>
-    <color name="onSurface">#EDEDED</color>
-    <color name="surfaceVariant">#15171A</color>
-    <color name="outline">#9E9E9E</color>
-    <color name="error">#B00020</color>
+    <color name="md_theme_primaryContainer">#E3EAF5</color>
+    <color name="md_theme_onPrimaryContainer">#0E1117</color>
+    <color name="md_theme_secondary">#3A4A5E</color>
+    <color name="surface">#F2F5FA</color>
+    <color name="onSurface">#0E1117</color>
+    <color name="surfaceVariant">#FFFFFF</color>
+    <color name="outline">#240F172A</color>
+    <color name="error">#C62828</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
     <!-- 自适应图标背景：取自图标本体边缘的深色，与圆角框内底色一致 -->
     <color name="ic_launcher_background">#1C1E1D</color>
     <!-- 2027 新年图标底色：取自该图圆角框内边缘的众数色，让蒙版切角处不露缝 -->
     <color name="ic_launcher_2027_background">#000000</color>
-    <!-- 工具箱（烬火主题）-->
-    <color name="ember_bg">#0E0F11</color>
-    <color name="ember_bg_deep">#090A0C</color>
-    <color name="ember_card">#15171A</color>
-    <color name="ember_card_hi">#1B1E22</color>
-    <color name="ember_stroke">#14FFFFFF</color>
-    <color name="ember_amber">#D9603A</color>
-    <color name="ember_amber_soft">#E5855F</color>
-    <color name="ember_text">#ECEFF1</color>
-    <color name="ember_dim">#8C99A6</color>
-    <color name="ember_mint">#8FE3B0</color>
-    <color name="ember_blue">#8FD3FF</color></resources>
+    <!-- 工具箱（浅色语义令牌）-->
+    <color name="ember_bg">#F2F5FA</color>
+    <color name="ember_bg_deep">#E8EEF6</color>
+    <color name="ember_card">#FFFFFF</color>
+    <color name="ember_card_hi">#F7F9FD</color>
+    <color name="ember_stroke">#1A0F172A</color>
+    <color name="ember_amber">#C85028</color>
+    <color name="ember_amber_soft">#D96B43</color>
+    <color name="ember_text">#0E1117</color>
+    <color name="ember_dim">#526072</color>
+    <color name="ember_mint">#1E874B</color>
+    <color name="ember_blue">#1D6FE0</color>
+    <!-- 对话框统一背景令牌 -->
+    <color name="mw_dialog_surface">#FAFCFF</color>
+    <color name="mw_dialog_stroke">#1F0F172A</color>
+</resources>

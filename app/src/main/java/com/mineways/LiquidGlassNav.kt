@@ -136,10 +136,10 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        start = 12.dp,
-                        end = 12.dp,
+                        start = 16.dp,
+                        end = 16.dp,
                         top = 4.dp,
-                        bottom = 9.dp
+                        bottom = 12.dp
                     )
             )
         }
@@ -299,13 +299,13 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
         cancel.recycle()
     }
 
-    /** 屏幕 x（本 View 内）→ 第几格。栏左右各留 12dp、内部再留 4dp。 */
+    /** 屏幕 x（本 View 内）→ 第几格。栏左右各留 16dp（与全站页面栅栏对齐）、内部再留 4dp。 */
     private fun tabIndexAt(xInNav: Float): Int {
         val count = titles.size
         if (count == 0) {
             return 0
         }
-        val inset = 16f * resources.displayMetrics.density
+        val inset = 20f * resources.displayMetrics.density
         val usable = width - inset * 2f
         if (usable <= 0f) {
             return 0
@@ -370,9 +370,11 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
                 bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
                 backdropBitmap = bitmap
             }
-            // 先铺场景最底色再画内容：源视图某处没画到（透明）时，玻璃采到的是页面底色，
-            // 不是固定深蓝黑 —— 那正是「浓度一调高，导航栏发黑」的根因。
-            bitmap.eraseColor(sceneColor.intValue or 0xFF000000.toInt())
+            // 先铺场景最底色再画内容：若未显式设过主题底色则跟随当前深浅色，避免浅色模式底部发黑
+            val fallbackBg = com.mineways.ui.MwViews.bg(context)
+            val fillBg = if (sceneColor.intValue == 0xFF07080D.toInt()) fallbackBg
+            else (sceneColor.intValue or 0xFF000000.toInt())
+            bitmap.eraseColor(fillBg)
             val canvas = Canvas(bitmap)
             canvas.scale(SNAPSHOT_SCALE, SNAPSHOT_SCALE)
             canvas.translate(

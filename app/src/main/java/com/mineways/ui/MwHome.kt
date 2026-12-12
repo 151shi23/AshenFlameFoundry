@@ -133,6 +133,7 @@ import com.kyant.backdrop.catalog.components.LiquidTopBar
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.drawPlainBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
@@ -140,6 +141,7 @@ import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 import com.mineways.AiPolicy
 import com.mineways.AiTools
@@ -340,12 +342,19 @@ fun MwHomeScreen(
 
     val theme = spec.theme
     val bgMode = theme.bgMode
-    // 背景三档（照片 / 纯色 / 渐变 / 本地图）的绘制统一走这两个助手，
-    // 首页、页签屏、广场页共用同一套参数裁决，不会再出现"首页变了别的页没变"。
-    Box(Modifier.fillMaxSize().background(Color(theme.bg))) {
+    val isDark = MwTokens.syncComposeTheme()
+    val useLightBackdrop = !isDark && theme.bgImage.isEmpty() && bgMode == "auto"
+    // 背景三档（照片 / 纯色 / 渐变 / 本地图）的绘制统一走这里；
+    // 浅色默认模式铺日光柔和渐变与柔色光斑，让液态玻璃透镜能真正折射色彩。
+    Box(Modifier.fillMaxSize().background(if (isDark) Color(theme.bg) else MwTokens.bg)) {
         Box(Modifier.fillMaxSize().layerBackdrop(sceneBd)) {
             val isPhoto = bgMode == "image" || (bgMode == "auto" && spec.flow)
-            if (isPhoto) {
+            if (useLightBackdrop) {
+                MwLightSceneBackdrop(spec, photoVer, context)
+                if (theme.bgParallax && spec.flow) {
+                    MwGyroGlow(tilt, spec.motion)
+                }
+            } else if (isPhoto) {
                 MwBackdropImage(theme, tier, context, photoVer,
                         Modifier.fillMaxSize()
                                 .then(if (spec.motion) {
@@ -353,11 +362,16 @@ fun MwHomeScreen(
                                 } else {
                                     Modifier
                                 }))
-                // 上中下渐深：顶部给文字留对比，底部给导航栏留折射，中间别把图压死。
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-                        Color.Black.copy(alpha = 0.35f),
-                        Color.Black.copy(alpha = 0.10f),
-                        Color.Black.copy(alpha = 0.45f)))))
+                // 深色用暗幕保对比；浅色自定义照片用轻薄雾面保字色清晰
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                        if (isDark) listOf(
+                                Color.Black.copy(alpha = 0.35f),
+                                Color.Black.copy(alpha = 0.10f),
+                                Color.Black.copy(alpha = 0.45f))
+                        else listOf(
+                                Color(0xFFF2F6FC).copy(alpha = 0.62f),
+                                Color(0xFFF7FAFF).copy(alpha = 0.46f),
+                                Color(0xFFEAF0FA).copy(alpha = 0.68f)))))
                 if (spec.festival) {
                     AuroraField(festiveAccent, spec.motion, tier,
                             com.mineways.newyear.FestivalTheme.washPercent(),
@@ -411,12 +425,12 @@ fun MwHomeScreen(
                 contentPadding = PaddingValues(start = MwTokens.gutter + sidePad,
                         end = MwTokens.gutter + sidePad,
                         top = (when {
-                            spec.showTopBar && spec.showSearch -> 142.dp
-                            spec.showTopBar -> 84.dp
-                            spec.showSearch -> 74.dp
+                            spec.showTopBar && spec.showSearch -> 136.dp
+                            spec.showTopBar -> 80.dp
+                            spec.showSearch -> 72.dp
                             else -> 24.dp
                         }) + MwTokens.listTopGap,
-                        bottom = navPad + 26.dp),
+                        bottom = navPad + 24.dp),
         ) {
             for (section in sectionOrder) {
                 when (section) {
@@ -428,21 +442,21 @@ fun MwHomeScreen(
                                 MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
                                         quality = MwGlassQuality.LITE, radius = spec.radius) {
                                     Row(Modifier.fillMaxWidth().padding(
-                                            horizontal = 14.dp, vertical = 12.dp),
+                                            horizontal = 16.dp, vertical = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Box(Modifier.size(8.dp).clip(Capsule())
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Box(Modifier.size(8.dp).clip(Capsule(RoundedCornerStyle.Continuous))
                                                 .background(spec.accent.copy(alpha = 0.9f)))
                                         BasicText(
                                                 spec.descIntro.ifEmpty {
                                                     meta.hint.ifEmpty { meta.stats }
                                                 },
                                                 style = MwType.body.copy(fontSize = 12.5.sp,
-                                                        color = Color.White.copy(alpha = 0.78f)),
+                                                        color = MwTokens.ink.copy(alpha = 0.78f)),
                                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(12.dp))
                             }
                         }
                     }
@@ -579,7 +593,7 @@ fun MwHomeScreen(
                     com.mineways.ui.skin.MwSection.FOOTER ->
                         if (spec.showFooter && spec.descVisible && spec.descFooter.isNotBlank()) {
                             item(key = "footer") {
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(4.dp))
                                 MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
                                         quality = MwGlassQuality.LITE, radius = spec.radius) {
                                     BasicText(spec.descFooter.ifEmpty {
@@ -587,9 +601,9 @@ fun MwHomeScreen(
                                     },
                                             style = MwType.caption.copy(
                                                     textAlign = TextAlign.Center,
-                                                    color = Color.White.copy(alpha = 0.6f)),
+                                                    color = MwTokens.ink.copy(alpha = 0.6f)),
                                             modifier = Modifier.fillMaxWidth().padding(
-                                                    horizontal = 14.dp, vertical = 10.dp))
+                                                    horizontal = 16.dp, vertical = 12.dp))
                                 }
                             }
                         }
@@ -603,7 +617,7 @@ fun MwHomeScreen(
         if (spec.showTopBar || spec.showSearch) {
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .mwScrollHeader(listState, spec.motion)
-                    .padding(horizontal = MwTokens.gutter, vertical = 10.dp)) {
+                    .padding(horizontal = MwTokens.gutter, vertical = 12.dp)) {
                 if (spec.showTopBar) {
                     MwTopBar(
                             title = if (index == 0) "工具箱" else meta.title,
@@ -684,6 +698,8 @@ internal fun MwTopBar(
     val btnDp = th.topbarButtonSize.dp
     val iconDp = (btnDp.value * 0.46f).dp
     val glassOn = spec.glass && tier != MwTier.FLAT && MwGlass.supported()
+    val dark = MwTokens.isDark
+    val ink = MwTokens.ink
     // 标题对齐（主题 topbar_align）：left 靠左 / center 居中。
     val centerTitle = th.topbarAlign == "center"
     // 右侧动作（主题 topbar_actions）：more 更多 / search 搜索 / both 两个 / none 不要。
@@ -693,30 +709,30 @@ internal fun MwTopBar(
     if (glassOn && spec.motion) {
         LiquidTopBar(
                 backdrop = bd,
-                isDark = true,
+                isDark = dark,
                 modifier = Modifier.fillMaxWidth().height(barH),
         ) { topBarBackdrop ->
             LiquidTitleChip(
                     backdrop = topBarBackdrop,
                     title = title,
-                    isDark = true,
+                    isDark = dark,
                     // 字号与高度也跟着主题走，否则「顶栏标题字号」在玻璃那版是死参数。
                     titleSize = titleSp,
-                    chipHeight = (barH.value - 10f).coerceIn(30f, 48f).dp,
+                    chipHeight = (barH.value - 12f).coerceIn(32f, 48f).dp,
                     modifier = if (centerTitle) {
                         Modifier.align(Alignment.Center)
                     } else {
-                        Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
+                        Modifier.align(Alignment.CenterStart).padding(start = 8.dp)
                     })
-            Row(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp),
+            Row(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showSearchBtn) {
                     MwGlassPanel(topBarBackdrop, spec, tier, Modifier.size(btnDp),
                             quality = MwGlassQuality.FULL, radius = 100.dp,
                             onClick = { onSearch?.invoke() }) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            IconVec(Icons.Rounded.Search, Color.White.copy(alpha = 0.92f), iconDp)
+                            IconVec(Icons.Rounded.Search, ink.copy(alpha = 0.92f), iconDp)
                         }
                     }
                 }
@@ -724,17 +740,15 @@ internal fun MwTopBar(
                     if (actionIcon == Icons.Rounded.MoreHoriz) {
                         LiquidMenuButton(
                                 backdrop = topBarBackdrop,
-                                isDark = true,
+                                isDark = dark,
                                 onClick = onAction,
-                                // 这里原来没给尺寸，Box 只裹住 20×28dp 的三个点 —— 手指根本点不中，
-                                // 这也是「点三个点没反应」的一半原因。补到 44dp 的标准触控热区。
                                 modifier = Modifier.size(44.dp))
                     } else {
                         MwGlassPanel(topBarBackdrop, spec, tier, Modifier.size(btnDp),
                                 quality = MwGlassQuality.FULL, radius = 100.dp,
                                 onClick = onAction) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                IconVec(actionIcon, Color.White.copy(alpha = 0.92f), iconDp)
+                                IconVec(actionIcon, ink.copy(alpha = 0.92f), iconDp)
                             }
                         }
                     }
@@ -753,19 +767,19 @@ internal fun MwTopBar(
                 BasicText(title, style = MwType.headline.copy(fontSize = titleSp))
                 Spacer(Modifier.weight(1f))
                 if (showSearchBtn) {
-                    Box(Modifier.size(btnDp).clip(Capsule()).clickable(
+                    Box(Modifier.size(btnDp).clip(Capsule(RoundedCornerStyle.Continuous)).clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null, onClick = { onSearch?.invoke() }),
                             contentAlignment = Alignment.Center) {
-                        IconVec(Icons.Rounded.Search, Color.White.copy(alpha = 0.9f), iconDp)
+                        IconVec(Icons.Rounded.Search, ink.copy(alpha = 0.9f), iconDp)
                     }
                 }
                 if (showMore) {
-                    Box(Modifier.size(btnDp).clip(Capsule()).clickable(
+                    Box(Modifier.size(btnDp).clip(Capsule(RoundedCornerStyle.Continuous)).clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null, onClick = onAction),
                             contentAlignment = Alignment.Center) {
-                        IconVec(actionIcon, Color.White.copy(alpha = 0.9f), iconDp)
+                        IconVec(actionIcon, ink.copy(alpha = 0.9f), iconDp)
                     }
                 }
             }
@@ -773,29 +787,32 @@ internal fun MwTopBar(
         return
     }
     // ui_glass=0 / FLAT：不画 RenderEffect，结构与上面一致
-    val shape = Capsule()
+    val shape = Capsule(RoundedCornerStyle.Continuous)
+    val flatBg = if (dark) Color(0xFF0A0C12).copy(alpha = MwTokens.topbarBgAlpha)
+    else Color.White.copy(alpha = maxOf(0.88f, MwTokens.topbarBgAlpha))
+    val flatRim = if (dark) Color.White.copy(alpha = 0.12f) else Color(0xFF0F172A).copy(alpha = 0.10f)
     Row(Modifier.fillMaxWidth().height(barH).clip(shape)
-            .background(Color(0xFF0A0C12).copy(alpha = MwTokens.topbarBgAlpha))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .background(flatBg)
+            .border(1.dp, flatRim, shape)
             .padding(horizontal = padH),
             verticalAlignment = Alignment.CenterVertically) {
         if (centerTitle) Spacer(Modifier.weight(1f))
         BasicText(title, style = MwType.headline.copy(fontSize = titleSp))
         Spacer(Modifier.weight(1f))
         if (showSearchBtn) {
-            Box(Modifier.size(btnDp).clip(Capsule()).clickable(
+            Box(Modifier.size(btnDp).clip(Capsule(RoundedCornerStyle.Continuous)).clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null, onClick = { onSearch?.invoke() }),
                     contentAlignment = Alignment.Center) {
-                IconVec(Icons.Rounded.Search, Color.White.copy(alpha = 0.9f), iconDp)
+                IconVec(Icons.Rounded.Search, ink.copy(alpha = 0.9f), iconDp)
             }
         }
         if (showMore) {
-            Box(Modifier.size(btnDp).clip(Capsule()).clickable(
+            Box(Modifier.size(btnDp).clip(Capsule(RoundedCornerStyle.Continuous)).clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null, onClick = onAction),
                     contentAlignment = Alignment.Center) {
-                IconVec(actionIcon, Color.White.copy(alpha = 0.9f), iconDp)
+                IconVec(actionIcon, ink.copy(alpha = 0.9f), iconDp)
             }
         }
     }
@@ -827,7 +844,7 @@ private fun MwSearchField(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (MwTokens.searchIcon) {
-                IconVec(Icons.Rounded.Search, Color.White.copy(alpha = 0.55f), 18.dp)
+                IconVec(Icons.Rounded.Search, MwTokens.ink.copy(alpha = 0.55f), 18.dp)
             }
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) {
@@ -847,11 +864,11 @@ private fun MwSearchField(
                                 .onFocusChanged { focused = it.isFocused })
             }
             if (value.isNotEmpty()) {
-                Box(Modifier.size(26.dp).clip(Capsule()).clickable(
+                Box(Modifier.size(28.dp).clip(Capsule(RoundedCornerStyle.Continuous)).clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null) { onValueChange("") },
                         contentAlignment = Alignment.Center) {
-                    IconVec(Icons.Rounded.Close, Color.White.copy(alpha = 0.6f), 14.dp)
+                    IconVec(Icons.Rounded.Close, MwTokens.ink.copy(alpha = 0.6f), 14.dp)
                 }
             }
         }
@@ -957,11 +974,11 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
                 scaleY = base + maxDrag * abs(sin(angle) * off.y / size.maxDimension) *
                         (h / w).fastCoerceAtMost(1f)
             }
-            .clip(RoundedRectangle(16.dp))
+            .clip(RoundedRectangle(MwGlass.concentric(20.dp, 8.dp, 8.dp), RoundedCornerStyle.Continuous))
             .drawBehind {
                 val p = hl?.pressProgress ?: 0f
                 if (p > 0f) {
-                    drawRect(Color.White.copy(alpha = 0.07f * p), size = size)
+                    drawRect(MwTokens.ink.copy(alpha = 0.07f * p), size = size)
                 }
             }
             .combinedClickable(interactionSource = null, indication = null,
@@ -975,20 +992,20 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
             .then(if (hl != null) Modifier.then(hl.modifier).then(hl.gestureModifier) else Modifier)
             .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-        // 底托尺寸跟着主题 icon_size 走（46dp 是 22dp 图标时的默认值），
-        // 形状跟着 icon_shape —— 圆形/连续曲率都能在这里一起换。
+        val dark = MwTokens.isDark
+        val ink = MwTokens.ink
         val qBox = (MwTokens.iconSize + 24).dp
         val qShape = MwTokens.iconShape(qBox)
         Box(Modifier.size(qBox).clip(qShape)
-                .background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = 0.16f), qShape),
+                .background(if (dark) Color.White.copy(alpha = 0.10f) else Color(0xFF0F172A).copy(alpha = 0.06f))
+                .border(1.dp, if (dark) Color.White.copy(alpha = 0.16f) else Color(0xFF0F172A).copy(alpha = 0.10f), qShape),
                 contentAlignment = Alignment.Center) {
-            IconRes(cell.iconRes, Color.White.copy(alpha = 0.95f), MwTokens.iconSize.dp)
+            IconRes(cell.iconRes, ink.copy(alpha = 0.92f), MwTokens.iconSize.dp)
         }
         BasicText(cell.title, style = MwType.caption.copy(fontSize = 11.sp,
-                color = Color.White.copy(alpha = 0.68f), textAlign = TextAlign.Center),
+                color = ink.copy(alpha = if (dark) 0.72f else 0.80f), textAlign = TextAlign.Center),
                 maxLines = MwTokens.quickLabelLines, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp))
+                modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp))
     }
         androidx.compose.ui.viewinterop.AndroidView(
                 factory = { c ->
@@ -1067,14 +1084,18 @@ private fun MwCategoryRow(
     val shape = MwTokens.shape(MwTokens.cardRadius)
     val scope = rememberCoroutineScope()
     val hl = remember(scope, motion) { if (motion) InteractiveHighlight(scope) else null }
+    val dark = MwTokens.isDark
+    val ink = MwTokens.ink
     // 选中态用颜色动画过渡（180ms），不是硬切
     val fill by animateColorAsState(
-            if (selected) accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f),
+            if (selected) accent.copy(alpha = if (dark) 0.18f else 0.12f)
+            else if (dark) Color.White.copy(alpha = 0.06f) else Color(0xFF0F172A).copy(alpha = 0.04f),
             tween((MwTokens.animDuration * 0.75f).toInt().coerceIn(80, 400)), label = "cat-fill")
     val edge by animateColorAsState(
-            if (selected) accent.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.10f),
+            if (selected) accent.copy(alpha = if (dark) 0.45f else 0.35f)
+            else if (dark) Color.White.copy(alpha = 0.10f) else Color(0xFF0F172A).copy(alpha = 0.08f),
             tween((MwTokens.animDuration * 0.75f).toInt().coerceIn(80, 400)), label = "cat-edge")
-    Row(modifier.height(50.dp).clip(shape)
+    Row(modifier.height(48.dp).clip(shape)
             .background(fill, shape)
             .then(if (MwTokens.cardBorder > 0.dp) {
                 Modifier.border(MwTokens.cardBorder, edge, shape)
@@ -1083,21 +1104,21 @@ private fun MwCategoryRow(
             })
             .clickable(interactionSource = null, indication = null, onClick = onClick)
             .then(if (hl != null) Modifier.then(hl.modifier).then(hl.gestureModifier) else Modifier)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        Box(Modifier.size(28.dp).clip(RoundedRectangle(9.dp))
-                .background(Color.White.copy(alpha = 0.10f)),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(28.dp).clip(RoundedRectangle(8.dp, RoundedCornerStyle.Continuous))
+                .background(if (dark) Color.White.copy(alpha = 0.10f) else Color(0xFF0F172A).copy(alpha = 0.07f)),
                 contentAlignment = Alignment.Center) {
-            IconVec(MwCategoryIcons.of(label), Color.White.copy(alpha = 0.85f), 14.dp)
+            IconVec(MwCategoryIcons.of(label), ink.copy(alpha = 0.85f), 14.dp)
         }
         BasicText(label, style = MwType.headline.copy(fontSize = 12.5.sp, lineHeight = 16.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) Color.White else Color.White.copy(alpha = 0.82f)),
+                color = if (selected) MwTokens.textPrimary else ink.copy(alpha = 0.82f)),
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f))
         IconVec(Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                Color.White.copy(alpha = 0.32f), 14.dp)
+                ink.copy(alpha = 0.35f), 14.dp)
     }
 }
 
@@ -1211,13 +1232,15 @@ internal fun MwToolTile(cell: MwCell, onCell: (MwCell) -> Unit,
             animationSpec = spring(dampingRatio = 0.80f, stiffness = 520f),
             label = "tile_dim")
     val tileCard = MwTokens.shape(MwTokens.cardRadius)
+    val dark = MwTokens.isDark
+    val ink = MwTokens.ink
     Column(Modifier.fillMaxWidth()
             .heightIn(min = MwTokens.cardMinHeight)
             .mwPressScale(pressed, motion)
             .clip(tileCard)
             .background(androidx.compose.ui.graphics.lerp(
                     MwTokens.surface,
-                    Color.White.copy(alpha = MwTokens.cardPress), dim))
+                    ink.copy(alpha = MwTokens.cardPress), dim))
             .then(if (MwTokens.cardBorder > 0.dp) {
                 Modifier.border(MwTokens.cardBorder, MwTokens.hairline, tileCard)
             } else {
@@ -1234,10 +1257,11 @@ internal fun MwToolTile(cell: MwCell, onCell: (MwCell) -> Unit,
         val tBox = (MwTokens.iconSize + 20).dp
         val tileShape = MwTokens.iconShape(tBox)
         Box(Modifier.size(tBox).clip(tileShape)
-                .background(Color.White.copy(alpha = MwTokens.iconAlpha / 100f))
+                .background(if (dark) Color.White.copy(alpha = MwTokens.iconAlpha / 100f)
+                else Color(0xFF0F172A).copy(alpha = (MwTokens.iconAlpha / 100f * 0.65f).coerceIn(0.04f, 0.16f)))
                 .border(1.dp, MwTokens.hairline, tileShape),
                 contentAlignment = Alignment.Center) {
-            IconRes(cell.iconRes, Color.White.copy(alpha = 0.95f), MwTokens.iconSize.dp)
+            IconRes(cell.iconRes, ink.copy(alpha = 0.92f), MwTokens.iconSize.dp)
         }
         BasicText(cell.title, style = MwType.headline.copy(
                 fontSize = (MwTokens.titleSize / 10f).sp, textAlign = TextAlign.Center),
@@ -1273,13 +1297,15 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
     val rowRect = remember { android.graphics.Rect() }
     // 原生共享元素需要一个真实 View；在 Compose 行上盖一层透明 FrameLayout 当代理
     val proxy = remember { arrayOfNulls<android.view.View>(1) }
+    val dark = MwTokens.isDark
+    val ink = MwTokens.ink
     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
     Row(Modifier.fillMaxWidth().heightIn(min = if (dense) 50.dp else MwTokens.rowHeight.dp)
             // 按压回弹只作用于绘制层，不挤动相邻行
             .mwPressScale(pressed, motion)
             .background(androidx.compose.ui.graphics.lerp(
                     Color.Transparent,
-                    Color.White.copy(alpha = MwTokens.cardPress * 0.7f), dim))
+                    ink.copy(alpha = MwTokens.cardPress * 0.7f), dim))
             .combinedClickable(interactionSource = src, indication = null,
                     onClick = {
                         // 先截这张卡片，作为原生共享元素的源画面
@@ -1293,9 +1319,9 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
                     onLongClick = if (cell.item == null) null else {
                         { onAsk(cell) }
                     })
-            .padding(horizontal = MwTokens.panelPad, vertical = if (dense) 5.dp else 9.dp),
+            .padding(horizontal = MwTokens.panelPad, vertical = if (dense) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (dense) 9.dp else 11.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(if (dense) 8.dp else 12.dp)) {
         val iconOnRight = MwTokens.iconOnRight
         // 底托用令牌（卡片表面 / 分隔线），「界面与主题」里那两支滑块才看得见效果。
         // dense 时底托只比图标大 10dp，常规行大 18dp —— 两档共用同一个 icon_size。
@@ -1305,10 +1331,11 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
         val iconBlock: @Composable () -> Unit = {
             Box(Modifier.size(rBox)
                     .clip(iconShape)
-                    .background(Color.White.copy(alpha = MwTokens.iconAlpha / 100f))
+                    .background(if (dark) Color.White.copy(alpha = MwTokens.iconAlpha / 100f)
+                    else Color(0xFF0F172A).copy(alpha = (MwTokens.iconAlpha / 100f * 0.65f).coerceIn(0.04f, 0.16f)))
                     .border(1.dp, MwTokens.hairline, iconShape),
                     contentAlignment = Alignment.Center) {
-                IconRes(cell.iconRes, Color.White.copy(alpha = 0.95f), rGlyph)
+                IconRes(cell.iconRes, ink.copy(alpha = 0.92f), rGlyph)
             }
         }
         if (!iconOnRight) {
@@ -1349,7 +1376,7 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
         }
         if (!dense && MwTokens.showArrow) {
             IconVec(Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                    Color.White.copy(alpha = MwTokens.cardArrowAlpha), MwTokens.cardArrowSize)
+                    ink.copy(alpha = MwTokens.cardArrowAlpha), MwTokens.cardArrowSize)
         }
     }
         androidx.compose.ui.viewinterop.AndroidView(
@@ -1413,10 +1440,10 @@ internal fun MwGlassButton(
                 spring(dampingRatio = 0.80f, stiffness = 520f), label = "btn-scale")
         Box(modifier.height(40.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(Capsule())
+                .clip(Capsule(RoundedCornerStyle.Continuous))
                 .then(Modifier.mwAccentFill())
                 .clickable(interactionSource = src, indication = null, onClick = onClick)
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center) {
             BasicText(text, style = MwType.headline.copy(fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold, color = MwTokens.onColorFor(spec.accent)))
@@ -1426,10 +1453,10 @@ internal fun MwGlassButton(
     // 内容横向贴文字（fillMaxHeight 只吃高度），否则胶囊会撑满整行、把文字压在底下
     MwGlassPanel(bd, spec, tier, modifier.height(40.dp).widthIn(min = 96.dp),
             quality = MwGlassQuality.FULL, radius = 100.dp, liquid = true, onClick = onClick) {
-        Box(Modifier.fillMaxHeight().padding(horizontal = 18.dp),
+        Box(Modifier.fillMaxHeight().padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center) {
             BasicText(text, style = MwType.headline.copy(fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.88f)))
+                    color = MwTokens.ink.copy(alpha = 0.88f)))
         }
     }
 }
@@ -1440,27 +1467,28 @@ internal fun MwGlassButton(
  */
 @Composable
 private fun MwEmptyPanel(query: String, onAsk: (() -> Unit)?) {
+    val ink = MwTokens.ink
+    val emptyShape = RoundedRectangle(20.dp, RoundedCornerStyle.Continuous)
     Box(Modifier.fillMaxWidth().heightIn(min = 140.dp)
-            .clip(RoundedRectangle(20.dp))
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedRectangle(20.dp)),
+            .clip(emptyShape)
+            .background(ink.copy(alpha = 0.05f))
+            .border(1.dp, ink.copy(alpha = 0.10f), emptyShape),
             contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(vertical = 16.dp)) {
-            IconVec(Icons.Rounded.Search, Color.White.copy(alpha = 0.45f), 26.dp)
+            IconVec(Icons.Rounded.Search, ink.copy(alpha = 0.45f), 26.dp)
             BasicText(if (query.isBlank()) "这一页还没有功能" else "没有找到「$query」",
                     style = MwType.headline)
             if (onAsk != null) {
                 Spacer(Modifier.height(4.dp))
-                Box(Modifier.clip(Capsule())
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), Capsule())
+                val askShape = Capsule(RoundedCornerStyle.Continuous)
+                Box(Modifier.clip(askShape)
+                        .background(ink.copy(alpha = 0.10f))
+                        .border(1.dp, ink.copy(alpha = 0.18f), askShape)
                         .clickable(interactionSource = remember { MutableInteractionSource() },
                                 indication = null, onClick = onAsk)
-                        .padding(horizontal = 18.dp, vertical = 9.dp)) {
-                    // 不叫「问 AI」：那两颗占位置的按钮已经按他的意思删了，这里只在
-                    // 搜不到东西的那一刻出现，文案要说清它干什么。
+                        .padding(horizontal = 16.dp, vertical = 8.dp)) {
                     BasicText("让 AI 帮我找", style = MwType.headline.copy(fontSize = 13.sp))
                 }
             }
@@ -1630,14 +1658,14 @@ internal fun MwPanelHeader(
             } else {
                 Modifier
             }
-            Row(click.padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
+            Row(click.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 BasicText(trailing, style = MwType.caption.copy(
-                        color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp))
+                        color = MwTokens.ink.copy(alpha = 0.62f), fontSize = 12.sp))
                 if (onTrailing != null) {
                     IconVec(Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            Color.White.copy(alpha = 0.5f), 14.dp)
+                            MwTokens.ink.copy(alpha = 0.5f), 14.dp)
                 }
             }
         }
@@ -1946,11 +1974,76 @@ internal fun BoxScope.MwGyroGlow(tilt: MwTilt?, enabled: Boolean) {
             })
 }
 
-/** 照片上的文字要一层很轻的投影，否则压到亮部（山脊/银河）会糊。 */
-internal fun textShadow(): TextShadow = TextShadow(
-        color = Color.Black.copy(alpha = 0.55f),
-        offset = Offset(0f, 1.5f),
-        blurRadius = 6f)
+/** 照片上的文字要一层很轻的投影，深色压暗影、浅色压微亮边。 */
+internal fun textShadow(): TextShadow = if (MwTokens.isDark) {
+    TextShadow(
+            color = Color.Black.copy(alpha = 0.55f),
+            offset = Offset(0f, 1.5f),
+            blurRadius = 6f)
+} else {
+    TextShadow(
+            color = Color.White.copy(alpha = 0.45f),
+            offset = Offset(0f, 1f),
+            blurRadius = 3f)
+}
+
+/** 浅色模式背板：柔和天光渐变 + 三团低饱和淡彩光斑 + 轻薄景色纹理，让液态玻璃透镜产生真实折射。 */
+@Composable
+internal fun MwLightSceneBackdrop(spec: MwTokens.Spec, photoVer: Long, context: Context) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                Color(0xFFDDE9FA),
+                Color(0xFFEEF3FC),
+                Color(0xFFE3ECFA)))))
+        if (spec.flow) {
+            val cloudBg = remember(photoVer) {
+                com.mineways.cloud.CloudAssets.backgroundBitmap(context)
+            }
+            if (cloudBg != null) {
+                Image(
+                        bitmap = cloudBg.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alpha = 0.30f,
+                        modifier = Modifier.fillMaxSize())
+            } else {
+                Image(
+                        painter = painterResource(R.drawable.mw_bg),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alpha = 0.28f,
+                        modifier = Modifier.fillMaxSize())
+            }
+            Box(Modifier.fillMaxSize().drawBehind {
+                drawCircle(
+                        brush = Brush.radialGradient(
+                                listOf(Color(0x6678B4FF), Color.Transparent),
+                                center = Offset(size.width * 0.16f, size.height * 0.12f),
+                                radius = size.width * 0.72f),
+                        center = Offset(size.width * 0.16f, size.height * 0.12f),
+                        radius = size.width * 0.72f)
+                drawCircle(
+                        brush = Brush.radialGradient(
+                                listOf(Color(0x52C09CFF), Color.Transparent),
+                                center = Offset(size.width * 0.88f, size.height * 0.36f),
+                                radius = size.width * 0.68f),
+                        center = Offset(size.width * 0.88f, size.height * 0.36f),
+                        radius = size.width * 0.68f)
+                drawCircle(
+                        brush = Brush.radialGradient(
+                                listOf(Color(0x4D7CE0C8), Color.Transparent),
+                                center = Offset(size.width * 0.30f, size.height * 0.86f),
+                                radius = size.width * 0.74f),
+                        center = Offset(size.width * 0.30f, size.height * 0.86f),
+                        radius = size.width * 0.74f)
+            })
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                    Color(0xFFF2F6FC).copy(alpha = 0.42f),
+                    Color(0xFFF7FAFF).copy(alpha = 0.26f),
+                    Color(0xFFEAF0FA).copy(alpha = 0.46f)))))
+        }
+    }
+}
 
 @Composable
 internal fun MwSectionTitle(
@@ -1960,17 +2053,17 @@ internal fun MwSectionTitle(
         onTrailing: (() -> Unit)? = null,
         accent: Color = MwTokens.accentDefault,
 ) {
-    Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 10.dp),
+    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
         // 3dp 强调色短条：ui_accent 在 Compose 侧最直观的落点
         Box(Modifier.width(3.dp).height(14.dp).background(accent, RoundedRectangle(2.dp)))
-        Spacer(Modifier.width(7.dp))
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             BasicText(title, style = MwType.title.copy(fontSize = 16.sp, shadow = textShadow()),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrEmpty()) {
                 BasicText(subtitle, style = MwType.caption.copy(
-                        color = Color.White.copy(alpha = 0.6f), shadow = textShadow()),
+                        color = MwTokens.ink.copy(alpha = 0.6f), shadow = textShadow()),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp))
             }
@@ -1982,15 +2075,15 @@ internal fun MwSectionTitle(
             } else {
                 Modifier
             }
-            Row(click.padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
+            Row(click.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 BasicText(trailing, style = MwType.caption.copy(
-                        color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp,
+                        color = MwTokens.ink.copy(alpha = 0.62f), fontSize = 12.sp,
                         shadow = textShadow()))
                 if (onTrailing != null) {
                     IconVec(Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            Color.White.copy(alpha = 0.5f), 14.dp)
+                            MwTokens.ink.copy(alpha = 0.5f), 14.dp)
                 }
             }
         }
@@ -2034,7 +2127,7 @@ private fun MwStoryBanner(
         bd: Backdrop?,
         onClick: () -> Unit,
 ) {
-    val accent = Color(0xFFFFC86B)
+    val accent = if (MwTokens.isDark) Color(0xFFFFC86B) else Color(0xFFB7791F)
     val glow: Float = if (spec.motion) {
         val t = rememberInfiniteTransition(label = "story")
         val a by t.animateFloat(
@@ -2061,10 +2154,10 @@ private fun MwStoryBanner(
                 MwSharedView.setSourceView(storyProxy[0], bmp)
                 onClick()
             }) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.width(3.dp).height(30.dp).clip(Capsule())
+            Box(Modifier.width(3.dp).height(28.dp).clip(Capsule(RoundedCornerStyle.Continuous))
                     .background(accent.copy(alpha = 0.45f + 0.55f * glow)))
             Column(Modifier.weight(1f)) {
                 BasicText("故事墙",
@@ -2072,7 +2165,7 @@ private fun MwStoryBanner(
             }
             BasicText("›",
                     style = MwType.headline.copy(fontSize = 22.sp,
-                            color = Color.White.copy(alpha = 0.42f)))
+                            color = MwTokens.ink.copy(alpha = 0.42f)))
         }
     }
         androidx.compose.ui.viewinterop.AndroidView(
@@ -2150,40 +2243,41 @@ fun MwGlassPanel(
         shapeOverride: Shape? = null,
         content: @Composable BoxScope.() -> Unit,
 ) {
-    // 胶囊（radius≥100）保持正圆端；其余走主题圆角风格（round/pill/squircle/flat）。
+    // 胶囊（radius≥100）用连续曲率胶囊；其余走主题圆角风格。
     val shape = shapeOverride
-            ?: if (radius >= 100.dp) Capsule() else MwTokens.shape(radius)
+            ?: if (radius >= 100.dp) Capsule(RoundedCornerStyle.Continuous) else MwTokens.shape(radius)
     // 主题 glass_quality 可以强制全效果 / 省合成，压过调用点传的 quality。
     val effQuality = when (MwTokens.glassQualityOverride) {
         "full" -> MwGlassQuality.FULL
         "lite" -> MwGlassQuality.LITE
         else -> quality
     }
-    // 主题玻璃染色：调用点没指定 tint 时用主题那支，叠在暗底上。
+    // 主题玻璃染色：调用点没指定 tint 时用主题那支。
     val effTint = if (tint.isSpecified) tint else MwTokens.panelTint
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    // ui_motion=0：按压不动画（直接到位），高光也不随按压增强
     val press by animateFloatAsState(if (pressed && spec.motion) 1f else 0f,
             MwGlass.Press, label = "mw-glass-press")
+    val dark = MwTokens.isDark
     val glassOn = bd != null && spec.glass && tier != MwTier.FLAT && MwGlass.supported()
     val click = if (onClick != null) {
         Modifier.clickable(interactionSource = src, indication = null, onClick = onClick)
     } else {
         Modifier
     }
-    // 深色玻璃要有"暗底"：照片亮部（银河/山脊）透过来时，白字才压得住。
     val base = if (effTint.isSpecified) {
-        Color(0xFF0A0C12).copy(alpha = 0.40f).compositeOver(effTint)
+        (if (dark) Color(0xFF0A0C12).copy(alpha = 0.40f) else Color.White.copy(alpha = 0.84f))
+                .compositeOver(effTint)
     } else {
-        Color(0xFF0A0C12).copy(alpha = 0.40f)
+        if (dark) Color(0xFF0A0C12).copy(alpha = 0.40f) else Color.White.copy(alpha = 0.84f)
     }
+    val flatBorder = if (dark) Color.White.copy(alpha = 0.10f * MwTokens.glassEdge)
+    else Color(0xFF0F172A).copy(alpha = 0.10f * MwTokens.glassEdge)
 
     if (!glassOn) {
         Box(modifier.clip(shape).background(base)
                 .then(if (MwTokens.cardBorder > 0.dp) {
-                    Modifier.border(MwTokens.cardBorder,
-                            Color.White.copy(alpha = 0.10f * MwTokens.glassEdge), shape)
+                    Modifier.border(MwTokens.cardBorder, flatBorder, shape)
                 } else {
                     Modifier
                 })
@@ -2193,11 +2287,18 @@ fun MwGlassPanel(
     }
 
     val surface: DrawScope.() -> Unit = {
-        // 深色玻璃 = 暗底 + 顶部一道白反光（不是白纱）。技能规范里深色底就是 121212 一档。
-        drawRect(Color(0xFF0A0C12).copy(alpha = 0.34f))
-        drawRect(Brush.verticalGradient(listOf(
-                Color.White.copy(alpha = 0.05f + 0.05f * press),
-                Color.Transparent), startY = 0f, endY = size.height * 0.38f))
+        if (dark) {
+            drawRect(Color(0xFF0A0C12).copy(alpha = 0.34f))
+            drawRect(Brush.verticalGradient(listOf(
+                    Color.White.copy(alpha = 0.05f + 0.05f * press),
+                    Color.Transparent), startY = 0f, endY = size.height * 0.38f))
+        } else {
+            // 浅色清透液态玻璃：低不透明度白纱（24%）+ 顶部高光反光，让透镜折射与色散真正显现
+            drawRect(Color.White.copy(alpha = 0.24f))
+            drawRect(Brush.verticalGradient(listOf(
+                    Color.White.copy(alpha = 0.38f + 0.12f * press),
+                    Color.Transparent), startY = 0f, endY = size.height * 0.45f))
+        }
         if (effTint.isSpecified) {
             drawRect(effTint.copy(alpha = 0.16f))
         }
@@ -2218,6 +2319,9 @@ fun MwGlassPanel(
                 shape = { shape },
                 effects = {
                     vibrancy()
+                    if (!dark) {
+                        colorControls(brightness = 0.03f, contrast = 1.06f, saturation = 1.25f)
+                    }
                     blur(maxOf(6.dp, spec.blurDp).toPx())
                 },
                 layerBlock = sheen,
@@ -2229,9 +2333,10 @@ fun MwGlassPanel(
                 shape = { shape },
                 effects = {
                     vibrancy()
+                    if (!dark) {
+                        colorControls(brightness = 0.03f, contrast = 1.06f, saturation = 1.25f)
+                    }
                     blur(spec.blurDp.toPx())
-                    // 折射高度不能超过形状最小圆角（技能硬约束），小圆角时自动收窄；
-                    // ui_refract=0 时 lens 内部直接跳过（关折射）
                     val refr = if (radius >= 100.dp) minOf(16.dp, spec.refractDp)
                     else minOf(spec.refractDp, radius)
                     lens(refr.toPx(), spec.refractDp.toPx(),
@@ -2239,15 +2344,21 @@ fun MwGlassPanel(
                                     tier == MwTier.HIGH)
                 },
                 highlight = {
-                    // 边缘亮度（glass_edge）直接乘在高光 alpha 上：压到 0 就是一块没边的玻璃。
-                    Highlight(width = 0.8f.dp, blurRadius = 0.4f.dp,
-                            alpha = (0.18f + 0.40f * press) * MwTokens.glassEdge,
+                    Highlight(
+                            width = if (dark) 0.8f.dp else 1.1f.dp,
+                            blurRadius = 0.4f.dp,
+                            alpha = (if (dark) (0.18f + 0.40f * press) else (0.82f + 0.16f * press)) * MwTokens.glassEdge,
                             style = HighlightStyle.Default(angle = -2.356f, falloff = 1.5f))
                 },
-                // 投影强度（glass_shadow 0–100）：压到 0 就是一块完全贴平的玻璃。
-                shadow = { Shadow(alpha = (0.10f + 0.24f * press) * MwTokens.glassShadow) },
-                innerShadow = { InnerShadow(radius = 4f.dp + 8f.dp * press,
-                        alpha = 0.12f + 0.30f * press) },
+                shadow = {
+                    Shadow(
+                            radius = if (dark) 12.dp else 16.dp,
+                            alpha = (if (dark) (0.10f + 0.24f * press) else (0.12f + 0.10f * press)) * MwTokens.glassShadow)
+                },
+                innerShadow = {
+                    InnerShadow(radius = 4f.dp + 8f.dp * press,
+                            alpha = if (dark) (0.12f + 0.30f * press) else (0.07f + 0.09f * press))
+                },
                 layerBlock = sheen,
                 onDrawSurface = surface,
         )

@@ -197,8 +197,8 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
                 bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 backdropBitmap = bmp
             }
-            // 先铺场景最底色：源视图某处没画到时玻璃采到的是深蓝黑，不是 alpha=0 的死黑
-            bmp.eraseColor(0xFF07080D.toInt())
+            // 先铺场景最底色（跟随系统深浅色）
+            bmp.eraseColor(MwViews.bg(context))
             val canvas = Canvas(bmp)
             canvas.scale(scale, scale)
             canvas.translate(-(here[0] - there[0] - padPx), -(here[1] - there[1] - padPx))
@@ -273,6 +273,7 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
 
     @Composable
     private fun Pill(backdrop: Backdrop) {
+        MwTokens.syncComposeTheme()
         val ctx = LocalContext.current
         var tick by remember { mutableIntStateOf(0) }
         DisposableEffect(Unit) {
@@ -310,7 +311,7 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Box(Modifier.size(4.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.85f)))
+                    .background(MwTokens.ink.copy(alpha = 0.85f)))
             }
         }
     }
@@ -347,7 +348,7 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
                 Icon(
                     imageVector = if (MusicCtl.playing()) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = MwTokens.ink,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -392,11 +393,11 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
 
         MwGlassCard(
             backdrop = backdrop,
-            modifier = Modifier.width(316.dp),
+            modifier = Modifier.width(320.dp),
             radiusDp = 24.dp,
             onClick = null,
         ) {
-            Column(Modifier.padding(horizontal = 13.dp, vertical = 11.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
@@ -411,30 +412,30 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
                             )
                         },
                 ) {
-                    Disc(34.dp, if (duration > 0) shown.toFloat() / duration else 0f)
-                    Spacer(Modifier.width(9.dp))
+                    Disc(36.dp, if (duration > 0) shown.toFloat() / duration else 0f)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         BasicText(
                             text = MusicCtl.title().ifEmpty { "未播放" },
                             style = MwType.body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                color = Color.White),
+                                color = MwTokens.ink),
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         if (MusicCtl.artist().isNotEmpty()) {
                             BasicText(
                                 text = MusicCtl.artist(),
                                 style = MwType.caption.copy(fontSize = 10.5.sp,
-                                    color = Color.White.copy(alpha = 0.58f)),
+                                    color = MwTokens.ink.copy(alpha = 0.58f)),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                     Box(
-                        modifier = Modifier.size(30.dp).clip(CircleShape)
+                        modifier = Modifier.size(32.dp).clip(CircleShape)
                             .clickable { setMini(true) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, "收起", tint = Color.White.copy(alpha = 0.7f),
+                        Icon(Icons.Rounded.KeyboardArrowDown, "收起", tint = MwTokens.ink.copy(alpha = 0.7f),
                             modifier = Modifier.size(20.dp))
                     }
                 }
@@ -454,17 +455,17 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
                         style = MwType.body.copy(
                             fontSize = if (value.isEmpty()) 12.sp else 15.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = if (value.isEmpty()) 0.42f else 0.96f),
+                            color = MwTokens.ink.copy(alpha = if (value.isEmpty()) 0.42f else 0.96f),
                         ),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
-                Spacer(Modifier.height(9.dp))
+                Spacer(Modifier.height(8.dp))
 
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(26.dp)
+                    modifier = Modifier.fillMaxWidth().height(24.dp)
                         .onSizeChanged { trackW = it.width.coerceAtLeast(1) }
                         .pointerInput(duration) {
                             if (duration <= 0) return@pointerInput
@@ -491,15 +492,16 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
                             }
                         },
                 ) {
+                    val ink = MwTokens.ink
                     Canvas(Modifier.fillMaxSize()) {
                         val cy = size.height / 2f
                         val f = if (duration > 0) (shown.toFloat() / duration).coerceIn(0f, 1f) else 0f
-                        drawLine(Color.White.copy(alpha = 0.20f), Offset(0f, cy),
+                        drawLine(ink.copy(alpha = 0.20f), Offset(0f, cy),
                             Offset(size.width, cy), 3.dp.toPx(), StrokeCap.Round)
-                        drawLine(Color.White.copy(alpha = 0.92f), Offset(0f, cy),
+                        drawLine(ink.copy(alpha = 0.92f), Offset(0f, cy),
                             Offset(size.width * f, cy), 3.dp.toPx(), StrokeCap.Round)
                         val x = (size.width * f).coerceIn(6.dp.toPx(), size.width - 6.dp.toPx())
-                        drawCircle(Color.White, 5.dp.toPx(), Offset(x, cy))
+                        drawCircle(ink, 5.dp.toPx(), Offset(x, cy))
                     }
                 }
 
@@ -507,21 +509,21 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
                     BasicText(
                         text = clock(shown),
                         style = MwType.caption.copy(fontSize = 10.sp,
-                            color = Color.White.copy(alpha = 0.55f)),
+                            color = MwTokens.ink.copy(alpha = 0.55f)),
                     )
                     Spacer(Modifier.weight(1f))
                     IconAction(Icons.Rounded.SkipPrevious, "上一首", 22.dp) { MusicCtl.prev(ctx) }
                     Spacer(Modifier.width(4.dp))
                     Box(
                         modifier = Modifier.size(36.dp).clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.14f))
+                            .background(MwTokens.ink.copy(alpha = 0.14f))
                             .clickable { MusicCtl.toggle(ctx) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (playing) "暂停" else "播放",
-                            tint = Color.White, modifier = Modifier.size(22.dp),
+                            tint = MwTokens.ink, modifier = Modifier.size(22.dp),
                         )
                     }
                     Spacer(Modifier.width(4.dp))
@@ -530,16 +532,16 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
                     BasicText(
                         text = clock(duration),
                         style = MwType.caption.copy(fontSize = 10.sp,
-                            color = Color.White.copy(alpha = 0.55f)),
+                            color = MwTokens.ink.copy(alpha = 0.55f)),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Box(
-                        modifier = Modifier.size(26.dp).clip(CircleShape)
+                        modifier = Modifier.size(28.dp).clip(CircleShape)
                             .clickable { MusicCtl.stop(ctx) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Close, "停止", tint = Color.White.copy(alpha = 0.55f),
-                            modifier = Modifier.size(17.dp))
+                        Icon(Icons.Rounded.Close, "停止", tint = MwTokens.ink.copy(alpha = 0.55f),
+                            modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -549,19 +551,20 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
     /** 小圆形"唱片"：外圈进度 + 内圈柔光，不依赖网络封面。 */
     @Composable
     private fun Disc(diameter: androidx.compose.ui.unit.Dp, progress: Float) {
+        val ink = MwTokens.ink
         Canvas(Modifier.size(diameter)) {
             val r = size.minDimension / 2f
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.05f)),
+                    listOf(ink.copy(alpha = 0.26f), ink.copy(alpha = 0.05f)),
                     center = center, radius = r,
                 ),
                 radius = r - 2.dp.toPx(),
             )
-            drawCircle(Color.White.copy(alpha = 0.10f), radius = 3.2.dp.toPx(), center = center)
-            drawCircle(Color.White.copy(alpha = 0.22f), radius = r - 1.5.dp.toPx(),
+            drawCircle(ink.copy(alpha = 0.10f), radius = 3.2.dp.toPx(), center = center)
+            drawCircle(ink.copy(alpha = 0.22f), radius = r - 1.5.dp.toPx(),
                 style = Stroke(1.2.dp.toPx()))
-            drawArc(Color.White.copy(alpha = 0.9f), -90f, 360f * progress.coerceIn(0f, 1f), false,
+            drawArc(ink.copy(alpha = 0.9f), -90f, 360f * progress.coerceIn(0f, 1f), false,
                 size = Size((r - 1.5.dp.toPx()) * 2, (r - 1.5.dp.toPx()) * 2),
                 topLeft = Offset(1.5.dp.toPx(), 1.5.dp.toPx()),
                 style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
@@ -576,10 +579,10 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
         onTap: () -> Unit,
     ) {
         Box(
-            modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onTap),
+            modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onTap),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, label, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(size))
+            Icon(icon, label, tint = MwTokens.ink.copy(alpha = 0.9f), modifier = Modifier.size(size))
         }
     }
 
@@ -596,17 +599,18 @@ class MwMusicFloat(context: Context) : FrameLayout(context) {
     /** 一圈进度：小圆和长条共用，比例直接取 MusicCtl 的位置/时长。 */
     @Composable
     private fun Ring(diameter: androidx.compose.ui.unit.Dp) {
+        val ink = MwTokens.ink
         Canvas(Modifier.size(diameter)) {
             val d = size.minDimension - 2.dp.toPx()
             val top = (size.minDimension - d) / 2f
             val left = top
-            drawArc(Color.White.copy(alpha = 0.24f), 0f, 360f, false,
+            drawArc(ink.copy(alpha = 0.24f), 0f, 360f, false,
                 size = Size(d, d), topLeft = Offset(left, top),
                 style = Stroke(width = 2.dp.toPx()))
             val total = MusicCtl.durationMs()
             val done = MusicCtl.positionMs()
             if (total > 0) {
-                drawArc(Color.White.copy(alpha = 0.9f), -90f, 360f * done / total, false,
+                drawArc(ink.copy(alpha = 0.9f), -90f, 360f * done / total, false,
                     size = Size(d, d), topLeft = Offset(left, top),
                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
             }

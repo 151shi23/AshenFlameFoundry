@@ -59,23 +59,24 @@ public final class ApiKeyView {
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(BG);
-        bg.setCornerRadius(dp(ctx, 10));
-        bg.setStroke(1, LINE);
+        bg.setColor(com.mineways.ui.MwViews.isDark(ctx) ? 0x18FFFFFF : 0x0E0F172A);
+        bg.setCornerRadius(dp(ctx, 12));
+        bg.setStroke(dp(ctx, 1), com.mineways.ui.MwViews.hairline(ctx));
         box.setBackground(bg);
         box.setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 8));
 
         TextView label = new TextView(ctx);
         label.setText("本应用 API Key（网页生成授权码时填这个）");
         label.setTextSize(11);
-        label.setTextColor(DIM);
+        label.setTextColor(com.mineways.ui.MwViews.text2(ctx));
+        com.mineways.ui.MwDefaultFonts.apply(label, 400, false);
         box.addView(label);
 
         TextView value = new TextView(ctx);
         value.setText(key);
-        value.setTextSize(15);
-        value.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        value.setTextColor(TEXT);
+        value.setTextSize(14);
+        com.mineways.ui.MwDefaultFonts.apply(value, 700, false);
+        value.setTextColor(com.mineways.ui.MwViews.text(ctx));
         value.setPadding(0, dp(ctx, 6), 0, dp(ctx, 6));
         value.setTextIsSelectable(true);
         value.setOnClickListener(v -> copy(ctx, key, "API Key 已复制，去网页粘贴"));
@@ -87,9 +88,9 @@ public final class ApiKeyView {
 
         TextView btn = new TextView(ctx);
         btn.setText("复制 API Key");
-        btn.setTextSize(14);
-        btn.setTypeface(Typeface.DEFAULT_BOLD);
-        btn.setTextColor(ACCENT);
+        btn.setTextSize(13.5f);
+        com.mineways.ui.MwDefaultFonts.apply(btn, 700, false);
+        btn.setTextColor(com.mineways.ui.MwViews.accent(ctx));
         btn.setPadding(0, dp(ctx, 4), 0, dp(ctx, 4));
         btn.setClickable(true);
         btn.setOnClickListener(v -> copy(ctx, key, "API Key 已复制，去网页粘贴"));

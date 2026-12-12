@@ -36,7 +36,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="150dp"
                 android:layout_marginTop="8dp"
-                android:background="#15171B"
+                android:background="@color/surfaceVariant"
                 android:contentDescription="@string/png_preview_desc"
                 android:scaleType="fitCenter" />
 

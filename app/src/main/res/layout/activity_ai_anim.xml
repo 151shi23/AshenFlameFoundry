@@ -152,14 +152,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:background="#15171B"
+                android:background="@color/surfaceVariant"
                 android:editable="false"
                 android:fontFamily="monospace"
                 android:gravity="top"
                 android:minLines="10"
-                android:padding="8dp"
-                android:textColor="#E8EAED"
-                android:textColorHint="#888888"
+                android:padding="12dp"
+                android:textColor="@color/onSurface"
+                android:textColorHint="@color/ember_dim"
                 android:textIsSelectable="true"
                 android:textSize="11sp" />
 

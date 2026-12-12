@@ -33,15 +33,15 @@ import java.io.OutputStream;
  */
 public class AstrBotActivity extends Activity {
 
-    private static final int BG = 0xFF000000;
-    private static final int CARD_TINT = 0x12FFFFFF;
-    private static final int TEXT = 0xFFFFFFFF;
-    private static final int DIM = 0x99FFFFFF;
-    private static final int FAINT = 0x5CFFFFFF;
-    private static final int ACCENT = 0xFFFFFFFF;
-    private static final int OK = 0xFF57C785;
-    private static final int WARN = 0xFFE0B44C;
-    private static final int BAD = 0xFFFF6B6B;
+    private int BG = 0xFF000000;
+    private int CARD_TINT = 0x12FFFFFF;
+    private int TEXT = 0xFFFFFFFF;
+    private int DIM = 0x99FFFFFF;
+    private int FAINT = 0x5CFFFFFF;
+    private int ACCENT = 0xFFFFFFFF;
+    private int OK = 0xFF57C785;
+    private int WARN = 0xFFE0B44C;
+    private int BAD = 0xFFFF6B6B;
 
     private static final int TAB_OVERVIEW = 0;
     private static final int TAB_CONNECT = 1;
@@ -77,6 +77,15 @@ public class AstrBotActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        BG = MwViews.bg(this);
+        CARD_TINT = MwViews.surface(this);
+        TEXT = MwViews.text(this);
+        DIM = MwViews.text2(this);
+        FAINT = MwViews.text3(this);
+        ACCENT = MwViews.accent(this);
+        OK = MwViews.ok(this);
+        WARN = MwViews.warn(this);
+        BAD = MwViews.danger(this);
         setContentView(buildRoot());
         refresh();
         runPreflight();
@@ -173,10 +182,10 @@ public class AstrBotActivity extends Activity {
         for (int i = 0; i < tabBtns.length; i++) {
             if (tabBtns[i] == null) continue;
             final boolean on = i == tab;
-            tabBtns[i].setTextColor(on ? MwViews.onAccent() : 0x99FFFFFF);
+            tabBtns[i].setTextColor(on ? MwViews.onAccent(this) : DIM);
             tabBtns[i].setBackground(on
                     ? MwViews.accentFill(this, 100, true)
-                    : MwViews.outline(this, 100, 0x1FFFFFFF));
+                    : MwViews.outline(this, 100, MwViews.hairline(this)));
         }
         if (pageOverview != null) pageOverview.setVisibility(tab == TAB_OVERVIEW ? View.VISIBLE : View.GONE);
         if (pageConnect != null) pageConnect.setVisibility(tab == TAB_CONNECT ? View.VISIBLE : View.GONE);
@@ -467,7 +476,7 @@ public class AstrBotActivity extends Activity {
         logs.addView(head);
 
         tvLog = new TextView(this);
-        tvLog.setTextColor(0x99FFFFFF);
+        tvLog.setTextColor(DIM);
         tvLog.setTextSize(10);
         tvLog.setTypeface(android.graphics.Typeface.MONOSPACE);
         tvLog.setTextIsSelectable(true);
@@ -550,15 +559,15 @@ public class AstrBotActivity extends Activity {
 
         final boolean napSel = AstrBotEnv.BRIDGE_NAPCAT.equals(AstrBotEnv.bridge(this));
         if (btnBridgeNap != null) {
-            btnBridgeNap.setTextColor(napSel ? 0xFF000000 : 0x99FFFFFF);
+            btnBridgeNap.setTextColor(napSel ? MwViews.onAccent(this) : DIM);
             btnBridgeNap.setBackground(napSel
                     ? MwViews.accentFill(this, 100, true)
-                    : MwViews.outline(this, 100, 0x1FFFFFFF));
+                    : MwViews.outline(this, 100, MwViews.hairline(this)));
             btnBridgeSnow.setVisibility(AstrBotEnv.snowEnabled(this) ? View.VISIBLE : View.GONE);
-            btnBridgeSnow.setTextColor(!napSel ? 0xFF000000 : 0x99FFFFFF);
+            btnBridgeSnow.setTextColor(!napSel ? MwViews.onAccent(this) : DIM);
             btnBridgeSnow.setBackground(!napSel
                     ? MwViews.accentFill(this, 100, true)
-                    : MwViews.outline(this, 100, 0x1FFFFFFF));
+                    : MwViews.outline(this, 100, MwViews.hairline(this)));
         }
         if (tvQq != null) {
             tvQq.setText(qq ? "已安装" : "未安装（NapCat/SnowLuma 未附带，需导入 arm64 安装包）");

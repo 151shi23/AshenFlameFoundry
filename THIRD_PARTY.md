@@ -41,6 +41,7 @@ the one shipped in the upstream project and/or in the file headers listed below.
 | jszip（网页侧 ZIP 读写） | 打进 `assets/opencut/**`、`assets/music/**`、`4dgen` 包的 JS bundle | Stuk/jszip | **MIT / GPL-3.0 双许可**（此处按 MIT 使用） |
 | OpenAI Whisper（onnx-community 导出的 base 模型） | `app/src/main/assets/opencut/models/onnx-community/whisper-base/**`（剪辑器语音转写，权重随素材包分发） | openai/whisper → onnx-community（Hugging Face 导出） | 上游代码 **MIT**；**模型权重按其模型页条款**（本仓库不改动权重；再分发前请核对 huggingface.co/onnx-community/whisper-base） |
 | KomiCore（开源商店内核：仓库发现 / 版本解析 / 镜像下载 / README 翻译） | `app/src/main/java/com/komicore/**`（24 个文件原样引入，内核未改动） | 用户提供的 `komicore.zip`（包名 `com.komicore`，README 声明 Apache-2.0） | **Apache-2.0**（许可全文见 `app/src/main/assets/komi/LICENSE`）。本项目侧只新增 `app/src/main/java/com/mineways/komi/**` 适配层：云控开关、安卓相关度过滤、中文 Markdown 渲染、玻璃 UI、安装与保存 |
+| Google Sans（可变字体，v14.000，仅用于默认拉丁字符与等宽数字） | app/src/main/assets/fonts/google_sans_vf.ttf | googlefonts/googlesans（Copyright 2025 The Google Sans Project Authors）| SIL Open Font License 1.1（OFL-1.1）（字体文件内嵌许可声明；可免费使用与再分发，不得单独出售字体本身；中文回退至系统默认无衬线，用户自选/导入字体优先生效） |
 
 ### 云间列车（`app/src/main/assets/cloudtrain/`）
 

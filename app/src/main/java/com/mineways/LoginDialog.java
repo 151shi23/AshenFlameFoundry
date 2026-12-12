@@ -50,13 +50,15 @@ public final class LoginDialog {
         TextView head = new TextView(a);
         head.setTextSize(17);
         head.setTypeface(Typeface.DEFAULT_BOLD);
-        head.setTextColor(TEXT);
+        head.setTextColor(com.mineways.ui.MwViews.text(a));
+        com.mineways.ui.MwDefaultFonts.apply(head, 700, false);
         head.setText("登录");
         root.addView(head);
 
         TextView sub = new TextView(a);
         sub.setTextSize(12);
-        sub.setTextColor(DIM);
+        sub.setTextColor(com.mineways.ui.MwViews.text2(a));
+        com.mineways.ui.MwDefaultFonts.apply(sub, 400, false);
         sub.setLineSpacing(dp(a, 3), 1f);
         sub.setPadding(0, dp(a, 8), 0, dp(a, 14));
         sub.setText("用哪一种方式登录都行。功能要不要登录、要不要在名单里，由云端配置逐条规定；"
@@ -78,10 +80,12 @@ public final class LoginDialog {
             root.addView(wrap(a, out));
         }
 
-        new AlertDialog.Builder(a)
+        AlertDialog dlg = new AlertDialog.Builder(a)
                 .setView(root)
                 .setNegativeButton("关闭", null)
-                .show();
+                .create();
+        com.mineways.ui.MwViews.styleDialog(dlg);
+        dlg.show();
     }
 
     /** 一档一行：档名 + 现状 + 登录 / 退出。 */
@@ -97,8 +101,8 @@ public final class LoginDialog {
         LinearLayout line = new LinearLayout(a);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(dp(a, 14), dp(a, 12), dp(a, 14), dp(a, 12));
-        line.setBackground(round(a, PANEL, 12));
+        line.setPadding(dp(a, 16), dp(a, 12), dp(a, 16), dp(a, 12));
+        line.setBackground(round(a, com.mineways.ui.MwViews.surface(a), 12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(a, 8);
@@ -112,13 +116,15 @@ public final class LoginDialog {
         TextView name = new TextView(a);
         name.setTextSize(14);
         name.setTypeface(Typeface.DEFAULT_BOLD);
-        name.setTextColor(TEXT);
+        name.setTextColor(com.mineways.ui.MwViews.text(a));
+        com.mineways.ui.MwDefaultFonts.apply(name, 700, false);
         name.setText(LoginPolicy.scopeCn(scope));
         texts.addView(name);
 
         TextView st = new TextView(a);
         st.setTextSize(11);
-        st.setTextColor(DIM);
+        st.setTextColor(com.mineways.ui.MwViews.text2(a));
+        com.mineways.ui.MwDefaultFonts.apply(st, 400, false);
         st.setPadding(0, dp(a, 3), 0, 0);
         st.setText(acc.live()
                 ? ("已登录：" + acc.display() + (hits(a, scope) ? " · 已在名单里" : " · 还没进名单"))
@@ -183,12 +189,14 @@ public final class LoginDialog {
         TextView t = new TextView(a);
         t.setTextSize(15);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextColor(TEXT);
+        t.setTextColor(com.mineways.ui.MwViews.text(a));
+        com.mineways.ui.MwDefaultFonts.apply(t, 700, false);
         t.setText("论坛登录");
         box.addView(t);
         TextView s = new TextView(a);
         s.setTextSize(12);
-        s.setTextColor(DIM);
+        s.setTextColor(com.mineways.ui.MwViews.text2(a));
+        com.mineways.ui.MwDefaultFonts.apply(s, 400, false);
         s.setPadding(0, dp(a, 6), 0, dp(a, 12));
         s.setText("授权码登录能带回头像与注册时间；只注册过、没设过密码的账号用「邮箱验证码」。");
         box.addView(s);
@@ -203,7 +211,9 @@ public final class LoginDialog {
             dismiss(self);
             ProLoginDialog.show(a, record -> close(cb, a));
         }, true));
-        self[0] = new AlertDialog.Builder(a).setView(box).setNegativeButton("返回", null).show();
+        self[0] = new AlertDialog.Builder(a).setView(box).setNegativeButton("返回", null).create();
+        com.mineways.ui.MwViews.styleDialog(self[0]);
+        self[0].show();
     }
 
     private static void dismiss(AlertDialog[] d) {
@@ -241,11 +251,13 @@ public final class LoginDialog {
             android.view.View.OnClickListener click, boolean fullWidth) {
         TextView b = new TextView(a);
         b.setTextSize(13);
-        b.setTextColor(accent ? 0xFF101010 : TEXT);
+        b.setTextColor(accent ? com.mineways.ui.MwViews.onAccent(a) : com.mineways.ui.MwViews.text(a));
+        com.mineways.ui.MwDefaultFonts.apply(b, accent ? 700 : 500, false);
         b.setText(text);
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(a, 16), dp(a, 10), dp(a, 16), dp(a, 10));
-        b.setBackground(round(a, accent ? ACCENT : 0x33FFFFFF, 999));
+        b.setBackground(round(a, accent ? com.mineways.ui.MwViews.accent(a)
+                : com.mineways.ui.MwViews.surfaceHigh(a), 999));
         if (click != null) {
             b.setOnClickListener(click);
         }

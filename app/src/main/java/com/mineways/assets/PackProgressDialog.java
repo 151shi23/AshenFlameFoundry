@@ -53,26 +53,29 @@ public final class PackProgressDialog {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(pad, dp(a, 16), pad, dp(a, 4));
 
+        com.mineways.ui.MwViews.Style st = com.mineways.ui.MwViews.style(a);
         TextView percent = new TextView(a);
         percent.setText("0%");
         percent.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
-        percent.setTypeface(Typeface.DEFAULT_BOLD);
+        com.mineways.ui.MwDefaultFonts.apply(percent, 700, false);
         percent.setGravity(Gravity.CENTER);
-        percent.setTextColor(0xFFF4F8FF);
+        percent.setTextColor(com.mineways.ui.MwViews.text(a));
         box.addView(percent, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
+        com.mineways.ui.MwViews.styleProgressBar(bar, st);
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(a, 10));
-        barLp.topMargin = dp(a, 10);
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(a, 8));
+        barLp.topMargin = dp(a, 12);
         box.addView(bar, barLp);
 
         TextView detail = new TextView(a);
         detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        com.mineways.ui.MwDefaultFonts.apply(detail, 400, false);
         detail.setGravity(Gravity.CENTER);
-        detail.setTextColor(0xFFC2CDDD);
+        detail.setTextColor(com.mineways.ui.MwViews.text2(a));
         LinearLayout.LayoutParams detailLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         detailLp.topMargin = dp(a, 12);
@@ -80,8 +83,9 @@ public final class PackProgressDialog {
 
         TextView stage = new TextView(a);
         stage.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        com.mineways.ui.MwDefaultFonts.apply(stage, 400, false);
         stage.setGravity(Gravity.CENTER);
-        stage.setTextColor(0xFF8C98AA);
+        stage.setTextColor(com.mineways.ui.MwViews.text3(a));
         LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         stageLp.topMargin = dp(a, 4);
@@ -99,6 +103,7 @@ public final class PackProgressDialog {
             stage.setText("正在取消…");
         });
         dlg.show();
+        com.mineways.ui.MwViews.styleDialog(dlg);
 
         return new PackProgressDialog(dlg, percent, detail, stage, bar);
     }

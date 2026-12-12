@@ -41,7 +41,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -98,15 +100,45 @@ class PlazaTabView(context: Context) : FrameLayout(context) {
         val compose = ComposeView(context)
         compose.clipToPadding = false
         compose.setContent {
+            val isDark = MwTokens.syncComposeTheme()
+            val ff = MwTokens.bodyFamily ?: com.mineways.ui.MwDefaultFonts.composeFontFamily
+            val tnum = com.mineways.ui.MwDefaultFonts.TABULAR_NUMS
+            val baseTypo = Typography()
+            fun TextStyle.withMw(): TextStyle = copy(fontFamily = ff, fontFeatureSettings = tnum)
+            val typo = Typography(
+                displayLarge = baseTypo.displayLarge.withMw(),
+                displayMedium = baseTypo.displayMedium.withMw(),
+                displaySmall = baseTypo.displaySmall.withMw(),
+                headlineLarge = baseTypo.headlineLarge.withMw(),
+                headlineMedium = baseTypo.headlineMedium.withMw(),
+                headlineSmall = baseTypo.headlineSmall.withMw(),
+                titleLarge = baseTypo.titleLarge.withMw(),
+                titleMedium = baseTypo.titleMedium.withMw(),
+                titleSmall = baseTypo.titleSmall.withMw(),
+                bodyLarge = baseTypo.bodyLarge.withMw(),
+                bodyMedium = baseTypo.bodyMedium.withMw(),
+                bodySmall = baseTypo.bodySmall.withMw(),
+                labelLarge = baseTypo.labelLarge.withMw(),
+                labelMedium = baseTypo.labelMedium.withMw(),
+                labelSmall = baseTypo.labelSmall.withMw(),
+            )
             MaterialTheme(
-                colorScheme = darkColorScheme(
+                colorScheme = if (isDark) darkColorScheme(
                     background = Color.Black,
                     surface = Color(0xFF101114),
                     primary = Color.White,
                     onPrimary = Color.Black,
                     onBackground = Color.White,
                     onSurface = Color.White,
-                )
+                ) else lightColorScheme(
+                    background = Color(0xFFF2F5FA),
+                    surface = Color(0xFFFAFBFD),
+                    primary = Color(0xFF182230),
+                    onPrimary = Color.White,
+                    onBackground = Color(0xFF0E1117),
+                    onSurface = Color(0xFF0E1117),
+                ),
+                typography = typo
             ) {
                 PlazaTabScreen(context)
             }
@@ -128,8 +160,11 @@ private class PlazaGlass(
 @Composable
 private fun rememberPlazaGlass(): PlazaGlass {
     val context = LocalContext.current
+    val isDark = MwTokens.syncComposeTheme()
     val tier = rememberMwTier(context)
-    val spec = remember(context) { MwTokens.spec(context) }
+    val spec = remember(context, isDark, com.mineways.ui.skin.MwSkin.version(context)) {
+        MwTokens.spec(context)
+    }
     val bd = rememberLayerBackdrop()
     return remember(tier, spec, bd) { PlazaGlass(bd, spec, tier) }
 }
@@ -284,18 +319,27 @@ private fun PlazaTabScreen(context: Context) {
     }
 
     val photoVer = remember { com.mineways.cloud.CloudAssets.backgroundVersion() }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // ① 背景层：和首页用同一张照片（云控 BG 优先，缺省包内星空），压暗后录进 backdrop。
+    val isDark = MwTokens.syncComposeTheme()
+    val th = glass.spec.theme
+    val useLightBackdrop = !isDark && th.bgImage.isEmpty() && th.bgMode == "auto"
+    Box(Modifier.fillMaxSize().background(if (isDark) Color(th.bg) else MwTokens.bg)) {
+        // ① 背景层：深色延续照片暗幕，浅色铺日光柔色背板，让液态玻璃卡片清晰折射。
         Box(Modifier.fillMaxSize().layerBackdrop(glass.bd)) {
-            val th = glass.spec.theme
             val isPhoto = th.bgMode == "image" || (th.bgMode == "auto" && glass.spec.flow)
-            if (isPhoto) {
+            if (useLightBackdrop) {
+                com.mineways.ui.MwLightSceneBackdrop(glass.spec, photoVer, context)
+            } else if (isPhoto) {
                 com.mineways.ui.MwBackdropImage(th, glass.tier, context, photoVer,
                         Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-                        Color.Black.copy(alpha = 0.35f),
-                        Color.Black.copy(alpha = 0.10f),
-                        Color.Black.copy(alpha = 0.45f)))))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                        if (isDark) listOf(
+                                Color.Black.copy(alpha = 0.35f),
+                                Color.Black.copy(alpha = 0.10f),
+                                Color.Black.copy(alpha = 0.45f))
+                        else listOf(
+                                Color(0xFFF2F6FC).copy(alpha = 0.62f),
+                                Color(0xFFF7FAFF).copy(alpha = 0.46f),
+                                Color(0xFFEAF0FA).copy(alpha = 0.68f)))))
             } else {
                 Box(Modifier.fillMaxSize().background(com.mineways.ui.MwBackgroundBrush(
                         th, glass.spec.accent, th.bgFollowAccent)))
@@ -304,7 +348,7 @@ private fun PlazaTabScreen(context: Context) {
         // ② 内容层：滚动内容从玻璃下面穿过
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = bottomPad + 28.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPad + 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -499,7 +543,7 @@ private fun PlazaTabScreen(context: Context) {
             ModalBottomSheet(
                 onDismissRequest = { selected = null },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = Color(0xFF111216)
+                containerColor = plazaSheetBg()
             ) {
                 DetailSheet(context, glass, item, snapshot?.creatorOf(item), scope = scope,
                     onChanged = {
@@ -517,7 +561,7 @@ private fun PlazaTabScreen(context: Context) {
         ModalBottomSheet(
             onDismissRequest = { selectedCollection = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Color(0xFF111216)
+            containerColor = plazaSheetBg()
         ) {
             val list = snapshot?.collectionItems(collection) ?: emptyList()
             Column(
@@ -525,10 +569,10 @@ private fun PlazaTabScreen(context: Context) {
                     .verticalScroll(rememberScrollState())
                     .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp)
             ) {
-                Text(collection.title, color = Color.White, fontSize = 21.sp,
+                Text(collection.title, color = MwTokens.ink, fontSize = 21.sp,
                     fontWeight = FontWeight.Bold)
                 Text((if (collection.official) "官方收录 · " else "") + "${list.size} 个资源",
-                    color = Color(0x99FFFFFF), fontSize = 11.sp,
+                    color = plazaInk(0.66f), fontSize = 11.sp,
                     modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
                 list.forEach { item ->
                     Row(
@@ -539,15 +583,15 @@ private fun PlazaTabScreen(context: Context) {
                     ) {
                         Cover(item.previewCover, Modifier.size(54.dp))
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(item.title, color = Color.White, fontSize = 13.sp,
+                            Text(item.title, color = MwTokens.ink, fontSize = 13.sp,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${item.typeLabel()} · ${item.sizeText()}",
-                                color = Color(0x66FFFFFF), fontSize = 10.sp)
+                                color = plazaInk(0.52f), fontSize = 10.sp)
                         }
                     }
                 }
                 TextButton(onClick = { selectedCollection = null }, modifier = Modifier.fillMaxWidth()) {
-                    Text("关闭", color = Color(0x66FFFFFF), fontSize = 12.sp)
+                    Text("关闭", color = plazaInk(0.52f), fontSize = 12.sp)
                 }
             }
         }
@@ -556,7 +600,7 @@ private fun PlazaTabScreen(context: Context) {
         ModalBottomSheet(
             onDismissRequest = { selectedCreator = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Color(0xFF111216)
+            containerColor = plazaSheetBg()
         ) {
             CreatorSheet(
                 context = context,
@@ -574,7 +618,7 @@ private fun PlazaTabScreen(context: Context) {
         ModalBottomSheet(
             onDismissRequest = { showLibrary = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Color(0xFF111216)
+            containerColor = plazaSheetBg()
         ) {
             LibrarySheet(context, snapshot?.items ?: emptyList(), onChanged = {
                 favIds = PlazaFavorites.ids(context)
@@ -586,7 +630,7 @@ private fun PlazaTabScreen(context: Context) {
         ModalBottomSheet(
             onDismissRequest = { showCache = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Color(0xFF111216)
+            containerColor = plazaSheetBg()
         ) {
             CacheSheet(context, onClose = { showCache = false })
         }
@@ -599,11 +643,11 @@ private fun Header(glass: PlazaGlass, count: Int, onRefresh: () -> Unit,
     Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("资源广场", color = Color.White, fontSize = 26.sp,
+                Text("资源广场", color = MwTokens.ink, fontSize = 26.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp)
                 Text(
                     if (count > 0) "官方精选 · 每周更新 · $count 个资源" else "官方精选 · 每周更新",
-                    color = Color(0x66FFFFFF), fontSize = 11.sp,
+                    color = plazaInk(0.52f), fontSize = 11.sp,
                     modifier = Modifier.padding(top = 3.dp)
                 )
             }
@@ -628,7 +672,7 @@ private fun HeaderAction(glass: PlazaGlass, label: String, onClick: () -> Unit) 
     ) {
         Text(
             text = label,
-            color = Color(0xE6FFFFFF),
+            color = plazaInk(0.90f),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
@@ -664,7 +708,7 @@ private fun SecondaryTabs(glass: PlazaGlass, tabs: List<Pair<String, String>>, s
                 ) {
                     Text(
                         text = pair.second,
-                        color = if (on) MwTokens.onColorFor(glass.spec.accent) else Color(0xB3FFFFFF),
+                        color = if (on) MwTokens.onColorFor(glass.spec.accent) else plazaInk(0.72f),
                         fontSize = 12.sp,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Normal
                     )
@@ -689,11 +733,11 @@ private fun SearchField(glass: PlazaGlass, value: String, onValue: (String) -> U
             value = value,
             onValueChange = onValue,
             singleLine = true,
-            textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+            textStyle = TextStyle(color = MwTokens.ink, fontSize = 14.sp, fontFamily = MwTokens.bodyFamily ?: com.mineways.ui.MwDefaultFonts.composeFontFamily, fontFeatureSettings = com.mineways.ui.MwDefaultFonts.TABULAR_NUMS),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             decorationBox = { inner ->
                 if (value.isBlank()) {
-                    Text("搜标题、创作者、标签、简介", color = Color(0x66FFFFFF), fontSize = 13.sp)
+                    Text("搜标题、创作者、标签、简介", color = plazaInk(0.52f), fontSize = 13.sp)
                 }
                 inner()
             }
@@ -739,7 +783,7 @@ private fun Chip(glass: PlazaGlass, label: String, selected: Boolean, onClick: (
         ) {
             Text(
                 text = label,
-                color = Color(0xCCFFFFFF),
+                color = plazaInk(0.80f),
                 fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
             )
@@ -755,9 +799,9 @@ private fun SectionHeader(title: String, sub: String) {
             .padding(top = 6.dp),
         verticalAlignment = Alignment.Bottom
     ) {
-        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+        Text(title, color = MwTokens.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f))
-        Text(sub, color = Color(0x66FFFFFF), fontSize = 10.sp)
+        Text(sub, color = plazaInk(0.52f), fontSize = 10.sp)
     }
 }
 
@@ -776,10 +820,10 @@ private fun FeaturedRow(glass: PlazaGlass, items: List<PlazaItem>, onClick: (Pla
             ) {
                 Column {
                     Cover(item.previewCover, Modifier.fillMaxWidth().height(132.dp))
-                    Text(item.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    Text(item.title, color = MwTokens.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 11.dp, end = 11.dp, top = 9.dp))
-                    Text(item.author.ifBlank { "未知创作者" }, color = Color(0x99FFFFFF),
+                    Text(item.author.ifBlank { "未知创作者" }, color = plazaInk(0.66f),
                         fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp))
                 }
             }
@@ -835,18 +879,18 @@ private fun ResourceCard(glass: PlazaGlass, item: PlazaItem, modifier: Modifier,
                     )
                 }
             }
-            Text(item.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            Text(item.title, color = MwTokens.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
-            Text(item.author.ifBlank { "未知创作者" }, color = Color(0x99FFFFFF),
+            Text(item.author.ifBlank { "未知创作者" }, color = plazaInk(0.66f),
                 fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
             Row(Modifier.padding(horizontal = 10.dp, vertical = 3.dp)) {
-                Text(item.typeLabel(), color = Color(0xCCFFFFFF), fontSize = 9.sp)
+                Text(item.typeLabel(), color = plazaInk(0.80f), fontSize = 9.sp)
                 Spacer(Modifier.width(6.dp))
-                Text(item.sizeText(), color = Color(0x66FFFFFF), fontSize = 9.sp)
+                Text(item.sizeText(), color = plazaInk(0.52f), fontSize = 9.sp)
             }
             if (item.isCloud()) {
-                Text(item.sourceLabel(), color = Color(0xFFE0A35A), fontSize = 9.sp,
+                Text(item.sourceLabel(), color = plazaGold(), fontSize = 9.sp,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
             } else {
                 Text("官方 Release", color = Color(0xFF9E9E9E), fontSize = 9.sp,
@@ -858,7 +902,7 @@ private fun ResourceCard(glass: PlazaGlass, item: PlazaItem, modifier: Modifier,
 
 @Composable
 private fun Cover(url: String, modifier: Modifier) {
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF25282E))) {
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(plazaCardBg())) {
         if (url.isNotBlank()) {
             AndroidView(
                 factory = { ctx ->
@@ -889,7 +933,7 @@ private fun RankingCard(glass: PlazaGlass, snapshot: PlazaCatalog.Snapshot, rank
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(ranking.title, color = Color.White, fontSize = 15.sp,
+                    Text(ranking.title, color = MwTokens.ink, fontSize = 15.sp,
                         fontWeight = FontWeight.Bold)
                     val sub = listOfNotNull(
                         ranking.window.ifBlank { null },
@@ -897,11 +941,11 @@ private fun RankingCard(glass: PlazaGlass, snapshot: PlazaCatalog.Snapshot, rank
                         ranking.type.takeIf { it != "all" }?.let { typeLabelOf(it) }
                     ).joinToString(" · ")
                     if (sub.isNotBlank()) {
-                        Text(sub, color = Color(0x66FFFFFF), fontSize = 10.sp,
+                        Text(sub, color = plazaInk(0.52f), fontSize = 10.sp,
                             modifier = Modifier.padding(top = 2.dp))
                     }
                 }
-                Text("TOP ${ranking.entries.size}", color = Color(0x66FFFFFF), fontSize = 10.sp)
+                Text("TOP ${ranking.entries.size}", color = plazaInk(0.52f), fontSize = 10.sp)
             }
             ranking.entries.take(10).forEach { entry ->
                 val item = snapshot.byId[entry.id] ?: return@forEach
@@ -912,11 +956,11 @@ private fun RankingCard(glass: PlazaGlass, snapshot: PlazaCatalog.Snapshot, rank
                 ) {
                     RankBadge(entry.rank)
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                        Text(item.title, color = Color.White, fontSize = 12.5.sp,
+                        Text(item.title, color = MwTokens.ink, fontSize = 12.5.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             item.author.ifBlank { "未知创作者" } + " · " + item.typeLabel(),
-                            color = Color(0x66FFFFFF), fontSize = 10.sp,
+                            color = plazaInk(0.52f), fontSize = 10.sp,
                             modifier = Modifier.padding(top = 2.dp)
                         )
                     }
@@ -942,9 +986,9 @@ private fun RankBadge(rank: Int) {
         Modifier.size(24.dp).clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    rank == 1 -> Color.White
-                    top -> Color(0x33FFFFFF)
-                    else -> Color(0x14FFFFFF)
+                    rank == 1 -> plazaPrimaryBg()
+                    top -> plazaChipBg(0.20f)
+                    else -> plazaChipBg(0.08f)
                 }
             ),
         contentAlignment = Alignment.Center
@@ -952,9 +996,9 @@ private fun RankBadge(rank: Int) {
         Text(
             "$rank",
             color = when {
-                rank == 1 -> Color.Black
-                top -> Color.White
-                else -> Color(0x99FFFFFF)
+                rank == 1 -> plazaPrimaryFg()
+                top -> MwTokens.ink
+                else -> plazaInk(0.66f)
             },
             fontSize = 11.sp, fontWeight = FontWeight.Bold
         )
@@ -979,7 +1023,7 @@ private fun CreatorCard(glass: PlazaGlass, creator: PlazaCreator, count: Int, on
         Avatar(creator.avatar, creator.name, 46.dp)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(creator.name, color = Color.White, fontSize = 14.sp,
+                Text(creator.name, color = MwTokens.ink, fontSize = 14.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 if (creator.official) {
@@ -994,13 +1038,13 @@ private fun CreatorCard(glass: PlazaGlass, creator: PlazaCreator, count: Int, on
                 }
             }
             if (creator.bio.isNotBlank()) {
-                Text(creator.bio, color = Color(0x80FFFFFF), fontSize = 11.sp,
+                Text(creator.bio, color = plazaInk(0.58f), fontSize = 11.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 3.dp))
             }
         }
-        Text("$count 个资源", color = Color(0x99FFFFFF), fontSize = 10.sp)
-        Text("  ›", color = Color(0x66FFFFFF), fontSize = 14.sp)
+        Text("$count 个资源", color = plazaInk(0.66f), fontSize = 10.sp)
+        Text("  ›", color = plazaInk(0.52f), fontSize = 14.sp)
         }
     }
 }
@@ -1008,7 +1052,7 @@ private fun CreatorCard(glass: PlazaGlass, creator: PlazaCreator, count: Int, on
 @Composable
 private fun Avatar(url: String, name: String, size: androidx.compose.ui.unit.Dp) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(Color(0xFF25282E)),
+        Modifier.size(size).clip(CircleShape).background(plazaCardBg()),
         contentAlignment = Alignment.Center
     ) {
         if (url.isNotBlank()) {
@@ -1021,7 +1065,7 @@ private fun Avatar(url: String, name: String, size: androidx.compose.ui.unit.Dp)
             )
         } else {
             Text(
-                name.take(1).ifBlank { "?" }, color = Color.White,
+                name.take(1).ifBlank { "?" }, color = MwTokens.ink,
                 fontSize = 18.sp, fontWeight = FontWeight.Bold
             )
         }
@@ -1058,18 +1102,18 @@ private fun CollectionCard(glass: PlazaGlass, snapshot: PlazaCatalog.Snapshot, c
                             .padding(horizontal = 6.dp, vertical = 1.dp)
                     )
                 }
-                Text(c.title, color = Color.White, fontSize = 13.5.sp,
+                Text(c.title, color = MwTokens.ink, fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
             if (c.summary.isNotBlank()) {
-                Text(c.summary, color = Color(0x80FFFFFF), fontSize = 10.5.sp,
+                Text(c.summary, color = plazaInk(0.58f), fontSize = 10.5.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 3.dp))
             }
             Text(
                 "${list.size} 个资源" + if (c.curatedBy.isBlank()) "" else " · ${c.curatedBy}",
-                color = Color(0x66FFFFFF), fontSize = 10.sp,
+                color = plazaInk(0.52f), fontSize = 10.sp,
                 modifier = Modifier.padding(top = 3.dp)
             )
         }
@@ -1080,7 +1124,7 @@ private fun CollectionCard(glass: PlazaGlass, snapshot: PlazaCatalog.Snapshot, c
 @Composable
 private fun HintBlock(text: String) {
     Text(
-        text, color = Color(0x66FFFFFF), fontSize = 12.sp,
+        text, color = plazaInk(0.52f), fontSize = 12.sp,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp)
     )
@@ -1099,7 +1143,7 @@ private fun CreatorSheet(context: Context, creator: PlazaCreator, items: List<Pl
             Avatar(creator.avatar, creator.name, 56.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(creator.name, color = Color.White, fontSize = 20.sp,
+                    Text(creator.name, color = MwTokens.ink, fontSize = 20.sp,
                         fontWeight = FontWeight.Bold)
                     if (creator.official) {
                         Text(
@@ -1112,12 +1156,12 @@ private fun CreatorSheet(context: Context, creator: PlazaCreator, items: List<Pl
                         )
                     }
                 }
-                Text("${items.size} 个资源", color = Color(0x66FFFFFF), fontSize = 11.sp,
+                Text("${items.size} 个资源", color = plazaInk(0.52f), fontSize = 11.sp,
                     modifier = Modifier.padding(top = 3.dp))
             }
         }
         if (creator.bio.isNotBlank()) {
-            Text(creator.bio, color = Color(0xCCFFFFFF), fontSize = 12.sp,
+            Text(creator.bio, color = plazaInk(0.80f), fontSize = 12.sp,
                 modifier = Modifier.padding(top = 12.dp))
         }
         val link = creator.homepage.ifBlank { creator.github }
@@ -1136,7 +1180,7 @@ private fun CreatorSheet(context: Context, creator: PlazaCreator, items: List<Pl
                 },
                 contentPadding = PaddingValues(0.dp)
             ) {
-                Text("创作者主页  ↗", color = Color(0xFFD7A36A), fontSize = 11.sp)
+                Text("创作者主页  ↗", color = plazaGold(), fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -1152,16 +1196,16 @@ private fun CreatorSheet(context: Context, creator: PlazaCreator, items: List<Pl
                 ) {
                     Cover(item.previewCover, Modifier.size(52.dp))
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                        Text(item.title, color = Color.White, fontSize = 13.sp,
+                        Text(item.title, color = MwTokens.ink, fontSize = 13.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${item.typeLabel()} · ${item.sizeText()}",
-                            color = Color(0x66FFFFFF), fontSize = 10.sp)
+                            color = plazaInk(0.52f), fontSize = 10.sp)
                     }
                 }
             }
         }
         TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-            Text("关闭", color = Color(0x66FFFFFF), fontSize = 12.sp)
+            Text("关闭", color = plazaInk(0.52f), fontSize = 12.sp)
         }
     }
 }
@@ -1191,7 +1235,7 @@ private fun SkeletonBlock() {
                             .weight(1f)
                             .height(210.dp)
                             .clip(RoundedCornerShape(15.dp))
-                            .background(Color(0xFF17191E))
+                            .background(plazaSkeletonBg())
                     )
                 }
             }
@@ -1205,13 +1249,13 @@ private fun EmptyState(message: String?, onRetry: () -> Unit) {
         Modifier.fillMaxWidth().padding(top = 36.dp, bottom = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("暂时没有资源", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("暂时没有资源", color = MwTokens.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(message ?: "官方资源正在整理，稍后再来看看",
-            color = Color(0x66FFFFFF), fontSize = 12.sp,
+            color = plazaInk(0.52f), fontSize = 12.sp,
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
         Button(
             onClick = onRetry,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+            colors = ButtonDefaults.buttonColors(containerColor = plazaPrimaryBg(), contentColor = plazaPrimaryFg())
         ) { Text("重新加载", fontSize = 12.sp) }
     }
 }
@@ -1227,7 +1271,7 @@ private fun ModelSpecsCard(glass: PlazaGlass, item: PlazaItem) {
         radius = glass.spec.radius
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text("模型参数", color = Color(0x99FFFFFF), fontSize = 11.sp,
+            Text("模型参数", color = plazaInk(0.66f), fontSize = 11.sp,
                 fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(9.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1242,7 +1286,7 @@ private fun ModelSpecsCard(glass: PlazaGlass, item: PlazaItem) {
                     Modifier.weight(1f))
             }
             if (item.modelSoftware.isNotBlank()) {
-                Text("制作软件 · ${item.modelSoftware}", color = Color(0x66FFFFFF), fontSize = 10.sp,
+                Text("制作软件 · ${item.modelSoftware}", color = plazaInk(0.52f), fontSize = 10.sp,
                     modifier = Modifier.padding(top = 9.dp))
             }
         }
@@ -1252,8 +1296,8 @@ private fun ModelSpecsCard(glass: PlazaGlass, item: PlazaItem) {
 @Composable
 private fun SpecCell(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(label, color = Color(0x66FFFFFF), fontSize = 9.5.sp)
-        Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+        Text(label, color = plazaInk(0.52f), fontSize = 9.5.sp)
+        Text(value, color = MwTokens.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 1.dp))
     }
@@ -1271,18 +1315,18 @@ private fun ProtocolCard(glass: PlazaGlass, context: Context, item: PlazaItem) {
     ) {
         Column(Modifier.padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("授权协议", color = Color(0x99FFFFFF), fontSize = 11.sp,
+            Text("授权协议", color = plazaInk(0.66f), fontSize = 11.sp,
                 fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
             val id = item.modelProtocol.ifBlank { item.license }
             if (id.isNotBlank()) {
-                Text(id, color = Color(0xCCFFFFFF), fontSize = 9.5.sp,
+                Text(id, color = plazaInk(0.80f), fontSize = 9.5.sp,
                     modifier = Modifier.clip(RoundedCornerShape(999.dp))
-                        .background(Color(0x14FFFFFF))
+                        .background(plazaChipBg(0.08f))
                         .padding(horizontal = 7.dp, vertical = 2.dp))
             }
         }
-        Text(item.protocolLabel(), color = Color.White, fontSize = 14.sp,
+        Text(item.protocolLabel(), color = MwTokens.ink, fontSize = 14.sp,
             fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.padding(top = 8.dp)) {
@@ -1294,7 +1338,7 @@ private fun ProtocolCard(glass: PlazaGlass, context: Context, item: PlazaItem) {
                 true, Color(0xFFD7A36A))
         }
         if (item.modelUsage.isNotBlank()) {
-            Text(item.modelUsage, color = Color(0x99FFFFFF), fontSize = 11.sp,
+            Text(item.modelUsage, color = plazaInk(0.66f), fontSize = 11.sp,
                 modifier = Modifier.padding(top = 9.dp))
         }
         if (item.modelProtocolUrl.isNotBlank()) {
@@ -1312,7 +1356,7 @@ private fun ProtocolCard(glass: PlazaGlass, context: Context, item: PlazaItem) {
                 },
                 contentPadding = PaddingValues(0.dp)
             ) {
-                Text("查看协议全文  ↗", color = Color(0xFFD7A36A), fontSize = 11.sp)
+                Text("查看协议全文  ↗", color = plazaGold(), fontSize = 11.sp)
             }
         }
         }
@@ -1331,12 +1375,12 @@ private fun ThirdPartyCard(glass: PlazaGlass, context: Context, item: PlazaItem)
         tint = Color(0x38D7A36A)
     ) {
         Column(Modifier.padding(12.dp)) {
-        Text("第三方传输", color = Color(0xFFE0A35A), fontSize = 11.sp,
+        Text("第三方传输", color = plazaGold(), fontSize = 11.sp,
             fontWeight = FontWeight.Medium)
         Text("本资源非原作者上传，由第三方依据 ${item.licenseLabel()} 分发。",
-            color = Color(0xCCFFFFFF), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+            color = plazaInk(0.80f), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
         if (item.attribution.isNotBlank()) {
-            Text(item.attribution, color = Color(0x99FFFFFF), fontSize = 11.sp,
+            Text(item.attribution, color = plazaInk(0.66f), fontSize = 11.sp,
                 modifier = Modifier.padding(top = 4.dp))
         }
         if (item.licenseUrl.isNotBlank()) {
@@ -1354,7 +1398,7 @@ private fun ThirdPartyCard(glass: PlazaGlass, context: Context, item: PlazaItem)
                 },
                 contentPadding = PaddingValues(0.dp)
             ) {
-                Text("查看许可协议  ↗", color = Color(0xFFD7A36A), fontSize = 11.sp)
+                Text("查看许可协议  ↗", color = plazaGold(), fontSize = 11.sp)
             }
         }
         }
@@ -1365,10 +1409,10 @@ private fun ThirdPartyCard(glass: PlazaGlass, context: Context, item: PlazaItem)
 private fun FlagChip(label: String, ok: Boolean, tint: Color) {
     Text(
         label,
-        color = if (ok) tint else Color(0x66FFFFFF),
+        color = if (ok) tint else plazaInk(0.52f),
         fontSize = 10.sp,
         modifier = Modifier.clip(RoundedCornerShape(999.dp))
-            .background(if (ok) tint.copy(alpha = 0.14f) else Color(0x12FFFFFF))
+            .background(if (ok) tint.copy(alpha = 0.14f) else plazaChipBg(0.07f))
             .padding(horizontal = 8.dp, vertical = 3.dp)
     )
 }
@@ -1384,9 +1428,9 @@ private fun JsonFieldsCard(glass: PlazaGlass, item: PlazaItem) {
         radius = glass.spec.radius
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text("JSON 字段 · model", color = Color(0x99FFFFFF), fontSize = 11.sp,
+            Text("JSON 字段 · model", color = plazaInk(0.66f), fontSize = 11.sp,
                 fontWeight = FontWeight.Medium)
-            Text(item.modelJson, color = Color(0xB3FFFFFF), fontSize = 9.5.sp,
+            Text(item.modelJson, color = plazaInk(0.72f), fontSize = 9.5.sp,
                 fontFamily = FontFamily.Monospace, lineHeight = 14.sp,
                 modifier = Modifier.padding(top = 7.dp))
         }
@@ -1420,13 +1464,13 @@ private fun DetailSheet(context: Context, glass: PlazaGlass, item: PlazaItem, cr
             .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp)
     ) {
         Cover(item.previewCover, Modifier.fillMaxWidth().height(190.dp))
-        Text(item.title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+        Text(item.title, color = MwTokens.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(top = 12.dp))
         val who = creator?.name?.ifBlank { item.author } ?: item.author.ifBlank { "未知创作者" }
-        Text(who, color = Color(0xFFD7A36A), fontSize = 12.sp,
+        Text(who, color = plazaGold(), fontSize = 12.sp,
             modifier = Modifier.padding(top = 3.dp))
         if (creator != null && creator.bio.isNotBlank()) {
-            Text(creator.bio, color = Color(0x99FFFFFF), fontSize = 11.sp,
+            Text(creator.bio, color = plazaInk(0.66f), fontSize = 11.sp,
                 modifier = Modifier.padding(top = 3.dp))
         }
         if (creator != null && creator.homepage.isNotBlank()) {
@@ -1444,13 +1488,13 @@ private fun DetailSheet(context: Context, glass: PlazaGlass, item: PlazaItem, cr
                 },
                 contentPadding = PaddingValues(0.dp)
             ) {
-                Text("作者主页  ↗", color = Color(0xFFD7A36A), fontSize = 11.sp)
+                Text("作者主页  ↗", color = plazaGold(), fontSize = 11.sp)
             }
         }
         Text("${item.typeLabel()} · ${item.sizeText()} · ${item.version}",
-            color = Color(0x99FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
+            color = plazaInk(0.66f), fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
         if (item.summary.isNotBlank()) {
-            Text(item.summary, color = Color(0xCCFFFFFF), fontSize = 13.sp,
+            Text(item.summary, color = plazaInk(0.80f), fontSize = 13.sp,
                 modifier = Modifier.padding(top = 12.dp))
         }
         if (PlazaFlags.detailSpecs() && item.hasModelInfo()) {
@@ -1473,27 +1517,27 @@ private fun DetailSheet(context: Context, glass: PlazaGlass, item: PlazaItem, cr
             JsonFieldsCard(glass, item)
         }
         if (item.isOfficial()) {
-            Text("Release  ${item.releaseTag}", color = Color(0x66FFFFFF), fontSize = 10.sp,
+            Text("Release  ${item.releaseTag}", color = plazaInk(0.52f), fontSize = 10.sp,
                 modifier = Modifier.padding(top = 10.dp))
-            Text("SHA-256  ${item.sha256.take(24)}…", color = Color(0x66FFFFFF), fontSize = 10.sp)
+            Text("SHA-256  ${item.sha256.take(24)}…", color = plazaInk(0.52f), fontSize = 10.sp)
         } else {
             Text(item.sourceLabel() + if (item.cloudNote.isBlank()) "" else " · ${item.cloudNote}",
-                color = Color(0xFFE0A35A), fontSize = 11.sp,
+                color = plazaGold(), fontSize = 11.sp,
                 modifier = Modifier.padding(top = 10.dp))
         }
         message?.let {
-            Text(it, color = Color(0xFFE07B7B), fontSize = 11.sp,
+            Text(it, color = MwTokens.danger, fontSize = 11.sp,
                 modifier = Modifier.padding(top = 8.dp))
         }
         if (progress >= 0f) {
             Spacer(Modifier.height(10.dp))
             Box(
                 Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp))
-                    .background(Color(0xFF2A2D33))
+                    .background(plazaTrackBg())
             ) {
                 Box(
                     Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.dp)
-                        .background(Color.White)
+                        .background(plazaPrimaryBg())
                 )
             }
         }
@@ -1524,7 +1568,7 @@ private fun DetailSheet(context: Context, glass: PlazaGlass, item: PlazaItem, cr
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("在线预览（免下载）", color = Color(0xFFD7A36A),
+                    Text("在线预览（免下载）", color = plazaGold(),
                         fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }
@@ -1567,7 +1611,7 @@ private fun DetailSheet(context: Context, glass: PlazaGlass, item: PlazaItem, cr
                 },
                 enabled = !downloading,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                colors = ButtonDefaults.buttonColors(containerColor = plazaPrimaryBg(), contentColor = plazaPrimaryFg())
             ) {
                 Text(
                     if (needUpdate) "更新到 v${item.version}"
@@ -1587,23 +1631,23 @@ private fun DetailSheet(context: Context, glass: PlazaGlass, item: PlazaItem, cr
                 Icon(
                     if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                     contentDescription = null,
-                    tint = if (fav) Color(0xFFE0679A) else Color(0x99FFFFFF),
+                    tint = if (fav) Color(0xFFE0679A) else plazaInk(0.66f),
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(if (fav) "已收藏" else "收藏",
-                    color = if (fav) Color(0xFFE0679A) else Color(0xCCFFFFFF), fontSize = 12.sp)
+                    color = if (fav) Color(0xFFE0679A) else plazaInk(0.80f), fontSize = 12.sp)
             }
             if (file != null) {
                 TextButton(onClick = { sharePlazaFile(context, file!!) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("分享文件", color = Color(0xCCFFFFFF), fontSize = 12.sp)
+                    Text("分享文件", color = plazaInk(0.80f), fontSize = 12.sp)
                 }
             }
         } else {
             Button(
                 onClick = { PlazaCloudLinks.open(context, item) },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                colors = ButtonDefaults.buttonColors(containerColor = plazaPrimaryBg(), contentColor = plazaPrimaryFg())
             ) { Text("打开云盘", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
             if (item.accessCode.isNotBlank()) {
                 TextButton(
@@ -1611,11 +1655,11 @@ private fun DetailSheet(context: Context, glass: PlazaGlass, item: PlazaItem, cr
                         if (PlazaCloudLinks.copyCode(context, item)) message = "提取码已复制"
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("复制提取码 ${item.accessCode}", color = Color(0xCCFFFFFF), fontSize = 12.sp) }
+                ) { Text("复制提取码 ${item.accessCode}", color = plazaInk(0.80f), fontSize = 12.sp) }
             }
         }
         TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-            Text("关闭", color = Color(0x66FFFFFF), fontSize = 12.sp)
+            Text("关闭", color = plazaInk(0.52f), fontSize = 12.sp)
         }
     }
 }
@@ -1628,11 +1672,11 @@ private fun LibrarySheet(context: Context, snapItems: List<PlazaItem>, onChanged
     var busyId by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
-        Text("资源管家", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("资源管家", color = MwTokens.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text("${items.size} 个资源 · ${PlazaRepo.humanSize(PlazaLibrary.totalSize(context))}",
-            color = Color(0x66FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            color = plazaInk(0.52f), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         if (items.isEmpty()) {
-            Text("还没有下载资源", color = Color(0x66FFFFFF), fontSize = 13.sp,
+            Text("还没有下载资源", color = plazaInk(0.52f), fontSize = 13.sp,
                 modifier = Modifier.padding(vertical = 22.dp))
         }
         items.forEach { entry ->
@@ -1641,9 +1685,9 @@ private fun LibrarySheet(context: Context, snapItems: List<PlazaItem>, onChanged
                     && PlazaLibrary.hasUpdate(context, plazaItem)
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(entry.title.ifBlank { entry.id }, color = Color.White, fontSize = 13.sp)
+                    Text(entry.title.ifBlank { entry.id }, color = MwTokens.ink, fontSize = 13.sp)
                     Text(PlazaRepo.humanSize(entry.size) + " · " + entry.releaseTag,
-                        color = Color(0x66FFFFFF), fontSize = 10.sp)
+                        color = plazaInk(0.52f), fontSize = 10.sp)
                 }
                 if (updatable) {
                     TextButton(enabled = busyId != entry.id, onClick = {
@@ -1667,21 +1711,21 @@ private fun LibrarySheet(context: Context, snapItems: List<PlazaItem>, onChanged
                         }
                     }) {
                         Text(if (busyId == entry.id) "更新中…" else "更新",
-                            color = Color(0xFFD7A36A), fontSize = 11.sp)
+                            color = plazaGold(), fontSize = 11.sp)
                     }
                 }
                 TextButton(onClick = { openPlazaFile(context, File(entry.path)) }) {
-                    Text("打开", color = Color.White, fontSize = 11.sp)
+                    Text("打开", color = MwTokens.ink, fontSize = 11.sp)
                 }
                 TextButton(onClick = {
                     PlazaLibrary.remove(context, entry.id)
                     items = PlazaLibrary.list(context)
                     onChanged()
-                }) { Text("删除", color = Color(0xFFE07B7B), fontSize = 11.sp) }
+                }) { Text("删除", color = MwTokens.danger, fontSize = 11.sp) }
             }
         }
         TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-            Text("关闭", color = Color(0x66FFFFFF), fontSize = 12.sp)
+            Text("关闭", color = plazaInk(0.52f), fontSize = 12.sp)
         }
     }
 }
@@ -1692,8 +1736,8 @@ private fun CacheSheet(context: Context, onClose: () -> Unit) {
     var confirmDeleteAll by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
-        Text("缓存与存储", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text("合计 ${PlazaRepo.humanSize(stats.total())}", color = Color(0x66FFFFFF),
+        Text("缓存与存储", color = MwTokens.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("合计 ${PlazaRepo.humanSize(stats.total())}", color = plazaInk(0.52f),
             fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         CacheRow("封面图缓存", stats.cover) {
             scope.launch {
@@ -1713,10 +1757,10 @@ private fun CacheSheet(context: Context, onClose: () -> Unit) {
         }
         CacheRow("已下载资源", stats.models) { confirmDeleteAll = true }
         Text("预览缓存上限由云端 plaza_cache_max_mb 控制，超出后自动淘汰最旧模型。",
-            color = Color(0x55FFFFFF), fontSize = 10.sp,
+            color = plazaInk(0.46f), fontSize = 10.sp,
             modifier = Modifier.padding(top = 10.dp))
         TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-            Text("关闭", color = Color(0x66FFFFFF), fontSize = 12.sp)
+            Text("关闭", color = plazaInk(0.52f), fontSize = 12.sp)
         }
     }
     if (confirmDeleteAll) {
@@ -1740,7 +1784,7 @@ private fun CacheSheet(context: Context, onClose: () -> Unit) {
                             Toast.LENGTH_SHORT).show()
                         stats = PlazaCache.stats(context)
                     }
-                }) { Text("删除", color = Color(0xFFE07B7B)) }
+                }) { Text("删除", color = MwTokens.danger) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDeleteAll = false }) { Text("取消") }
@@ -1753,15 +1797,25 @@ private fun CacheSheet(context: Context, onClose: () -> Unit) {
 private fun CacheRow(label: String, bytes: Long, onClear: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(label, color = Color.White, fontSize = 13.sp)
-            Text(PlazaRepo.humanSize(bytes), color = Color(0x66FFFFFF), fontSize = 10.sp)
+            Text(label, color = MwTokens.ink, fontSize = 13.sp)
+            Text(PlazaRepo.humanSize(bytes), color = plazaInk(0.52f), fontSize = 10.sp)
         }
         TextButton(onClick = onClear, enabled = bytes > 0) {
-            Text("清理", color = if (bytes > 0) Color(0xFFD7A36A) else Color(0x33FFFFFF),
+            Text("清理", color = if (bytes > 0) Color(0xFFD7A36A) else plazaInk(0.28f),
                 fontSize = 11.sp)
         }
     }
 }
+
+private fun plazaInk(alpha: Float = 1f): Color = MwTokens.ink.copy(alpha = alpha)
+private fun plazaSheetBg(): Color = if (MwTokens.isDark) Color(0xFF111216) else Color(0xFFFAFBFD)
+private fun plazaCardBg(): Color = if (MwTokens.isDark) Color(0xFF25282E) else Color(0xFFE6ECF5)
+private fun plazaSkeletonBg(): Color = if (MwTokens.isDark) Color(0xFF17191E) else Color(0xFFE3EAF4)
+private fun plazaTrackBg(): Color = if (MwTokens.isDark) Color(0xFF2A2D33) else Color(0xFFDCE4F0)
+private fun plazaChipBg(alpha: Float): Color = MwTokens.ink.copy(alpha = if (MwTokens.isDark) alpha else alpha * 0.65f)
+private fun plazaPrimaryBg(): Color = if (MwTokens.isDark) Color.White else Color(0xFF182230)
+private fun plazaPrimaryFg(): Color = if (MwTokens.isDark) Color.Black else Color.White
+private fun plazaGold(): Color = if (MwTokens.isDark) Color(0xFFD7A36A) else Color(0xFFB06D1F)
 
 private fun openPlazaFile(context: Context, file: File) {
     if (!file.isFile) return
