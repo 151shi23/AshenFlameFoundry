@@ -282,14 +282,16 @@ fun LiquidMenuItem(
             .then(hl.modifier)
             .then(hl.gestureModifier)
             .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         BasicText(
             label,
             style = TextStyle(
                 color = color,
+                fontFamily = com.mineways.ui.MwDefaultFonts.composeFontFamily,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                fontFeatureSettings = com.mineways.ui.MwDefaultFonts.TABULAR_NUMS,
             )
         )
     }

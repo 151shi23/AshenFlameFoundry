@@ -4,10 +4,12 @@ import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
 import android.view.View;
+import android.view.Window;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.mineways.R;
 
@@ -78,11 +80,15 @@ public final class MwChrome implements Application.ActivityLifecycleCallbacks {
             @Override
             public void run() {
                 try {
+                    boolean dark = MwTokens.syncSystemDark(act);
+                    applySystemBars(act, dark);
                     MwViews.Style st = MwViews.style(act);
                     if (st.restyle) {
                         MwViews.restyle(act);
                         inject(act);
                     }
+                    // 特例页（闸门页 / 日志页 / 守护页等）跳过 MwViews.restyle，但仍统一应用默认字体与等宽数字
+                    MwDefaultFonts.applyTree(root);
                     askGlass(act);
                 } catch (Throwable t) {
                     // 视觉层绝不能把页面弄崩：出错就保持页面原样，但必须留痕，
@@ -92,6 +98,20 @@ public final class MwChrome implements Application.ActivityLifecycleCallbacks {
                 }
             }
         });
+    }
+
+    /** 同步状态栏与导航栏图标明暗，匹配当前深浅色模式。 */
+    private static void applySystemBars(Activity act, boolean dark) {
+        try {
+            Window w = act.getWindow();
+            if (w == null) return;
+            View decor = w.getDecorView();
+            if (decor == null) return;
+            WindowInsetsControllerCompat ctrl = new WindowInsetsControllerCompat(w, decor);
+            ctrl.setAppearanceLightStatusBars(!dark);
+            ctrl.setAppearanceLightNavigationBars(!dark);
+        } catch (Throwable ignored) {
+        }
     }
 
     /** 一次进程只问一次（云控命中 {@code ui_glass_models=…:ask} 且这台机器还没答过）。 */

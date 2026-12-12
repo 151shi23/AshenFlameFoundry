@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 import com.mineways.AiClient
 import com.mineways.AiMemory
@@ -589,8 +590,11 @@ fun MwAiOverlay(
         return
     }
 
+    val dark = MwTokens.syncComposeTheme()
+    val overlayBg = if (dark) Color.Black.copy(alpha = scrim)
+    else Color(0xFFF3F6FB).copy(alpha = (scrim * 1.12f).coerceAtMost(0.96f))
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrim)))
+        Box(Modifier.fillMaxSize().background(overlayBg))
 
         if (ripple) {
             MwLiquidRipple(wave.value, spec.accent)
@@ -654,9 +658,9 @@ private fun MwAiChat(
         MwAiAmbient(motion)
 
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             MwAiTopBar(backdrop, spec, tier, chat, motion, dev, onDismiss)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
             Box(Modifier.weight(1f)) {
                 // 落盘/回灌都要 Context，顺手把上次的对话读回来
@@ -677,7 +681,7 @@ private fun MwAiChat(
                     LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(top = 10.dp, bottom = 10.dp),
+                            contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         itemsIndexed(shown, key = { i, _ -> i }) { index, m ->
@@ -723,10 +727,10 @@ private fun MwAiChat(
             BasicText(if (note.startsWith("无（")) "AI 生成内容仅供参考"
             else "AI 生成内容仅供参考 · 云控：$note",
                     style = MwType.caption.copy(fontSize = 10.5.sp,
-                            color = Color.White.copy(alpha = 0.30f),
+                            color = MwTokens.ink.copy(alpha = 0.38f),
                             textAlign = TextAlign.Center),
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp))
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp))
         }
     }
 }
@@ -797,10 +801,10 @@ private fun MwAiTopBar(
 
     MwGlassPanel(backdrop, spec, tier, Modifier.fillMaxWidth(),
             quality = MwGlassQuality.FULL, radius = 100.dp, chromatic = true) {
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 12.dp, end = 6.dp),
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 12.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
             MwAiOrb(28.dp, motion)
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BasicText("AI 助手", style = MwType.headline.copy(fontSize = 15.sp),
@@ -819,7 +823,7 @@ private fun MwAiTopBar(
                 }
                 BasicText(subtitle,
                         style = MwType.caption.copy(fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.50f)),
+                                color = MwTokens.ink.copy(alpha = 0.55f)),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (chat.messages.isNotEmpty()) {
@@ -829,14 +833,14 @@ private fun MwAiTopBar(
                         }
                         .padding(horizontal = 10.dp, vertical = 8.dp)) {
                     BasicText("新对话", style = MwType.caption.copy(fontSize = 11.5.sp,
-                            color = Color.White.copy(alpha = 0.55f)))
+                            color = MwTokens.ink.copy(alpha = 0.60f)))
                 }
             }
             Box(Modifier.size(40.dp).clip(Capsule())
                     .clickable(interactionSource = closeSrc,
                             indication = null, onClick = onDismiss),
                     contentAlignment = Alignment.Center) {
-                IconVec(Icons.Rounded.Close, Color.White.copy(alpha = 0.60f), 17.dp)
+                IconVec(Icons.Rounded.Close, MwTokens.ink.copy(alpha = 0.65f), 17.dp)
             }
         }
         if (chat.streaming) {
@@ -860,14 +864,14 @@ private fun MwAiEmpty(motion: Boolean, onPick: (String) -> Unit) {
         Spacer(Modifier.height(20.dp))
         BasicText("有什么可以帮你？",
                 style = MwType.title.copy(fontSize = 21.sp, lineHeight = 28.sp))
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(8.dp))
         BasicText("找工具、写云控配置、解释功能",
                 style = MwType.body.copy(fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.52f)))
-        Spacer(Modifier.height(30.dp))
+                        color = MwTokens.ink.copy(alpha = 0.56f)))
+        Spacer(Modifier.height(32.dp))
         suggestions.forEachIndexed { i, s ->
             MwAiSuggestion(s, i, motion) { onPick(s) }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -883,22 +887,26 @@ private fun MwAiSuggestion(text: String, index: Int, motion: Boolean, onClick: (
             appear.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
         }
     }
+    val dark = MwTokens.isDark
+    val sugBg = if (dark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.85f)
+    val sugRim = if (dark) Color.White.copy(alpha = 0.09f) else Color(0xFF0F172A).copy(alpha = 0.09f)
+    val sugShape = RoundedRectangle(16.dp, RoundedCornerStyle.Continuous)
     Row(Modifier.fillMaxWidth()
             .graphicsLayer {
                 alpha = appear.value
                 translationY = (1f - appear.value) * 12.dp.toPx()
             }
-            .clip(RoundedRectangle(16.dp))
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedRectangle(16.dp))
+            .clip(sugShape)
+            .background(sugBg)
+            .border(1.dp, sugRim, sugShape)
             .clickable(interactionSource = src, indication = null, onClick = onClick)
             .then(Modifier.mwPress(src, motion))
             .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
         BasicText(text, style = MwType.body.copy(fontSize = 13.5.sp,
-                color = Color.White.copy(alpha = 0.86f)), modifier = Modifier.weight(1f))
+                color = MwTokens.ink.copy(alpha = 0.88f)), modifier = Modifier.weight(1f))
         IconVec(Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                Color.White.copy(alpha = 0.32f), 18.dp)
+                MwTokens.ink.copy(alpha = 0.36f), 18.dp)
     }
 }
 
@@ -925,24 +933,24 @@ private fun MwAiBubble(m: MwAiMessage, animateIn: Boolean, streaming: Boolean,
         // AI 调用工具的记录：一行摘要 + 执行结果；成功青色，失败橙色，一眼看得出错在哪
         Row(Modifier.fillMaxWidth().then(entrance), horizontalArrangement = Arrangement.Start) {
             Column(Modifier.widthIn(max = 304.dp)
-                    .clip(RoundedRectangle(14.dp))
+                    .clip(RoundedRectangle(16.dp))
                     .background(if (m.ok) AiCyan.copy(alpha = 0.075f)
                     else Color(0xFFFFB4AB).copy(alpha = 0.10f))
                     .border(1.dp, if (m.ok) AiCyan.copy(alpha = 0.22f)
-                    else Color(0xFFFFB4AB).copy(alpha = 0.28f), RoundedRectangle(14.dp))
-                    .padding(horizontal = 13.dp, vertical = 9.dp)) {
+                    else Color(0xFFFFB4AB).copy(alpha = 0.28f), RoundedRectangle(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)) {
                 BasicText("⚙ " + (m.toolLabel ?: "调用工具")
                         + if (m.running) " · 执行中" else "",
                         style = MwType.caption.copy(fontSize = 11.5.sp,
                                 color = if (m.ok) AiCyan else Color(0xFFFFB4AB)))
                 if (m.text.isNotBlank()) {
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(4.dp))
                     BasicText(m.text, style = MwType.body.copy(fontSize = 12.5.sp,
-                            lineHeight = 18.sp, color = Color.White.copy(alpha = 0.78f)))
+                            lineHeight = 18.sp, color = MwTokens.ink.copy(alpha = 0.80f)))
                 }
                 if (m.running) {
                     // 作业还在跑：给一条扫过的光带，证明它没死
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     MwAiShimmerBar(Modifier.fillMaxWidth(0.6f).height(2.dp))
                 }
             }
@@ -950,27 +958,36 @@ private fun MwAiBubble(m: MwAiMessage, animateIn: Boolean, streaming: Boolean,
         return
     }
 
+    val dark = MwTokens.isDark
     if (m.role == "user") {
+        val userShape = RoundedRectangle(16.dp, RoundedCornerStyle.Continuous)
         Row(Modifier.fillMaxWidth().then(entrance), horizontalArrangement = Arrangement.End) {
             Box(Modifier.widthIn(max = 304.dp)
-                    .clip(RoundedRectangle(18.dp))
-                    .background(Brush.linearGradient(listOf(
+                    .clip(userShape)
+                    .background(if (dark) Brush.linearGradient(listOf(
                             Color.White.copy(alpha = 0.15f),
-                            Color.White.copy(alpha = 0.10f))))
-                    .padding(horizontal = 15.dp, vertical = 11.dp)) {
+                            Color.White.copy(alpha = 0.10f)))
+                    else Brush.linearGradient(listOf(
+                            Color(0xFF151821),
+                            Color(0xFF232735))))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)) {
                 BasicText(m.text, style = MwType.body.copy(fontSize = 14.sp,
-                        lineHeight = 21.sp, color = Color.White.copy(alpha = 0.95f)))
+                        lineHeight = 20.sp, color = Color.White.copy(alpha = 0.96f)))
             }
         }
     } else {
         Row(Modifier.fillMaxWidth().then(entrance), horizontalArrangement = Arrangement.Start) {
             MwAiOrb(24.dp, false)
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
+            // 外气泡圆角 20dp、内边距 12dp → 气泡内图片同心圆角 8dp（20 - 12 = 8）
+            val bubbleShape = RoundedRectangle(20.dp, RoundedCornerStyle.Continuous)
+            val botBg = if (dark) Color.White.copy(alpha = 0.055f) else Color.White.copy(alpha = 0.88f)
+            val botRim = if (dark) Color.White.copy(alpha = 0.08f) else Color(0xFF0F172A).copy(alpha = 0.09f)
             Column(Modifier.widthIn(max = 304.dp)
-                    .clip(RoundedRectangle(18.dp))
-                    .background(Color.White.copy(alpha = 0.055f))
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedRectangle(18.dp))
-                    .padding(horizontal = 15.dp, vertical = 12.dp)) {
+                    .clip(bubbleShape)
+                    .background(botBg)
+                    .border(1.dp, botRim, bubbleShape)
+                    .padding(horizontal = 12.dp, vertical = 12.dp)) {
                 // 流式期间也绝不显示协议：模型是逐字吐的，围栏与 JSON 半路就在屏上了
                 val body = stripImages(if (m.done) m.text else AiTools.visible(m.text))
                 if (body.isEmpty() && m.image == null) {
@@ -978,7 +995,7 @@ private fun MwAiBubble(m: MwAiMessage, animateIn: Boolean, streaming: Boolean,
                 } else {
                     if (body.isNotEmpty()) {
                         BasicText(body, style = MwType.body.copy(fontSize = 14.sp,
-                                lineHeight = 22.sp, color = Color.White.copy(alpha = 0.90f)))
+                                lineHeight = 22.sp, color = MwTokens.ink.copy(alpha = 0.92f)))
                     }
                     val img = m.image
                     if (img != null) {
@@ -997,14 +1014,14 @@ private fun MwAiBubble(m: MwAiMessage, animateIn: Boolean, streaming: Boolean,
                         for (s in m.suggests) {
                             Box(Modifier.padding(bottom = 6.dp)
                                     .clip(Capsule())
-                                    .background(Color.White.copy(alpha = 0.07f))
-                                    .border(1.dp, AiCyan.copy(alpha = 0.30f), Capsule())
+                                    .background(if (dark) Color.White.copy(alpha = 0.07f) else Color(0xFF0F172A).copy(alpha = 0.05f))
+                                    .border(1.dp, AiCyan.copy(alpha = if (dark) 0.30f else 0.50f), Capsule())
                                     .clickable(interactionSource = remember {
                                         MutableInteractionSource()
                                     }, indication = null) { onAsk(s) }
                                     .padding(horizontal = 12.dp, vertical = 7.dp)) {
                                 BasicText(s, style = MwType.caption.copy(fontSize = 12.sp,
-                                        color = Color.White.copy(alpha = 0.82f)))
+                                        color = MwTokens.ink.copy(alpha = 0.85f)))
                             }
                         }
                     }
@@ -1035,7 +1052,7 @@ private fun MwAiRemoteImage(url: String) {
     var failed by remember(url) { mutableStateOf(false) }
     var attempt by remember(url) { mutableStateOf(0) }
     val uriHandler = LocalUriHandler.current
-    val shape = RoundedRectangle(12.dp)
+    val shape = RoundedRectangle(8.dp, RoundedCornerStyle.Continuous)
 
     LaunchedEffect(url, attempt) {
         bmp = null
@@ -1113,12 +1130,12 @@ private fun MwAiError(message: String, onRetry: () -> Unit) {
             .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
         BasicText(message, style = MwType.caption.copy(fontSize = 12.sp,
-                color = Color(0xFFFFD9D9)), modifier = Modifier.weight(1f))
+                color = MwTokens.danger), modifier = Modifier.weight(1f))
         Box(Modifier.clip(Capsule())
                 .clickable(interactionSource = src, indication = null, onClick = onRetry)
                 .padding(horizontal = 10.dp, vertical = 6.dp)) {
             BasicText("重试", style = MwType.caption.copy(fontSize = 12.sp,
-                    color = Color.White.copy(alpha = 0.92f)))
+                    color = MwTokens.ink.copy(alpha = 0.92f)))
         }
     }
 }
@@ -1143,47 +1160,47 @@ private fun MwAiComposer(
     val rim by animateFloatAsState(if (focused) 0.60f else 0.10f, tween(220), label = "rim")
     val halo by animateFloatAsState(if (canSend) 0.55f else 0f, tween(240), label = "halo")
     val sendBg by animateColorAsState(
-            if (canSend) Color.White else Color.White.copy(alpha = 0.10f),
+            if (canSend) MwTokens.accentDefault else MwTokens.ink.copy(alpha = 0.10f),
             tween(160), label = "ai-send-bg")
     val sendFg by animateColorAsState(
-            if (canSend) Color.Black else Color.White.copy(alpha = 0.30f),
+            if (canSend) MwTokens.onAccent else MwTokens.ink.copy(alpha = 0.34f),
             tween(160), label = "ai-send-fg")
     val src = remember { MutableInteractionSource() }
 
-    // 获焦时描边从白 10% 亮成青→紫渐变；失焦退回去
+    // 获焦时描边从白 10% 亮成青→紫渐变；外框 28dp、padding 1dp → 内玻璃 27dp 严格同心
     Box(Modifier.fillMaxWidth()
             .border(1.dp,
                     Brush.linearGradient(listOf(
                             AiCyan.copy(alpha = rim),
                             AiViolet.copy(alpha = rim))),
-                    RoundedRectangle(26.dp))
+                    RoundedRectangle(28.dp, RoundedCornerStyle.Continuous))
             .padding(1.dp)) {
         MwGlassPanel(backdrop, spec, tier, Modifier.fillMaxWidth(),
-                quality = MwGlassQuality.FULL, radius = 25.dp, chromatic = true) {
+                quality = MwGlassQuality.FULL, radius = 27.dp, chromatic = true) {
             Row(Modifier.fillMaxWidth()
-                    .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.Bottom) {
                 Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     if (value.isEmpty()) {
                         BasicText(hint, style = MwType.body.copy(fontSize = 14.sp,
-                                color = Color.White.copy(alpha = 0.34f)),
+                                color = MwTokens.ink.copy(alpha = 0.40f)),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     BasicTextField(
                             value = value,
                             onValueChange = onValueChange,
                             textStyle = MwType.body.copy(fontSize = 14.sp,
-                                    lineHeight = 21.sp, color = Color.White.copy(alpha = 0.95f)),
+                                    lineHeight = 20.sp, color = MwTokens.ink.copy(alpha = 0.95f)),
                             cursorBrush = SolidColor(AiCyan),
                             maxLines = 4,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                             keyboardActions = KeyboardActions(onSend = { onSend() }),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 21.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp)
                                     .focusRequester(focus)
                                     .onFocusChanged { focused = it.isFocused })
                 }
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(38.dp)) {
+                Box(Modifier.size(40.dp)) {
                     // 可发送时按钮后面亮起一圈青色光晕
                     Box(Modifier.matchParentSize()
                             .graphicsLayer { alpha = halo }
@@ -1271,6 +1288,7 @@ private fun MwAiTypingDots() {
     val t = rememberInfiniteTransition(label = "typing")
     val phase by t.animateFloat(0f, 1f,
             infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "phase")
+    val ink = MwTokens.ink
     Canvas(Modifier.size(width = 23.dp, height = 5.dp)) {
         val r = 2.5.dp.toPx()
         val step = 9.dp.toPx()
@@ -1278,7 +1296,7 @@ private fun MwAiTypingDots() {
         repeat(3) { i ->
             val p = (phase + i * 0.22f) % 1f
             val a = 0.22f + 0.78f * (1f - abs(p * 2f - 1f))
-            drawCircle(Color.White.copy(alpha = a), r, Offset(r + i * step, cy))
+            drawCircle(ink.copy(alpha = a), r, Offset(r + i * step, cy))
         }
     }
 }

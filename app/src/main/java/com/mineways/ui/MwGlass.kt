@@ -47,6 +47,7 @@ import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 import kotlin.math.atan2
 import android.content.Context
@@ -78,12 +79,18 @@ object MwGlass {
     /** 能不能跑真玻璃（RenderEffect = Android 12 / API 31 起）。 */
     fun supported(): Boolean = android.os.Build.VERSION.SDK_INT >= 31
 
-    /** 玻璃表面的白纱：6% 白。全透明玻璃的关键是纱要薄，层次交给折射与 hairline。 */
+    /** 玻璃表面的白纱：深色 6% 白纱；浅色 30% 清透白纱，保留液态透镜折射通透感。 */
     fun mist(dark: Boolean): Color =
-        if (dark) Color.White.copy(alpha = 0.06f) else Color(0xFFFAFAFA).copy(alpha = 0.15f)
+        if (dark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.30f)
 
+    /** 连续曲率圆角（G2 连续曲线）；>=100dp 返回连续曲率胶囊。 */
     fun shape(radiusDp: Dp = 16.dp): Shape =
-        if (radiusDp >= 100.dp) Capsule() else RoundedRectangle(radiusDp)
+        if (radiusDp >= 100.dp) Capsule(RoundedCornerStyle.Continuous)
+        else RoundedRectangle(radiusDp, RoundedCornerStyle.Continuous)
+
+    /** 同心圆角公式：内层圆角 = max(min, 外层圆角 - 内缩间距)，嵌套卡片曲率中心重合。 */
+    fun concentric(outer: Dp, inset: Dp, min: Dp = 6.dp): Dp =
+        (outer - inset).coerceAtLeast(min)
 
     /** 按压：临界阻尼，跟手但不弹（Emil：默认 UI spring damping 1.0 / response 0.3~0.4）。 */
     val Press = spring<Float>(dampingRatio = 1.0f, stiffness = 320f)
@@ -144,9 +151,13 @@ fun Modifier.glass(
     val t = tier ?: MwTier.BALANCED
     if (!MwGlass.supported() || t == MwTier.FLAT) {
         // 降级分支：半透底 + 一道描边，结构不变、不空玻璃（技能交付自检明确要求）
-        val base = if (tint.isSpecified) tint else MwGlass.mist(dark)
+        val base = if (tint.isSpecified) tint
+        else if (dark) Color(0xFF141720).copy(alpha = 0.78f)
+        else Color.White.copy(alpha = 0.86f)
+        val stroke = if (dark) Color.White.copy(alpha = 0.10f)
+        else Color(0xFF0F172A).copy(alpha = 0.10f)
         return this.then(Modifier.clip(shape).background(base)
-                .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), shape))
+                .border(BorderStroke(1.dp, stroke), shape))
     }
     val onSurface: DrawScope.() -> Unit = {
         drawRect(MwGlass.mist(dark))
@@ -197,18 +208,22 @@ fun Modifier.glass(
             effects = effects,
             highlight = {
                 Highlight(
-                        width = 0.7f.dp,
+                        width = if (dark) 0.7f.dp else 1.0f.dp,
                         blurRadius = 0.35f.dp,
-                        alpha = 0.15f + 0.35f * press,          // 规范 v2
+                        alpha = if (dark) (0.15f + 0.35f * press) else (0.72f + 0.20f * press),
                         style = HighlightStyle.Default(
                                 angle = if (t == MwTier.HIGH) (tilt?.angleRad ?: -2.356f)
                                 else -2.356f,
                                 falloff = 1.6f),
                 )
             },
-            shadow = { Shadow(alpha = 0.08f + 0.22f * press) },
+            shadow = {
+                Shadow(alpha = if (dark) (0.08f + 0.22f * press) else (0.06f + 0.10f * press))
+            },
             innerShadow = {
-                InnerShadow(radius = 4f.dp + 8f.dp * press, alpha = 0.1f + 0.3f * press)
+                InnerShadow(
+                        radius = 4f.dp + 8f.dp * press,
+                        alpha = if (dark) (0.10f + 0.30f * press) else (0.04f + 0.08f * press))
             },
             layerBlock = layer,
             onDrawSurface = onSurface,
@@ -225,7 +240,7 @@ fun MwGlassCard(
         modifier: Modifier = Modifier,
         tint: Color = Color.Unspecified,
         plain: Boolean = false,
-        dark: Boolean = isSystemInDarkTheme(),
+        dark: Boolean = MwTokens.isDark,
         deform: Boolean = false,
         emphasize: Boolean = false,
         tier: MwTier? = null,

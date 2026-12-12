@@ -38,6 +38,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedCornerStyle
 
 /**
  * 液态玻璃顶部导航栏容器
@@ -108,7 +109,7 @@ fun LiquidTopBar(
             .drawBackdrop(
                 backdrop = backdrop,
                 exportedBackdrop = topBarBackdrop,
-                shape = { Capsule() },
+                shape = { Capsule(RoundedCornerStyle.Continuous) },
                 effects = {
                     vibrancy()
                     blur(14f.dp.toPx())

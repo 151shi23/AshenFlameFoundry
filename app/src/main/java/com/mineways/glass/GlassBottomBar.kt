@@ -75,6 +75,7 @@ import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedCornerStyle
 
 /**
  * 底部液态玻璃导航栏 —— 玻璃全部交给玄戒工具箱用的那个库（io.github.kyant0:backdrop）。
@@ -129,7 +130,8 @@ fun GlassBottomBar(
     if (tabsCount == 0 || iconRes.size != tabsCount) {
         return
     }
-    // 库的模糊要 API 31+、折射要 33+；更低的机器上改用接近不透明的底色兜底。
+    val isDark = com.mineways.ui.MwTokens.syncComposeTheme()
+    // 库的模糊要 API 31+、折射要 33+；浅色玻璃保持清透白纱（>=0.26f），背后滚过的内容与渐变才能真正透出并折射。
     val containerColor =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val base = if (tintColor.alpha == 0f) {
@@ -137,12 +139,14 @@ fun GlassBottomBar(
             } else {
                 androidx.compose.ui.graphics.lerp(Color.White, tintColor, 0.18f)
             }
-            base.copy(alpha = surfaceAlpha.coerceIn(0f, 0.30f))
+            val effAlpha = if (isDark) surfaceAlpha.coerceIn(0f, 0.30f)
+            else maxOf(0.26f, surfaceAlpha.coerceIn(0f, 0.36f))
+            base.copy(alpha = effAlpha)
         } else {
-            sceneColor.copy(alpha = 0.94f)
+            if (isDark) sceneColor.copy(alpha = 0.94f) else Color(0xFFF4F7FC).copy(alpha = 0.94f)
         }
-    // 主题 nav_dim：未选中项透明度（30–100%），出厂 36% 与原来的 DIM2 一致。
-    val effectiveDim = dimColor.copy(alpha = MwTokens.navDim)
+    // 浅色模式下提高未选中项对比度，避免 36% 透明字在亮底上发虚
+    val effectiveDim = dimColor.copy(alpha = if (isDark) MwTokens.navDim else maxOf(0.58f, MwTokens.navDim))
     val animationScope = rememberCoroutineScope()
     val currentOnSelect by rememberUpdatedState(onSelect)
     var tabWidth by remember { mutableFloatStateOf(0f) }
@@ -253,13 +257,17 @@ fun GlassBottomBar(
             Modifier
                 .drawBackdrop(
                     backdrop = backdrop,
-                    shape = { Capsule() },
+                    shape = { Capsule(RoundedCornerStyle.Continuous) },
                     effects = {
                         // 原始折射链（他确认原版效果是对的，此后不再动这里）：
                         // 先折射再糊 —— blur 的半径会把采样层向外撑开（scope.padding），
                         // 折射才采得到形状之外的真实画面
                         vibrancy()
-                        colorControls(brightness = 0.02f, contrast = 1.08f, saturation = 1.25f)
+                        colorControls(
+                            brightness = if (isDark) 0.02f else 0.03f,
+                            contrast = 1.08f,
+                            saturation = if (isDark) 1.25f else 1.32f
+                        )
                         val lensDp = MwTokens.navGlassLens.value
                         lens(
                             (lensDp * 0.74f).dp.toPx(),
@@ -273,14 +281,18 @@ fun GlassBottomBar(
                     },
                     highlight = {
                         Highlight(
-                            width = 1f.dp,
+                            width = if (isDark) 1f.dp else 1.2f.dp,
                             blurRadius = 1.4f.dp,
-                            alpha = 0.8f,
+                            alpha = if (isDark) 0.8f else 0.92f,
                             style = HighlightStyle.Default(angle = 60f, falloff = 0.7f)
                         )
                     },
                     shadow = {
-                        Shadow(radius = 26f.dp, offset = DpOffset(0f.dp, 7f.dp), alpha = 0.9f)
+                        Shadow(
+                            radius = if (isDark) 26f.dp else 22f.dp,
+                            offset = DpOffset(0f.dp, if (isDark) 7f.dp else 6f.dp),
+                            alpha = if (isDark) 0.9f else 0.20f
+                        )
                     },
                     layerBlock = {
                         val progress = dampedDragAnimation.pressProgress
@@ -349,7 +361,7 @@ fun GlassBottomBar(
                 }
                 .drawBackdrop(
                     backdrop = pillBackdrop,
-                    shape = { Capsule() },
+                    shape = { Capsule(RoundedCornerStyle.Continuous) },
                     effects = {
                         val level = 0.45f + 0.55f * dampedDragAnimation.pressProgress
                         lens(
@@ -372,9 +384,9 @@ fun GlassBottomBar(
                     shadow = {
                         val progress = dampedDragAnimation.pressProgress
                         Shadow(
-                            radius = 22f.dp,
-                            offset = DpOffset(0f.dp, 6f.dp),
-                            alpha = 0.4f + 0.6f * progress
+                            radius = if (isDark) 22f.dp else 16f.dp,
+                            offset = DpOffset(0f.dp, if (isDark) 6f.dp else 4f.dp),
+                            alpha = if (isDark) (0.4f + 0.6f * progress) else (0.10f + 0.14f * progress)
                         )
                     },
                     innerShadow = {
@@ -383,8 +395,8 @@ fun GlassBottomBar(
                         InnerShadow(
                             radius = 12f.dp * level,
                             offset = DpOffset(0f.dp, 4f.dp * level),
-                            color = Color.Black.copy(alpha = 0.22f),
-                            alpha = 0.5f + 0.5f * progress
+                            color = Color.Black.copy(alpha = if (isDark) 0.22f else 0.08f),
+                            alpha = if (isDark) (0.5f + 0.5f * progress) else (0.35f + 0.25f * progress)
                         )
                     },
                     layerBlock = {
@@ -396,15 +408,15 @@ fun GlassBottomBar(
                     },
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
-                        // 静止态就是一块有明暗的厚玻璃：上亮下暗
+                        // 静止态就是一块有明暗的厚玻璃：深色 18→6%，浅色清透高光 36→12%
                         drawRect(
                             brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = 0.18f),
-                                1f to Color.White.copy(alpha = 0.06f)
+                                0f to Color.White.copy(alpha = if (isDark) 0.18f else 0.36f),
+                                1f to Color.White.copy(alpha = if (isDark) 0.06f else 0.12f)
                             ),
                             alpha = 1f - progress
                         )
-                        drawRect(Color.Black.copy(alpha = 0.05f * progress))
+                        drawRect(Color.Black.copy(alpha = (if (isDark) 0.05f else 0.04f) * progress))
                     }
                 )
                 .height(barHeight)
@@ -448,8 +460,11 @@ private fun TabItem(
                 text = title,
                 style = TextStyle(
                     color = color,
+                    fontFamily = com.mineways.ui.MwTokens.bodyFamily
+                            ?: com.mineways.ui.MwDefaultFonts.composeFontFamily,
                     fontSize = labelSize,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    fontFeatureSettings = com.mineways.ui.MwDefaultFonts.TABULAR_NUMS,
                 )
             )
         }

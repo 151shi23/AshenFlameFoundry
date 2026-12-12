@@ -420,17 +420,22 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (p in MwSkin.presets()) {
                 val on = theme.preset == p.id
-                Column(Modifier.width(82.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (on) Color(p.accent).copy(alpha = 0.20f)
+                val isLightPreset = p.id == "daylight"
+                val dotColor = if (isLightPreset) Color(p.bg) else Color(p.accent)
+                val activeTint = if (isLightPreset) Color(p.bg) else Color(p.accent)
+                val chipShape = com.kyant.shapes.RoundedRectangle(16.dp, com.kyant.shapes.RoundedCornerStyle.Continuous)
+                Column(Modifier.width(80.dp)
+                        .clip(chipShape)
+                        .background(if (on) activeTint.copy(alpha = 0.22f)
                         else Color.White.copy(alpha = 0.05f))
-                        .border(1.dp, if (on) Color(p.accent) else line,
-                                RoundedCornerShape(14.dp))
+                        .border(1.dp, if (on) activeTint else line, chipShape)
                         .clickable { theme = MwSkin.preset(p.id) }
-                        .padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp))
-                            .background(Color(p.accent)))
-                    Spacer(Modifier.height(7.dp))
+                        .padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val dotShape = androidx.compose.foundation.shape.CircleShape
+                    Box(Modifier.size(24.dp).clip(dotShape)
+                            .background(dotColor)
+                            .then(if (isLightPreset) Modifier.border(1.dp, Color(0x330F172A), dotShape) else Modifier))
+                    Spacer(Modifier.height(8.dp))
                     Text(p.name, color = fg, fontSize = 11.sp)
                 }
             }

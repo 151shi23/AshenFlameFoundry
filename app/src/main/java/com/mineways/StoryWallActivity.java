@@ -73,7 +73,7 @@ public class StoryWallActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         status = new TextView(this);
-        status.setTextColor(0xFF8FA3B5);
+        status.setTextColor(com.mineways.ui.MwViews.text2(this));
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         status.setGravity(Gravity.CENTER);
         status.setPadding(pad, dp(36), pad, dp(36));
@@ -91,13 +91,14 @@ public class StoryWallActivity extends Activity {
         int pad = dp(12);
         bar.setPadding(pad, dp(10), pad, dp(6));
 
+        final int gold = com.mineways.ui.MwViews.isDark(this) ? ACCENT : 0xFFB7791F;
         TextView back = new TextView(this);
         back.setText("‹");
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
-        back.setTextColor(Color.WHITE);
+        back.setTextColor(com.mineways.ui.MwViews.text(this));
         back.setGravity(Gravity.CENTER);
         back.setBackground(com.mineways.ui.MwViews.glass(
-                this, com.mineways.ui.MwViews.style(this), 22, 0x33FFFFFF));
+                this, com.mineways.ui.MwViews.style(this), 22, com.mineways.ui.MwViews.surface(this)));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -117,17 +118,17 @@ public class StoryWallActivity extends Activity {
         title.setText("故事墙");
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(ACCENT);
+        title.setTextColor(gold);
         titles.addView(title);
 
         btnRefresh = new TextView(this);
         btnRefresh.setText("刷新");
         btnRefresh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        btnRefresh.setTextColor(0xCCFFFFFF);
+        btnRefresh.setTextColor(com.mineways.ui.MwViews.text(this));
         btnRefresh.setGravity(Gravity.CENTER);
         btnRefresh.setPadding(dp(14), dp(8), dp(14), dp(8));
         btnRefresh.setBackground(com.mineways.ui.MwViews.glass(
-                this, com.mineways.ui.MwViews.style(this), 18, 0x33FFFFFF));
+                this, com.mineways.ui.MwViews.style(this), 18, com.mineways.ui.MwViews.surface(this)));
         btnRefresh.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -220,11 +221,12 @@ public class StoryWallActivity extends Activity {
         card.addView(col, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        final int gold = com.mineways.ui.MwViews.isDark(this) ? ACCENT : 0xFFB7791F;
         TextView title = new TextView(this);
         title.setText(s.title.length() == 0 ? "无题" : s.title);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(0xFFF2F6FA);
+        com.mineways.ui.MwDefaultFonts.apply(title, 700, false);
+        title.setTextColor(com.mineways.ui.MwViews.text(this));
         col.addView(title);
 
         String meta = join(s.by, s.date, s.tag);
@@ -232,7 +234,8 @@ public class StoryWallActivity extends Activity {
             TextView m = new TextView(this);
             m.setText(meta);
             m.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-            m.setTextColor(0x73FFFFFF);
+            com.mineways.ui.MwDefaultFonts.apply(m, 400, false);
+            m.setTextColor(com.mineways.ui.MwViews.text3(this));
             m.setPadding(0, dp(4), 0, 0);
             col.addView(m);
         }
@@ -240,7 +243,8 @@ public class StoryWallActivity extends Activity {
         final TextView body = new TextView(this);
         body.setText(s.bodyText());
         body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        body.setTextColor(0xC4FFFFFF);
+        com.mineways.ui.MwDefaultFonts.apply(body, 400, false);
+        body.setTextColor(com.mineways.ui.MwViews.text2(this));
         body.setLineSpacing(dp(4), 1f);
         body.setMaxLines(4);
         body.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -253,7 +257,8 @@ public class StoryWallActivity extends Activity {
             final TextView more = new TextView(this);
             more.setText("展开全文");
             more.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            more.setTextColor(ACCENT);
+            com.mineways.ui.MwDefaultFonts.apply(more, 600, false);
+            more.setTextColor(gold);
             more.setPadding(0, dp(8), 0, 0);
             more.setOnClickListener(new View.OnClickListener() {
                 @Override

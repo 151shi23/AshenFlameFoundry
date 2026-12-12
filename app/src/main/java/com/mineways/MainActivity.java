@@ -772,7 +772,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                 glassNav.setGlass(th.getSurfaceAlpha(), th.getBg(),
                         com.mineways.ui.skin.MwSkin.glassTintArgb(th));
                 glassNav.setSizes(th.getNavHeight(), th.getNavIconSize(), th.getNavLabelSize());
-                glassNav.setColors(navAccent(), DIM2);
+                glassNav.setColors(navAccent(), com.mineways.ui.MwViews.text3(this));
             }
         } catch (Throwable ignored) {
         }
@@ -918,18 +918,13 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private View buildRoot() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
+        root.setBackgroundColor(com.mineways.ui.MwViews.bg(this));
 
         // 内容 + 悬浮玻璃导航栏叠在同一层（玄戒也是 MainScreen = Box(fillMaxSize) + 悬浮栏）：
         // 导航栏压住内容底部，玻璃才有得透；页面靠自身 paddingBottom 让位。
         // 内容区走安卓官方的 Navigation：NavHost 承载 5 个 Fragment 目的地。
-        // content 必须自己有底：玻璃导航栏每帧 draw 快照的就是这块视图。它没有底时，页面为
-        // 导航栏让位的那条底部 padding 带会被采成 alpha=0，玻璃画出来就是带硬边的死黑
-        // （真机反馈的「有黑边 / 不通透」）。色值取暖黑 #0E0F11，和页面渐变的最底色同一支，
-        // 栏与屏才是同一个色温。
         FrameLayout content = new FrameLayout(this);
-        // 与页面场景最底色同一支：万一有 1px 让位带露出，也不会是死黑
-        content.setBackgroundColor(0xFF07080D);
+        content.setBackgroundColor(com.mineways.ui.MwViews.bg(this));
         FragmentContainerView host = new FragmentContainerView(this);
         host.setId(R.id.nav_host);          // 固定 id：进程恢复时能找回原来的 NavHost
         content.addView(host, new FrameLayout.LayoutParams(
@@ -944,8 +939,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             // 背板源必须是 NavHost，不是 content：content 里还装着导航栏自己，
             // 把父容器整个画进快照 = 玻璃把自己的上一帧又采一遍，边缘会发暗、发死。
             glassNav.setBackdropSource(host);
-            // ui_accent 也要管到导航栏：选中态用它，未选中仍是 60% 白
-            glassNav.setColors(navAccent(), DIM2);
+            // ui_accent 也要管到导航栏：选中态用它，未选中随深浅色自适应
+            glassNav.setColors(navAccent(), com.mineways.ui.MwViews.text3(this));
             // 主题里的「玻璃浓度」与页面底色：浓度真正接到玻璃上，兜底色跟随页面，
             // 不再让浓度一调高就露出固定深蓝黑。
             try {
@@ -1034,13 +1029,14 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(14), dp(11), dp(14), dp(11));
-        row.setBackgroundColor(0x14FFFFFF);
+        row.setPadding(dp(16), dp(10), dp(16), dp(10));
+        row.setBackgroundColor(com.mineways.ui.MwViews.surfaceHigh(this));
         row.setVisibility(View.GONE);
 
         TextView t = new TextView(this);
         t.setTextSize(12);
-        t.setTextColor(0xE6FFFFFF);
+        t.setTextColor(com.mineways.ui.MwViews.text2(this));
+        com.mineways.ui.MwDefaultFonts.apply(t, 500, false);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         cloudBannerText = t;
@@ -1049,9 +1045,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null,
                 android.R.attr.progressBarStyleSmall);
         bar.setIndeterminate(true);
-        bar.setIndeterminateTintList(ColorStateList.valueOf(ACCENT));
+        bar.setIndeterminateTintList(ColorStateList.valueOf(com.mineways.ui.MwViews.accent(this)));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(18), dp(18));
-        blp.leftMargin = dp(10);
+        blp.leftMargin = dp(12);
         row.addView(bar, blp);
 
         cloudBanner = row;
@@ -2606,7 +2602,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         if (glassNav != null) {
             glassNav.setSelected(idx, true);
             // 每页签强调色跟着页签走（tab_accent0~3）
-            glassNav.setColors(navAccent(), DIM2);
+            glassNav.setColors(navAccent(), com.mineways.ui.MwViews.text3(this));
             glassNav.refreshBackdrop();
         }
         // 悬浮条跟着换页：背景得换成新页那块内容，位置也要重新贴一次边

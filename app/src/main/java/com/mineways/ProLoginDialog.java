@@ -70,21 +70,24 @@ public final class ProLoginDialog {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad, pad, pad);
         root.setBackground(com.mineways.ui.MwViews.glass(
-                activity, com.mineways.ui.MwViews.style(activity), 18, 0xFF141821, root));
+                activity, com.mineways.ui.MwViews.style(activity), 20,
+                com.mineways.ui.MwViews.isDark(activity) ? 0xFF141821 : 0xFAFCFFFF, root));
 
         TextView head = new TextView(activity);
         head.setText("论坛账号登录");
         head.setTextSize(16);
         head.setTypeface(Typeface.DEFAULT_BOLD);
-        head.setTextColor(TEXT);
+        head.setTextColor(com.mineways.ui.MwViews.text(activity));
+        com.mineways.ui.MwDefaultFonts.apply(head, 700, false);
         root.addView(head);
 
         TextView tip = new TextView(activity);
         tip.setText("用论坛邮箱收一条验证码就能登录。账号在授权名单里才会解锁白名单功能。");
         tip.setTextSize(12);
-        tip.setTextColor(DIM);
+        tip.setTextColor(com.mineways.ui.MwViews.text2(activity));
+        com.mineways.ui.MwDefaultFonts.apply(tip, 400, false);
         tip.setLineSpacing(dp(activity, 4), 1f);
-        tip.setPadding(0, dp(activity, 8), 0, dp(activity, 10));
+        tip.setPadding(0, dp(activity, 8), 0, dp(activity, 12));
         root.addView(tip);
 
         // ---- 邮箱 ----
@@ -104,7 +107,8 @@ public final class ProLoginDialog {
         send.setText("获取验证码");
         send.setTextSize(13);
         send.setTypeface(Typeface.DEFAULT_BOLD);
-        send.setTextColor(ACCENT);
+        send.setTextColor(com.mineways.ui.MwViews.accent(activity));
+        com.mineways.ui.MwDefaultFonts.apply(send, 700, false);
         send.setPadding(dp(activity, 12), dp(activity, 10), 0, dp(activity, 10));
         send.setClickable(true);
 
@@ -121,7 +125,8 @@ public final class ProLoginDialog {
 
         final TextView status = new TextView(activity);
         status.setTextSize(12);
-        status.setTextColor(ERR_RED);
+        status.setTextColor(com.mineways.ui.MwViews.danger(activity));
+        com.mineways.ui.MwDefaultFonts.apply(status, 400, false);
         status.setPadding(0, dp(activity, 10), 0, 0);
         status.setVisibility(View.GONE);
         status.setTextIsSelectable(true);       // 服务端原话可以长按复制
@@ -132,18 +137,24 @@ public final class ProLoginDialog {
         submit.setText("验证码登录");
         submit.setTextSize(15);
         submit.setTypeface(Typeface.DEFAULT_BOLD);
-        submit.setTextColor(ACCENT);
+        submit.setTextColor(com.mineways.ui.MwViews.onAccent(activity));
+        com.mineways.ui.MwDefaultFonts.apply(submit, 700, false);
         submit.setGravity(Gravity.CENTER);
-        submit.setPadding(0, dp(activity, 14), 0, dp(activity, 6));
+        submit.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12));
+        submit.setBackground(com.mineways.ui.MwViews.accentFill(activity, 999, true));
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subLp.topMargin = dp(activity, 16);
         submit.setClickable(true);
-        root.addView(submit);
+        root.addView(submit, subLp);
 
         TextView cancel = new TextView(activity);
         cancel.setText("取消");
         cancel.setTextSize(13);
-        cancel.setTextColor(DIM);
+        cancel.setTextColor(com.mineways.ui.MwViews.text2(activity));
+        com.mineways.ui.MwDefaultFonts.apply(cancel, 500, false);
         cancel.setGravity(Gravity.CENTER);
-        cancel.setPadding(0, dp(activity, 6), 0, 0);
+        cancel.setPadding(0, dp(activity, 10), 0, 0);
         cancel.setClickable(true);
         cancel.setOnClickListener(v -> dialog.dismiss());
         root.addView(cancel);
@@ -225,6 +236,7 @@ public final class ProLoginDialog {
             }, "pro-login").start();
         });
 
+        dialog.setOnDismissListener(d -> handler.removeCallbacksAndMessages(null));
         dialog.setContentView(root);
         Window w = dialog.getWindow();
         if (w != null) {
@@ -261,15 +273,16 @@ public final class ProLoginDialog {
     private static EditText input(Context ctx, String hint) {
         EditText et = new EditText(ctx);
         et.setHint(hint);
-        et.setHintTextColor(0xFF5C6268);
-        et.setTextColor(TEXT);
+        et.setHintTextColor(com.mineways.ui.MwViews.text3(ctx));
+        et.setTextColor(com.mineways.ui.MwViews.text(ctx));
         et.setTextSize(14);
+        com.mineways.ui.MwDefaultFonts.apply(et, 400, false);
         et.setSingleLine(true);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         GradientDrawable fieldBg = new GradientDrawable();
-        fieldBg.setColor(0xFF0E0F11);
-        fieldBg.setCornerRadius(dp(ctx, 10));
-        fieldBg.setStroke(dp(ctx, 1), LINE);
+        fieldBg.setColor(com.mineways.ui.MwViews.surface(ctx));
+        fieldBg.setCornerRadius(dp(ctx, 12));
+        fieldBg.setStroke(dp(ctx, 1), com.mineways.ui.MwViews.hairline(ctx));
         et.setBackground(fieldBg);
         et.setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10));
         return et;

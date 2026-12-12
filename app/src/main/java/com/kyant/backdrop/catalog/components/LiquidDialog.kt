@@ -108,8 +108,14 @@ fun LiquidDialog(
         ) {
             BasicText(
                 title,
-                Modifier.padding(28f.dp, 24f.dp, 28f.dp, 12f.dp),
-                style = TextStyle(contentColor, 24f.sp, FontWeight.Medium)
+                Modifier.padding(24f.dp, 24f.dp, 24f.dp, 12f.dp),
+                style = TextStyle(
+                    color = contentColor,
+                    fontFamily = com.mineways.ui.MwDefaultFonts.composeFontFamily,
+                    fontSize = 24f.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = com.mineways.ui.MwDefaultFonts.TABULAR_NUMS,
+                )
             )
 
             Box(

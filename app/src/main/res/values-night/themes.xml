@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MinewaysMobile" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowActivityTransitions">true</item>
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowSharedElementEnterTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementExitTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementReturnTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementReenterTransition">@transition/mw_shared</item>
+        <item name="colorPrimary">@color/md_theme_primary</item>
+        <item name="colorOnPrimary">@color/md_theme_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/md_theme_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/md_theme_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/md_theme_secondary</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/onSurface</item>
+        <item name="colorSurfaceVariant">@color/surfaceVariant</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.MinewaysMobile.Dialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.MinewaysMobile.MaterialDialog</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:windowSplashScreenBackground">@color/ember_bg</item>
+    </style>
+
+    <style name="Theme.MinewaysMobile.Toolbox" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowActivityTransitions">true</item>
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowSharedElementEnterTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementExitTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementReturnTransition">@transition/mw_shared</item>
+        <item name="android:windowSharedElementReenterTransition">@transition/mw_shared</item>
+        <item name="android:windowBackground">@color/ember_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:windowSplashScreenBackground">@color/ember_bg</item>
+        <item name="colorPrimary">@color/md_theme_primary</item>
+        <item name="colorOnPrimary">@color/md_theme_onPrimary</item>
+        <item name="colorSurface">@color/ember_bg</item>
+        <item name="colorOnSurface">@color/ember_text</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.MinewaysMobile.Dialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.MinewaysMobile.MaterialDialog</item>
+    </style>
+
+    <style name="Theme.MinewaysMobile.Fullscreen" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/ember_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="colorPrimary">@color/md_theme_primary</item>
+        <item name="colorAccent">@color/md_theme_primary</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.MinewaysMobile.Dialog</item>
+    </style>
+</resources>

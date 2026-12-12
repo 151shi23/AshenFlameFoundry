@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色模式主色板 -->
+    <color name="md_theme_primary">#EDEDED</color>
+    <color name="md_theme_onPrimary">#0E1117</color>
+    <color name="md_theme_primaryContainer">#242830</color>
+    <color name="md_theme_onPrimaryContainer">#EDEDED</color>
+    <color name="md_theme_secondary">#B8C2CC</color>
+    <color name="surface">#000000</color>
+    <color name="onSurface">#FFFFFF</color>
+    <color name="surfaceVariant">#12141A</color>
+    <color name="outline">#24FFFFFF</color>
+    <color name="error">#E07B7B</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="ic_launcher_background">#1C1E1D</color>
+    <color name="ic_launcher_2027_background">#000000</color>
+    <color name="ember_bg">#0E0F11</color>
+    <color name="ember_bg_deep">#090A0C</color>
+    <color name="ember_card">#15171A</color>
+    <color name="ember_card_hi">#1B1E22</color>
+    <color name="ember_stroke">#14FFFFFF</color>
+    <color name="ember_amber">#D9603A</color>
+    <color name="ember_amber_soft">#E5855F</color>
+    <color name="ember_text">#ECEFF1</color>
+    <color name="ember_dim">#8C99A6</color>
+    <color name="ember_mint">#8FE3B0</color>
+    <color name="ember_blue">#8FD3FF</color>
+    <color name="mw_dialog_surface">#16181F</color>
+    <color name="mw_dialog_stroke">#22FFFFFF</color>
+</resources>

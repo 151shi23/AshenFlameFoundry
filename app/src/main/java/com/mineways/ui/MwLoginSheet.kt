@@ -22,8 +22,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedCornerStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,10 +58,11 @@ object MwLoginBus {
 
 @Composable
 fun MwLoginSheet(host: MwUiHost, spec: MwTokens.Spec, tier: MwTier, bd: Backdrop, tilt: MwTilt?) {
+    val dark = MwTokens.syncComposeTheme()
     val ctx = LocalContext.current
     val act = ctx as? Activity
     val open = MwLoginBus.open.value
-    val scrim by animateFloatAsState(if (open) 0.62f else 0f,
+    val scrim by animateFloatAsState(if (open) (if (dark) 0.62f else 0.34f) else 0f,
             tween(if (open) 200 else 150), label = "scrim")
     if (!open && scrim <= 0.002f) {
         return
@@ -94,16 +96,16 @@ fun MwLoginSheet(host: MwUiHost, spec: MwTokens.Spec, tier: MwTier, bd: Backdrop
                         tier = tier,
                         tilt = tilt,
                         emphasize = true,
-                        radiusDp = spec.radius + 6.dp,
+                        radiusDp = (spec.radius + 4.dp).coerceAtLeast(24.dp),
                 ) {
-                    Column(Modifier.padding(PaddingValues(20.dp, 18.dp, 20.dp, 16.dp))) {
+                    Column(Modifier.padding(20.dp)) {
                         BasicText("登录", style = MwType.title)
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                         for (scope in LoginPolicy.PANEL) {
                             LoginRow(tier, bd, tilt, scope, act, changed, close)
                         }
                         if (Identities.hasAny(ctx)) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(8.dp))
                             SheetButton(bd, tier, tilt, "全部退出", true, fill = true) {
                                 Identities.logoutAll(ctx)
                                 toast(act, "已退出全部登录")
@@ -141,14 +143,14 @@ private fun LoginRow(tier: MwTier, bd: Backdrop, tilt: MwTilt?,
     // 手机号那一档走自己的弹窗，不归 SocialLogin 那条 OAuth 管
     val canSocial = !forum && !kugou && SocialLogin.available(scope)
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(6.dp).height(6.dp).clip(RoundedCornerShape(3.dp))
+            Box(Modifier.width(8.dp).height(8.dp).clip(Capsule(RoundedCornerStyle.Continuous))
                     .background(if (acc.live()) MwTokens.textPrimary else MwTokens.textTertiary))
-            Spacer(Modifier.width(9.dp))
+            Spacer(Modifier.width(8.dp))
             BasicText(LoginPolicy.scopeCn(scope), style = MwType.headline)
             if (backup) {
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 MwBadge("备用通道", MwTokens.limitAmber)
             }
             if (acc.live()) {
@@ -157,7 +159,7 @@ private fun LoginRow(tier: MwTier, bd: Backdrop, tilt: MwTilt?,
                         if (listed) MwTokens.okFree else MwTokens.limitAmber)
             }
         }
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(4.dp))
         BasicText(
                 if (acc.live()) "已登录：" + acc.display()
                 else if (kugou) "使用酷狗账号验证身份（短信验证码，酷狗不可用时自动切换备用通道）"
