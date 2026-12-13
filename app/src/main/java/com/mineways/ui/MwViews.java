@@ -1,7 +1,10 @@
 package com.mineways.ui;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
@@ -17,19 +20,37 @@ import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.RadioButton;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Spinner;
+import android.widget.Switch;
 import android.widget.TextView;
 
+import androidx.appcompat.widget.SwitchCompat;
+import androidx.appcompat.widget.Toolbar;
+import androidx.core.widget.NestedScrollView;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 import com.mineways.R;
 import com.mineways.cloud.CloudCatalog;
 import com.mineways.cloud.FeatureGate;
@@ -53,10 +74,9 @@ import com.mineways.cloud.FeatureGate;
  */
 public final class MwViews {
 
-    // ── 出厂色板（纯黑 · 白光体系，与 Compose 侧 MwTokens 同一套值）──────────────
+    // ── 出厂色板（保留兼容常量 + 按 Context 实时切换深浅色）──────────────
     public static final int BG = 0xFF000000;
     public static final int BG_TOP = 0xFF000000;
-    /** 兜底面是透明白的深浅阶梯：玻璃关掉时面板也保持「透出黑底」，不是灰色块。 */
     public static final int SURFACE = 0x0FFFFFFF;
     public static final int SURFACE_HIGH = 0x14FFFFFF;
     public static final int TEXT = 0xFFFFFFFF;
@@ -64,7 +84,6 @@ public final class MwViews {
     public static final int TEXT_3 = 0x5CFFFFFF;
     public static final int HAIRLINE = 0x1AFFFFFF;
     public static final int ACCENT = 0xFFFFFFFF;
-    /** 主按钮渐变：白 → 浅银灰（金属高光那一线），纯白会失去体积感。 */
     public static final int GRAD_FROM = 0xFFFFFFFF;
     public static final int GRAD_TO = 0xFFC9CDD2;
     public static final int ON_ACCENT = 0xFF000000;
@@ -73,16 +92,78 @@ public final class MwViews {
     public static final int WARN = 0xFFE09551;
     public static final int DANGER = 0xFFE07B7B;
 
-    /** 一次运行的界面参数（云控覆盖后的结果）。 */
+    // 浅色色板（柔光天光冷白底 + 高对比深墨字 + 压深语义色）
+    public static final int BG_LIGHT = 0xFFEBF1FA;
+    public static final int SURFACE_LIGHT = 0xBDFFFFFF;
+    public static final int SURFACE_HIGH_LIGHT = 0xDBFFFFFF;
+    public static final int TEXT_LIGHT = 0xFF0E1117;
+    public static final int TEXT_2_LIGHT = 0xC70E1117;
+    public static final int TEXT_3_LIGHT = 0x990E1117;
+    public static final int HAIRLINE_LIGHT = 0x1E0F172A;
+    public static final int ACCENT_LIGHT = 0xFF111318;
+    public static final int GRAD_TO_LIGHT = 0xFF2B3140;
+    public static final int ON_ACCENT_LIGHT = 0xFFFFFFFF;
+    public static final int OK_LIGHT = 0xFF168A4C;
+    public static final int INFO_LIGHT = 0xFF1D6FE2;
+    public static final int WARN_LIGHT = 0xFFC26A18;
+    public static final int DANGER_LIGHT = 0xFFD63E3E;
+
+    /** 当前生效主题是否为深色模式（尊重用户在 MwSkin 选择的皮肤，出厂默认跟随系统）。 */
+    public static boolean isDark(Context c) {
+        if (c == null) {
+            return MwTokens.isDark();
+        }
+        return !com.mineways.ui.skin.MwSkin.isLightActive(c);
+    }
+
+    /** 强调色上的文字：按当前强调色的相对亮度选黑或白。 */
+    public static int onAccent() {
+        return onColor(S.accent);
+    }
+
+    public static int bg(Context c) { return isDark(c) ? 0xFF07080D : BG_LIGHT; }
+    public static int surface(Context c) { return isDark(c) ? SURFACE : SURFACE_LIGHT; }
+    public static int surfaceHigh(Context c) { return isDark(c) ? SURFACE_HIGH : SURFACE_HIGH_LIGHT; }
+    public static int text(Context c) { return isDark(c) ? TEXT : TEXT_LIGHT; }
+    public static int text2(Context c) { return isDark(c) ? TEXT_2 : TEXT_2_LIGHT; }
+    public static int text3(Context c) { return isDark(c) ? TEXT_3 : TEXT_3_LIGHT; }
+    public static int hairline(Context c) { return isDark(c) ? HAIRLINE : HAIRLINE_LIGHT; }
+    public static int accent(Context c) { return isDark(c) ? ACCENT : ACCENT_LIGHT; }
+    public static int onAccent(Context c) {
+        int acc = style(c).accent;
+        return onColor(acc);
+    }
+    public static int ok(Context c) { return isDark(c) ? OK : OK_LIGHT; }
+    public static int info(Context c) { return isDark(c) ? INFO : INFO_LIGHT; }
+    public static int warn(Context c) { return isDark(c) ? WARN : WARN_LIGHT; }
+    public static int danger(Context c) { return isDark(c) ? DANGER : DANGER_LIGHT; }
+
+    /** 浅色模式下把原本针对暗底的偏亮语义色稍微压深，保证白底可读性。 */
+    public static int adaptSemantic(Context c, int color) {
+        if (isDark(c) || !isSemantic(color)) {
+            return color;
+        }
+        int a = color >>> 24;
+        int r = Color.red(color), g = Color.green(color), b = Color.blue(color);
+        int lum = (r * 299 + g * 587 + b * 114) / 1000;
+        if (lum <= 135) {
+            return color;
+        }
+        return Color.argb(a, Math.round(r * 0.68f), Math.round(g * 0.68f), Math.round(b * 0.68f));
+    }
+
+    /** 一次运行的界面参数（云控覆盖 + 系统深浅色）。 */
     public static final class Style {
         public int accent = ACCENT;
-        public int radiusDp = 14;
+        public int radiusDp = 16;
         public boolean glass = true;
         public boolean motion = true;
-        /** ui_flow=0 时页底白色流光关掉（纯黑静底）。 */
+        /** ui_flow=0 时页底流光关掉（纯静底）。 */
         public boolean flow = true;
-        /** ui_restyle=0 时整套重写关掉（真机上万一观感不对，云控一句话退回）。 */
+        /** ui_restyle=0 时整套重写关掉。 */
         public boolean restyle = true;
+        /** 是否为深色模式（跟随系统）。 */
+        public boolean dark = true;
     }
 
     private static final Style S = new Style();
@@ -90,37 +171,21 @@ public final class MwViews {
     private MwViews() {
     }
 
-    /**
-     * 强调色上的文字：按当前强调色的相对亮度选黑或白。
-     * 不写死 —— 强调色可能来自云控 ui_accent 或新年主题，任何一支都可能让固定色看不清。
-     */
-    public static int onAccent() {
-        int c = S.accent;
-        float r = ((c >> 16) & 0xFF) / 255f;
-        float g = ((c >> 8) & 0xFF) / 255f;
-        float b = (c & 0xFF) / 255f;
-        float lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-        return lum > 0.55f ? 0xFF000000 : 0xFFFFFFFF;
-    }
-
-    /** 读云控覆盖；读不到就出厂值。 */
+    /** 读云控覆盖并同步当前皮肤/系统深浅色。 */
     public static Style style(Context ctx) {
+        boolean dark = isDark(ctx);
+        S.dark = dark;
         FeatureGate gate = CloudCatalog.gate();
-        // 强调色优先级：云控显式 ui_accent > 新年主题（颜色本身也可云控下发）> 出厂白。
-        // 后两级由 FestivalTheme 算好，这里只取值。
         String accentRaw = com.mineways.cloud.CloudFlags.str(gate, "ui_accent", "");
         if (accentRaw != null && accentRaw.trim().length() > 0) {
-            S.accent = parseColor(accentRaw, ACCENT);
+            S.accent = parseColor(accentRaw, dark ? ACCENT : ACCENT_LIGHT);
         } else if (com.mineways.newyear.FestivalTheme.active()) {
             S.accent = com.mineways.newyear.FestivalTheme.accent();
         } else {
-            // 节日关闭时必须回用户主题强调色；只回 FestivalTheme 会变成出厂白。
             S.accent = com.mineways.ui.skin.MwSkin.accent(ctx);
         }
-        // 流光带与强调色同源（页底流光 / 面板折射都从 MwFlow 取色）
         MwFlow.setTint(com.mineways.newyear.FestivalTheme.flowTint());
-        S.radiusDp = com.mineways.cloud.CloudFlags.num(gate, "ui_radius", S.radiusDp, 0, 32);
-        // 机型策略（ui_glass_models）优先：命中 off 就直接不画玻璃，命中 low 顺带关动效
+        S.radiusDp = com.mineways.cloud.CloudFlags.num(gate, "ui_radius", 16, 0, 32);
         S.glass = com.mineways.GlassPolicy.glassOn(ctx,
                 com.mineways.cloud.CloudFlags.bool(gate, "ui_glass", true));
         S.motion = com.mineways.cloud.CloudFlags.bool(gate, "ui_motion", true)
@@ -132,13 +197,12 @@ public final class MwViews {
     }
 
     /**
-     * 页面根底：纯黑 + 白色流光（{@code ui_flow=0} 时纯黑静底）。
-     * 给自己重铺整页的门槛页用，保证不依赖 MwChrome 的自动重写也能有底。
+     * 页面根底：深色纯黑 + 星空流光；浅色柔光冷白 + 柔和氛围（{@code ui_flow=0} 时纯静底）。
      */
     public static Drawable pageBackground(Context c) {
         Style st = style(c);
         if (!st.flow) {
-            return new android.graphics.drawable.ColorDrawable(BG);
+            return new android.graphics.drawable.ColorDrawable(bg(c));
         }
         return new FlowLightDrawable(c, st);
     }
@@ -172,10 +236,20 @@ public final class MwViews {
         // 「没有底」或「还铺着旧调色板的深灰底」都换成纯黑 + 白色流光 —— 玻璃面板透出来的才是活的。
         // 自绘界面（OpenCut / Blockbench / 小游戏这些，名单同 MwPageGlass.SKIP）不动它们的底。
         boolean main = "MainActivity".equals(act.getClass().getSimpleName());
-        if (!main && (root.getBackground() == null || isOldRootDark(root.getBackground()))) {
+        if (!main && (root.getBackground() == null || isOldRootDark(root.getBackground())
+                || isPlainSurface(root.getBackground()))) {
             root.setBackground(new FlowLightDrawable(act, st));
         }
-        walk((ViewGroup) root, st, 0);
+        walk((ViewGroup) root, st, 0, main);
+    }
+
+    /** 主题或 XML 铺的纯色表面底，也统一换上自适应流光底。 */
+    private static boolean isPlainSurface(Drawable d) {
+        if (!(d instanceof android.graphics.drawable.ColorDrawable)) {
+            return false;
+        }
+        int color = ((android.graphics.drawable.ColorDrawable) d).getColor();
+        return color != 0 && !isSemantic(color);
     }
 
     /** 旧页面自己铺的深灰根底（每页本地 BG 常量）→ 值得换成流光；自绘的黑/彩底不动。 */
@@ -196,34 +270,90 @@ public final class MwViews {
         return color != 0 && !isSemantic(color) && isOldNeutral(color);
     }
 
-    /** 递归重写：只动视觉属性，不动布局参数与文本。 */
-    private static void walk(ViewGroup group, Style st, int depth) {
+    /** 递归重写：统一视觉与所有残留原生安卓控件（按钮、顶栏、输入框、开关、复选/单选、下拉框、进度条）。 */
+    private static void walk(ViewGroup group, Style st, int depth, boolean isMain) {
         for (int i = 0; i < group.getChildCount(); i++) {
             View v = group.getChildAt(i);
-            decolor(v, st);
-            if (v instanceof TextView) {
+            // WebView 与 ComposeView 的子树各归其渲染体系，整块跳过
+            if (v instanceof android.webkit.WebView
+                    || v instanceof androidx.compose.ui.platform.AbstractComposeView) {
+                continue;
+            }
+            if (depth == 0 && !isMain && v instanceof ViewGroup && isPlainSurface(v.getBackground())) {
+                v.setBackground(null);
+            }
+            if (v instanceof Toolbar) {
+                styleToolbar((Toolbar) v, st);
+                continue;
+            }
+            if (v instanceof TextInputLayout) {
+                styleTextInputLayout((TextInputLayout) v, st);
+                walk((ViewGroup) v, st, depth + 1, isMain);
+                continue;
+            }
+            if (v instanceof MaterialButton) {
+                styleMaterialButton((MaterialButton) v, st);
+                continue;
+            }
+            if (v instanceof SwitchCompat) {
+                styleSwitchCompat((SwitchCompat) v, st);
+                continue;
+            }
+            if (v instanceof Switch) {
+                styleSwitch((Switch) v, st);
+                continue;
+            }
+            if (v instanceof CheckBox || v instanceof RadioButton) {
+                styleCompound((CompoundButton) v, st);
+                continue;
+            }
+            if (v instanceof Spinner) {
+                styleSpinner((Spinner) v, st);
+                continue;
+            }
+            if (v instanceof SeekBar) {
+                styleSeekBar((SeekBar) v, st);
+                continue;
+            }
+            if (v instanceof ProgressBar) {
+                styleProgressBar((ProgressBar) v, st);
+                continue;
+            }
+
+            boolean insideTil = v instanceof TextInputEditText
+                    || (v.getParent() instanceof View && v.getParent().getParent() instanceof TextInputLayout);
+            if (!insideTil) {
+                decolor(v, st);
+            }
+            if (v instanceof TextView && !(v instanceof Button) && !(v instanceof EditText)) {
                 paintText((TextView) v, st);
             }
             if (v instanceof EditText) {
-                styleInput((EditText) v, st);
+                if (insideTil) {
+                    styleTextInputChild((EditText) v, st);
+                } else {
+                    styleInput((EditText) v, st);
+                }
             }
             if (v instanceof Button) {
                 pill((Button) v, st);
             }
-            if (v instanceof LinearLayout || v instanceof FrameLayout) {
+            if ((v instanceof LinearLayout || v instanceof FrameLayout) && !(v instanceof TextInputLayout)) {
                 panel((ViewGroup) v, st);
             }
             if (v instanceof ScrollView) {
                 ScrollView sv = (ScrollView) v;
                 sv.setClipToPadding(false);
                 sv.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
-            }
-            // WebView 的子树不归原生管（OpenCut / Blockbench 那些页面自己在画），整块跳过
-            if (v instanceof android.webkit.WebView) {
-                continue;
+            } else if (v instanceof NestedScrollView) {
+                NestedScrollView nsv = (NestedScrollView) v;
+                nsv.setClipToPadding(false);
+                nsv.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+            } else if (v instanceof HorizontalScrollView) {
+                v.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
             }
             if (v instanceof ViewGroup) {
-                walk((ViewGroup) v, st, depth + 1);
+                walk((ViewGroup) v, st, depth + 1, isMain);
             }
         }
     }
@@ -235,7 +365,8 @@ public final class MwViews {
      * <p>只碰「确认是旧调色板」的颜色：语义色（色卡、状态色）原样保留，改了就是改功能。
      */
     private static void decolor(View v, Style st) {
-        if (v instanceof android.webkit.WebView || v.getBackground() == null) {
+        if (v instanceof android.webkit.WebView || v.getBackground() == null
+                || v.getId() == R.id.bb2obj_panel) {
             return;
         }
         Drawable d = v.getBackground();
@@ -280,58 +411,52 @@ public final class MwViews {
      * 18sp 以上是大标题，15~18 是卡片标题，12.5~15 是正文，再小是说明。
      */
     private static void paintText(TextView t, Style st) {
+        Context c = t.getContext();
         float sp = t.getTextSize() / t.getResources().getDisplayMetrics().scaledDensity;
         int cur = t.getCurrentTextColor();
         if (t.getHint() != null && cur == Color.TRANSPARENT) {
             return;
         }
-        // 文字压在不透明实色底上时，字色是跟底一起挑的（主按钮的深色字压强调色底）。
-        // 这里按字号一律刷白，就会刷成「白字压白底」—— 强调色出厂是白、云控/主题把它
-        // 调深成新年蓝时，整颗按钮的文字直接看不见（真机上就是「按钮上文字消失」
-        // 与「按钮和文字一个颜色」这两类）。底是实色的，按实测对比度决定：
-        // 够看就原样保留，不够看就按底的亮度换黑/白，绝不按字号硬刷。
+        // 文字压在不透明实色底上时按 WCAG 对比度保护，避免刷成「字和底同色」
         int solid = solidFill(t);
         if (solid != 0) {
             if (contrastRatio(flat(cur, solid), solid) < 3.0) {
                 t.setTextColor(onColor(solid));
             }
+            MwDefaultFonts.apply(t);
             return;
         }
-        // 旧品牌橙 = 退役的强调色，全部转成现在的强调色（白）；语义橙 WARN 0xFFE09551 不在列
+        // 旧品牌橙 = 退役的强调色，全部转成现在的强调色；语义橙 WARN 不在列
         if (cur == 0xFFD9603A) {
             cur = st.accent;
         }
+        int txt1 = text(c);
+        int txt2 = text2(c);
+        int txt3 = text3(c);
         if (sp >= 18f) {
-            t.setTextColor(TEXT);
-            bold(t);
+            t.setTextColor(isSemantic(cur) ? adaptSemantic(c, cur) : txt1);
+            MwDefaultFonts.apply(t, 700, false);
             t.setLineSpacing(dp(t, 2), 1.12f);
         } else if (sp >= 15f) {
-            t.setTextColor(TEXT);
-            bold(t);
+            t.setTextColor(isSemantic(cur) ? adaptSemantic(c, cur) : txt1);
+            MwDefaultFonts.apply(t, 700, false);
             t.setLineSpacing(dp(t, 2), 1.2f);
         } else if (sp >= 12.5f) {
-            t.setTextColor(isSemantic(cur) ? cur : TEXT_2);
+            t.setTextColor(isSemantic(cur) ? adaptSemantic(c, cur) : txt2);
+            MwDefaultFonts.apply(t);
             t.setLineSpacing(dp(t, 3), 1.32f);
         } else {
-            t.setTextColor(isSemantic(cur) ? cur : TEXT_3);
+            t.setTextColor(isSemantic(cur) ? adaptSemantic(c, cur) : txt3);
+            MwDefaultFonts.apply(t);
             t.setLineSpacing(dp(t, 2), 1.35f);
         }
     }
 
     private static void bold(TextView t) {
-        t.setTypeface(android.graphics.Typeface.create(t.getTypeface(),
-                android.graphics.Typeface.BOLD));
+        MwDefaultFonts.apply(t, 700, false);
     }
 
-    /**
-     * 这颗文字的底是不是「不透明实色」—— 强调色实底的主按钮、色块上的标签都属于这一类。
-     *
-     * <p>这类文字的颜色是和底一起配好的（浅底配深字、深底配浅字），按字号统一重刷必然
-     * 有一半组合刷错。判据取 alpha ≥ 0xE0：半透明的玻璃、1px 描边、chip 的淡色底都不算，
-     * 它们底下透出来的是页面流光，该跟着页面走。
-     *
-     * @return 不透明底色（ARGB）；不是实底返回 0
-     */
+    /** 这颗文字的底是不是「不透明实色」（alpha >= 0xE0）。 */
     private static int solidFill(TextView t) {
         Drawable d = t.getBackground();
         if (d == null) {
@@ -362,7 +487,7 @@ public final class MwViews {
         return lum > 0.55f ? 0xFF000000 : 0xFFFFFFFF;
     }
 
-    /** 半透明文字按自身 alpha 合成到底色上 —— 对比度要拿「实际看到的颜色」算。 */
+    /** 半透明文字按自身 alpha 合成到底色上。 */
     private static int flat(int color, int bg) {
         int a = color >>> 24;
         if (a >= 0xFF) {
@@ -375,7 +500,6 @@ public final class MwViews {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
-    /** WCAG 相对亮度。 */
     private static double relLum(int c) {
         double r = channel(Color.red(c) / 255.0);
         double g = channel(Color.green(c) / 255.0);
@@ -460,22 +584,24 @@ public final class MwViews {
      * 这是原生工具页从「半透明色块」变成「真玻璃」的关键。
      */
     public static Drawable glass(Context c, Style st, int radiusDp, int tint, View host) {
+        boolean dark = st != null ? st.dark : isDark(c);
         MwSurfaceDrawable d = new MwSurfaceDrawable(dp(c, fix(radiusDp)),
-                st.glass, tint == 0 ? SURFACE : tint);
+                st == null || st.glass, tint == 0 ? surface(c) : tint, dark);
         d.setDensity(c.getResources().getDisplayMetrics().density);
-        d.setFlow(st.flow);
+        d.setFlow(st == null || st.flow);
         d.setHost(host);
         return d;
     }
 
-    /** 强调色实心底（主按钮、选中态），渐变 = 白 → 浅银灰（黑底上唯一的亮块）。 */
+    /** 强调色实心底（主按钮、选中态），深色白→银灰，浅色深墨→炭灰。 */
     public static Drawable accentFill(Context c, int radiusDp, boolean gradient) {
         Style st = style(c);
         GradientDrawable gd = new GradientDrawable();
         gd.setCornerRadius(dp(c, fix(radiusDp)));
         if (gradient) {
             gd.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-            gd.setColors(new int[]{st.accent, blend(st.accent, GRAD_TO, 0.55f)});
+            int to = st.dark ? GRAD_TO : GRAD_TO_LIGHT;
+            gd.setColors(new int[]{st.accent, blend(st.accent, to, 0.55f)});
         } else {
             gd.setColor(st.accent);
         }
@@ -484,22 +610,24 @@ public final class MwViews {
 
     /** 描边底（次要按钮、chip）。 */
     public static Drawable outline(Context c, int radiusDp, int strokeColor) {
+        boolean dark = isDark(c);
+        int actualStroke = (strokeColor == HAIRLINE && !dark) ? HAIRLINE_LIGHT : strokeColor;
         GradientDrawable gd = new GradientDrawable();
         gd.setCornerRadius(dp(c, fix(radiusDp)));
-        gd.setColor(strokeColor >>> 24 == 0 ? 0x0DFFFFFF : strokeColor);
-        gd.setStroke(dp(c, 1), strokeColor);
+        gd.setColor(dark ? 0x0DFFFFFF : 0xB8FFFFFF);
+        gd.setStroke(dp(c, 1), actualStroke);
         return gd;
     }
 
-    /** 圆角归一到三档：小胶囊 / 卡片 / 大面板，避免同屏出现 8、10、12、14、16 五种角。 */
+    /** 圆角归一到三档（对齐 4dp/8dp 栅格）：小胶囊 8 / 卡片 16 / 大面板 20 / 胶囊 100。 */
     private static int fix(int radiusDp) {
         if (radiusDp >= 100) {
             return 100;                  // 胶囊
         }
-        if (radiusDp <= 6) {
+        if (radiusDp <= 8) {
             return 8;
         }
-        return radiusDp <= 16 ? 16 : 22;
+        return radiusDp <= 16 ? 16 : 20;
     }
 
     private static int dpOf(View v, GradientDrawable gd) {
@@ -517,12 +645,12 @@ public final class MwViews {
         Style st = style(c);
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(c, 18), dp(c, 18), dp(c, 18), dp(c, 14));
+        col.setPadding(dp(c, 16), dp(c, 16), dp(c, 16), dp(c, 16));
         if (eyebrow != null && eyebrow.length() > 0) {
             TextView e = new TextView(c);
             e.setText(eyebrow);
             e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-            e.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            MwDefaultFonts.apply(e, 700, false);
             e.setTextColor(st.accent);
             e.setLetterSpacing(0.16f);
             col.addView(e);
@@ -530,9 +658,9 @@ public final class MwViews {
         TextView t = new TextView(c);
         t.setText(title);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setTextColor(TEXT);
-        t.setPadding(0, dp(c, eyebrow == null || eyebrow.length() == 0 ? 0 : 6), 0, 0);
+        MwDefaultFonts.apply(t, 700, false);
+        t.setTextColor(text(c));
+        t.setPadding(0, dp(c, eyebrow == null || eyebrow.length() == 0 ? 0 : 8), 0, 0);
         col.addView(t);
         return col;
     }
@@ -546,21 +674,42 @@ public final class MwViews {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setTextColor(TEXT);
+        MwDefaultFonts.apply(t, 700, false);
+        t.setTextColor(text(c));
         t.setLetterSpacing(0.04f);
-        t.setPadding(dp(c, 16), dp(c, 18), dp(c, 16), dp(c, 8));
+        t.setPadding(dp(c, 16), dp(c, 16), dp(c, 16), dp(c, 8));
         return t;
     }
 
-    /** 说明文字（弱），页面里满屏的 hint/tip 都走它。 */
+    /** 说明文字（弱），页面里满屏的 hint/tip 都走它；传入深色静态常量时在浅色模式下自动映射为对应深墨灰。 */
     public static TextView body(Context c, String s, int color, float sizeSp) {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
-        t.setTextColor(color);
+        MwDefaultFonts.apply(t, 400, false);
+        t.setTextColor(resolveTextColor(c, color));
         t.setLineSpacing(dp(c, 3), 1.3f);
         return t;
+    }
+
+    /** 把调用方传入的传统深色常量（TEXT / TEXT_2 / TEXT_3 / 语义色）映射到当前深浅色。 */
+    public static int resolveTextColor(Context c, int color) {
+        if (isDark(c)) {
+            return color;
+        }
+        if (color == TEXT || color == 0xFFEDEDED || color == 0xFFF2F3F5 || color == 0xFFF4F8FF) {
+            return TEXT_LIGHT;
+        }
+        if (color == TEXT_2 || color == 0xFF9AA1AB || color == 0xFFC2CDDD) {
+            return TEXT_2_LIGHT;
+        }
+        if (color == TEXT_3 || color == 0xFF8C98AA || color == 0xFF8A9099) {
+            return TEXT_3_LIGHT;
+        }
+        if (isSemantic(color)) {
+            return adaptSemantic(c, color);
+        }
+        return color;
     }
 
     /** 一行文字按钮（可点），替代原来「一个 TextView 挂点击」到处乱摆的做法。 */
@@ -568,10 +717,10 @@ public final class MwViews {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        MwDefaultFonts.apply(t, 600, false);
         t.setTextColor(style(c).accent);
-        t.setPadding(dp(c, 14), dp(c, 9), dp(c, 14), dp(c, 9));
-        t.setBackground(outline(c, 100, HAIRLINE));
+        t.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
+        t.setBackground(outline(c, 100, hairline(c)));
         if (go != null) {
             t.setOnClickListener(go);
         }
@@ -580,15 +729,14 @@ public final class MwViews {
 
     /** 胶囊按钮：主要走强调渐变，次要走 1px 描边。 */
     public static TextView pillButton(Context c, String label, boolean primary, View.OnClickListener go) {
-        Style st = style(c);
         TextView t = new TextView(c);
         t.setText(label);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setTextColor(primary ? onAccent() : TEXT_2);
+        MwDefaultFonts.apply(t, 700, false);
+        t.setTextColor(primary ? onAccent(c) : text2(c));
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(c, 20), dp(c, 11), dp(c, 20), dp(c, 11));
-        t.setBackground(primary ? accentFill(c, 100, true) : outline(c, 100, HAIRLINE));
+        t.setPadding(dp(c, 20), dp(c, 12), dp(c, 20), dp(c, 12));
+        t.setBackground(primary ? accentFill(c, 100, true) : outline(c, 100, hairline(c)));
         if (go != null) {
             t.setOnClickListener(go);
         }
@@ -597,25 +745,26 @@ public final class MwViews {
 
     /** 小标签 chip（档位、状态、筛选）。 */
     public static TextView chip(Context c, String text, int color) {
+        int col = adaptSemantic(c, color);
         TextView t = new TextView(c);
         t.setText(text);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setTextColor(color);
+        MwDefaultFonts.apply(t, 600, false);
+        t.setTextColor(col);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(c, 9), dp(c, 4), dp(c, 9), dp(c, 4));
+        t.setPadding(dp(c, 8), dp(c, 4), dp(c, 8), dp(c, 4));
         GradientDrawable gd = new GradientDrawable();
         gd.setCornerRadius(dp(c, 100));
-        gd.setColor(alpha(color, 0x26));
-        gd.setStroke(dp(c, 1), alpha(color, 0x59));
+        gd.setColor(alpha(col, isDark(c) ? 0x26 : 0x1A));
+        gd.setStroke(dp(c, 1), alpha(col, isDark(c) ? 0x59 : 0x40));
         t.setBackground(gd);
         return t;
     }
 
-    /** 内缩分隔线（微信列表里那道线就是内缩的，通栏的线一眼就是安卓）。 */
+    /** 内缩分隔线。 */
     public static View divider(Context c) {
         View v = new View(c);
-        v.setBackgroundColor(HAIRLINE);
+        v.setBackgroundColor(hairline(c));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 1));
         lp.leftMargin = dp(c, 16);
@@ -632,8 +781,8 @@ public final class MwViews {
     public static LinearLayout card(Context c, int topMarginDp) {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
-        box.setBackground(glass(c, style(c), 16, SURFACE, box));
+        box.setPadding(dp(c, 16), dp(c, 16), dp(c, 16), dp(c, 16));
+        box.setBackground(glass(c, style(c), 16, surface(c), box));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(c, topMarginDp);
@@ -641,24 +790,25 @@ public final class MwViews {
         return box;
     }
 
-    /** 输入框：全透玻璃 + 1px 描边（原生 EditText 那根下划线一眼就露馅）。 */
+    /** 输入框：磨砂圆角 + 1px 描边（消除原生 EditText 下划线）。 */
     public static void styleInput(EditText e, Style st) {
-        e.setTextColor(TEXT);
-        e.setHintTextColor(TEXT_3);
+        Context c = e.getContext();
+        e.setTextColor(text(c));
+        e.setHintTextColor(text3(c));
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-        int r = st.radiusDp >= 14 ? 14 : st.radiusDp;
+        MwDefaultFonts.apply(e, 400, false);
+        int r = st.radiusDp >= 16 ? 16 : st.radiusDp;
         if (st.glass) {
-            // 输入框也用真玻璃：绑定宿主后能折射页底的光，和面板同一材质。
-            e.setBackground(glass(e.getContext(), st, r, 0x0FFFFFFF, e));
-            e.setPadding(dp(e, 12), dp(e, 11), dp(e, 12), dp(e, 11));
+            e.setBackground(glass(c, st, r, surface(c), e));
+            e.setPadding(dp(e, 12), dp(e, 12), dp(e, 12), dp(e, 12));
             return;
         }
         GradientDrawable gd = new GradientDrawable();
         gd.setCornerRadius(dp(e, fix(r)));
-        gd.setColor(SURFACE_HIGH);
-        gd.setStroke(dp(e, 1), HAIRLINE);
+        gd.setColor(surfaceHigh(c));
+        gd.setStroke(dp(e, 1), hairline(c));
         e.setBackground(gd);
-        int pad = dp(e, 13);
+        int pad = dp(e, 12);
         e.setPadding(pad, pad, pad, pad);
     }
 
@@ -669,23 +819,265 @@ public final class MwViews {
         return e;
     }
 
-    /** 原生 Button 的兜底美化（重写器扫到就用它）。 */
+    /** 原生 Button 的统一胶囊美化。 */
     private static void pill(Button b, Style st) {
+        Context c = b.getContext();
         if (st.glass) {
-            b.setBackground(glass(b.getContext(), st, 100, 0x0FFFFFFF, b));
+            b.setBackground(glass(c, st, 100, surface(c), b));
         } else {
             GradientDrawable gd = new GradientDrawable();
             gd.setCornerRadius(dp(b, 100));
-            gd.setColor(SURFACE_HIGH);
-            gd.setStroke(dp(b, 1), HAIRLINE);
+            gd.setColor(surfaceHigh(c));
+            gd.setStroke(dp(b, 1), hairline(c));
             b.setBackground(gd);
         }
-        b.setTextColor(TEXT_2);
+        b.setTextColor(text(c));
         b.setAllCaps(false);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        b.setPadding(dp(b, 18), dp(b, 10), dp(b, 18), dp(b, 10));
+        MwDefaultFonts.apply(b, 700, false);
+        b.setPadding(dp(b, 16), dp(b, 12), dp(b, 16), dp(b, 12));
         b.setStateListAnimator(null);
+    }
+
+    /** 统一 MaterialButton（解决 backgroundTint 覆盖导致残留原生安卓绿按钮的问题）。 */
+    private static void styleMaterialButton(MaterialButton b, Style st) {
+        Context c = b.getContext();
+        boolean outlined = b.getStrokeWidth() > 0;
+        if (!outlined) {
+            ColorStateList bgTint = b.getBackgroundTintList();
+            if (bgTint != null && Color.alpha(bgTint.getDefaultColor()) < 0x30) {
+                outlined = true;
+            }
+        }
+        b.setCornerRadius(dp(b, 100));
+        b.setInsetTop(0);
+        b.setInsetBottom(0);
+        b.setElevation(0f);
+        b.setStateListAnimator(null);
+        b.setAllCaps(false);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        MwDefaultFonts.apply(b, 700, false);
+        if (outlined) {
+            b.setBackgroundTintList(ColorStateList.valueOf(st.dark ? 0x16FFFFFF : 0xD6FFFFFF));
+            b.setStrokeWidth(dp(b, 1));
+            b.setStrokeColor(ColorStateList.valueOf(hairline(c)));
+            int fg = text(c);
+            b.setTextColor(fg);
+            b.setIconTint(ColorStateList.valueOf(fg));
+        } else {
+            b.setBackgroundTintList(ColorStateList.valueOf(st.accent));
+            b.setStrokeWidth(0);
+            int fg = onAccent(c);
+            b.setTextColor(fg);
+            b.setIconTint(ColorStateList.valueOf(fg));
+        }
+    }
+
+    /** 统一 MaterialToolbar / Toolbar：去原生色块底、对齐双语粗体标题与返回图标着色。 */
+    private static void styleToolbar(Toolbar tb, Style st) {
+        Context c = tb.getContext();
+        tb.setBackgroundColor(Color.TRANSPARENT);
+        tb.setElevation(0f);
+        int fg = text(c);
+        tb.setTitleTextColor(fg);
+        tb.setSubtitleTextColor(text2(c));
+        Drawable nav = tb.getNavigationIcon();
+        if (nav != null) {
+            nav.mutate().setTint(fg);
+        }
+        Drawable overflow = tb.getOverflowIcon();
+        if (overflow != null) {
+            overflow.mutate().setTint(fg);
+        }
+        for (int i = 0; i < tb.getChildCount(); i++) {
+            View child = tb.getChildAt(i);
+            if (child instanceof TextView) {
+                TextView tv = (TextView) child;
+                tv.setTextColor(fg);
+                MwDefaultFonts.apply(tv, 700, false);
+            }
+        }
+    }
+
+    /** 统一 TextInputLayout（ExportActivity 等 XML 表单页）。 */
+    private static void styleTextInputLayout(TextInputLayout til, Style st) {
+        Context c = til.getContext();
+        float r = dp(til, 16);
+        til.setBoxCornerRadii(r, r, r, r);
+        til.setBoxBackgroundColor(st.dark ? 0x14FFFFFF : 0xD6FFFFFF);
+        ColorStateList stroke = new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_focused}, new int[]{}},
+                new int[]{st.accent, hairline(c)});
+        til.setBoxStrokeColorStateList(stroke);
+        ColorStateList hint = ColorStateList.valueOf(text3(c));
+        til.setDefaultHintTextColor(hint);
+        til.setHintTextColor(ColorStateList.valueOf(st.accent));
+        til.setEndIconTintList(ColorStateList.valueOf(text2(c)));
+        til.setStartIconTintList(ColorStateList.valueOf(text2(c)));
+    }
+
+    private static void styleTextInputChild(EditText e, Style st) {
+        Context c = e.getContext();
+        e.setTextColor(text(c));
+        e.setHintTextColor(text3(c));
+        MwDefaultFonts.apply(e, 400, false);
+    }
+
+    /** 统一原生 Switch：自定义平滑胶囊轨道 + 圆形滑块，告别系统默认绿/灰开关。 */
+    private static void styleSwitch(Switch sw, Style st) {
+        Context c = sw.getContext();
+        sw.setTextColor(text(c));
+        MwDefaultFonts.apply(sw, 500, false);
+        sw.setTrackDrawable(buildSwitchTrack(c, st));
+        sw.setThumbDrawable(buildSwitchThumb(c, st));
+        sw.setShowText(false);
+    }
+
+    private static void styleSwitchCompat(SwitchCompat sw, Style st) {
+        Context c = sw.getContext();
+        sw.setTextColor(text(c));
+        MwDefaultFonts.apply(sw, 500, false);
+        sw.setTrackDrawable(buildSwitchTrack(c, st));
+        sw.setThumbDrawable(buildSwitchThumb(c, st));
+        sw.setShowText(false);
+    }
+
+    private static Drawable buildSwitchTrack(Context c, Style st) {
+        int h = dp(c, 28);
+        int w = dp(c, 48);
+        GradientDrawable on = new GradientDrawable();
+        on.setShape(GradientDrawable.RECTANGLE);
+        on.setSize(w, h);
+        on.setCornerRadius(h / 2f);
+        on.setColor(st.accent);
+
+        GradientDrawable off = new GradientDrawable();
+        off.setShape(GradientDrawable.RECTANGLE);
+        off.setSize(w, h);
+        off.setCornerRadius(h / 2f);
+        off.setColor(st.dark ? 0x26FFFFFF : 0x240F172A);
+        off.setStroke(dp(c, 1), hairline(c));
+
+        StateListDrawable sld = new StateListDrawable();
+        sld.addState(new int[]{android.R.attr.state_checked}, on);
+        sld.addState(new int[]{}, off);
+        return sld;
+    }
+
+    private static Drawable buildSwitchThumb(Context c, Style st) {
+        int d = dp(c, 22);
+        GradientDrawable on = new GradientDrawable();
+        on.setShape(GradientDrawable.OVAL);
+        on.setSize(d, d);
+        on.setColor(onAccent(c));
+
+        GradientDrawable off = new GradientDrawable();
+        off.setShape(GradientDrawable.OVAL);
+        off.setSize(d, d);
+        off.setColor(st.dark ? 0xFFDADEE6 : 0xFFFFFFFF);
+        off.setStroke(dp(c, 1), st.dark ? 0x33000000 : 0x240F172A);
+
+        StateListDrawable sld = new StateListDrawable();
+        sld.addState(new int[]{android.R.attr.state_checked}, on);
+        sld.addState(new int[]{}, off);
+        return sld;
+    }
+
+    /** 统一 CheckBox / RadioButton 着色与字阶。 */
+    private static void styleCompound(CompoundButton cb, Style st) {
+        Context c = cb.getContext();
+        cb.setTextColor(text(c));
+        MwDefaultFonts.apply(cb, 500, false);
+        cb.setButtonTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{st.accent, text3(c)}));
+        cb.setMinHeight(dp(cb, 44));
+    }
+
+    /** 统一 Spinner 下拉框为圆角磨砂胶囊 + 统一弹层背景。 */
+    private static void styleSpinner(Spinner sp, Style st) {
+        Context c = sp.getContext();
+        sp.setBackground(glass(c, st, 12, surface(c), sp));
+        sp.setPadding(dp(sp, 12), dp(sp, 8), dp(sp, 24), dp(sp, 8));
+        GradientDrawable popup = new GradientDrawable();
+        popup.setCornerRadius(dp(sp, 16));
+        popup.setColor(st.dark ? 0xF5161922 : 0xFAFFFFFF);
+        popup.setStroke(dp(sp, 1), hairline(c));
+        sp.setPopupBackgroundDrawable(popup);
+    }
+
+    /** 统一 SeekBar 轨道与滑块。 */
+    private static void styleSeekBar(SeekBar sb, Style st) {
+        Context c = sb.getContext();
+        sb.setProgressTintList(ColorStateList.valueOf(st.accent));
+        sb.setThumbTintList(ColorStateList.valueOf(st.accent));
+        sb.setProgressBackgroundTintList(ColorStateList.valueOf(hairline(c)));
+    }
+
+    /** 统一 ProgressBar（横条换圆角胶囊进度条，圆圈换中性强调色）。 */
+    public static void styleProgressBar(ProgressBar pb, Style st) {
+        Context c = pb.getContext();
+        pb.setIndeterminateTintList(ColorStateList.valueOf(st.accent));
+        pb.setProgressTintList(ColorStateList.valueOf(st.accent));
+        pb.setProgressBackgroundTintList(ColorStateList.valueOf(st.dark ? 0x22FFFFFF : 0x1A0F172A));
+        if (!pb.isIndeterminate() && pb.getProgressDrawable() != null) {
+            Boolean taggedDark = pb.getTag(R.id.mw_overlay) instanceof Boolean
+                    ? (Boolean) pb.getTag(R.id.mw_overlay) : null;
+            if (taggedDark == null || taggedDark != st.dark) {
+                GradientDrawable bg = new GradientDrawable();
+                bg.setCornerRadius(dp(pb, 100));
+                bg.setColor(st.dark ? 0x22FFFFFF : 0x1A0F172A);
+                GradientDrawable fg = new GradientDrawable();
+                fg.setCornerRadius(dp(pb, 100));
+                fg.setColor(st.accent);
+                ClipDrawable clip = new ClipDrawable(fg, Gravity.START, ClipDrawable.HORIZONTAL);
+                LayerDrawable ld = new LayerDrawable(new Drawable[]{bg, clip});
+                ld.setId(0, android.R.id.background);
+                ld.setId(1, android.R.id.progress);
+                pb.setProgressDrawable(ld);
+                pb.setTag(R.id.mw_overlay, Boolean.valueOf(st.dark));
+            }
+        }
+    }
+
+    /** 统一自定义/系统 Dialog 的窗口背景、字体与深浅色按钮。 */
+    public static void styleDialog(Dialog d) {
+        if (d == null) {
+            return;
+        }
+        try {
+            Context c = d.getContext();
+            Style st = style(c);
+            android.view.Window w = d.getWindow();
+            if (w != null) {
+                View decor = w.getDecorView();
+                if (decor != null) {
+                    MwDefaultFonts.applyTree(decor);
+                }
+            }
+            if (d instanceof android.app.AlertDialog) {
+                android.app.AlertDialog ad = (android.app.AlertDialog) d;
+                styleDialogBtn(ad.getButton(android.app.AlertDialog.BUTTON_POSITIVE), st, true);
+                styleDialogBtn(ad.getButton(android.app.AlertDialog.BUTTON_NEGATIVE), st, false);
+                styleDialogBtn(ad.getButton(android.app.AlertDialog.BUTTON_NEUTRAL), st, false);
+            } else if (d instanceof androidx.appcompat.app.AlertDialog) {
+                androidx.appcompat.app.AlertDialog ad = (androidx.appcompat.app.AlertDialog) d;
+                styleDialogBtn(ad.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE), st, true);
+                styleDialogBtn(ad.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE), st, false);
+                styleDialogBtn(ad.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL), st, false);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void styleDialogBtn(Button b, Style st, boolean primary) {
+        if (b == null) {
+            return;
+        }
+        Context c = b.getContext();
+        b.setAllCaps(false);
+        b.setTextColor(primary ? st.accent : text2(c));
+        MwDefaultFonts.apply(b, primary ? 700 : 600, false);
     }
 
     // ── 小工具 ────────────────────────────────────────────────────────────
@@ -748,6 +1140,7 @@ public final class MwViews {
         private final float radius;
         private final boolean glass;
         private final int tint;
+        private final boolean dark;
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -761,10 +1154,11 @@ public final class MwViews {
         private final int[] rootLoc = new int[2];
         private final float[] pts = new float[4];
 
-        MwSurfaceDrawable(float radiusPx, boolean glass, int tint) {
+        MwSurfaceDrawable(float radiusPx, boolean glass, int tint, boolean dark) {
             this.radius = radiusPx;
             this.glass = glass;
             this.tint = tint;
+            this.dark = dark;
         }
 
         void setDensity(float d) {
@@ -802,37 +1196,53 @@ public final class MwViews {
             path.reset();
             path.addRoundRect(r, radius, radius, Path.Direction.CW);
             if (glass) {
-                // 白纱：透出页底的光与色，不是死色块
-                // 暗底玻璃：照片亮部透过来时白字才压得住（白纱只留顶部一道反光）
-                fill.setShader(new LinearGradient(0, r.top, 0, r.bottom,
-                        new int[]{0x590A0C12, 0x330A0C12}, null, Shader.TileMode.CLAMP));
-                canvas.drawPath(path, fill);
-                if (pressed) {
-                    // 按压：白 8% 的"呼吸"层，边缘同步提亮（见 draw 尾部 edge 的三元）
+                if (dark) {
                     fill.setShader(new LinearGradient(0, r.top, 0, r.bottom,
-                            new int[]{0x14FFFFFF, 0x04FFFFFF}, null, Shader.TileMode.CLAMP));
+                            new int[]{0x590A0C12, 0x330A0C12}, null, Shader.TileMode.CLAMP));
                     canvas.drawPath(path, fill);
+                    if (pressed) {
+                        fill.setShader(new LinearGradient(0, r.top, 0, r.bottom,
+                                new int[]{0x14FFFFFF, 0x04FFFFFF}, null, Shader.TileMode.CLAMP));
+                        canvas.drawPath(path, fill);
+                    }
+                    if (refract && flow) {
+                        drawRefraction(canvas);
+                    }
+                    fill.setShader(new LinearGradient(r.left, r.top,
+                            r.left + r.width() * 0.62f, r.top + r.height() * 0.95f,
+                            new int[]{0x18FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
+                } else {
+                    fill.setShader(new LinearGradient(0, r.top, 0, r.bottom,
+                            new int[]{0xE3FFFFFF, 0xC4FFFFFF}, null, Shader.TileMode.CLAMP));
+                    canvas.drawPath(path, fill);
+                    if (pressed) {
+                        fill.setShader(new LinearGradient(0, r.top, 0, r.bottom,
+                                new int[]{0x120F172A, 0x080F172A}, null, Shader.TileMode.CLAMP));
+                        canvas.drawPath(path, fill);
+                    }
+                    fill.setShader(new LinearGradient(r.left, r.top,
+                            r.left + r.width() * 0.62f, r.top + r.height() * 0.95f,
+                            new int[]{0x70FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
                 }
-                // 折射：把页底的两条光带按 10dp 的偏移再画一遍，边缘处会"错位" ——
-                // 这一下就是玻璃有厚度的来源。只画光带，不抓位图，二十多个页面也赔得起。
-                if (refract && flow) {
-                    drawRefraction(canvas);
-                }
-                // 左上斜向反光
-                fill.setShader(new LinearGradient(r.left, r.top,
-                        r.left + r.width() * 0.62f, r.top + r.height() * 0.95f,
-                        new int[]{0x18FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
             } else {
+                int baseTint = dark ? tint : (isOldNeutral(tint) ? SURFACE_HIGH_LIGHT : tint);
                 fill.setShader(new LinearGradient(0, r.top, 0, r.bottom,
-                        new int[]{tint, darken(tint)}, null, Shader.TileMode.CLAMP));
+                        new int[]{baseTint, darken(baseTint)}, null, Shader.TileMode.CLAMP));
             }
             canvas.drawPath(path, fill);
             edge.setStyle(Paint.Style.STROKE);
             edge.setStrokeWidth(stroke);
-            edge.setShader(new LinearGradient(0, r.top, 0, r.bottom,
-                    new int[]{glass ? (pressed ? 0x70FFFFFF : 0x40FFFFFF) : HAIRLINE,
-                            glass ? 0x0AFFFFFF : 0x00000000},
-                    null, Shader.TileMode.CLAMP));
+            if (dark) {
+                edge.setShader(new LinearGradient(0, r.top, 0, r.bottom,
+                        new int[]{glass ? (pressed ? 0x70FFFFFF : 0x40FFFFFF) : HAIRLINE,
+                                glass ? 0x0AFFFFFF : 0x00000000},
+                        null, Shader.TileMode.CLAMP));
+            } else {
+                edge.setShader(new LinearGradient(0, r.top, 0, r.bottom,
+                        new int[]{pressed ? 0x330F172A : 0xFFFFFFFF,
+                                glass ? 0x1A0F172A : HAIRLINE_LIGHT},
+                        null, Shader.TileMode.CLAMP));
+            }
             canvas.drawPath(path, edge);
         }
 
@@ -959,6 +1369,7 @@ public final class MwViews {
         private static boolean sPhotoIsCloud;
 
         private final boolean flow;
+        private final boolean dark;
         private final float density;
         private final Context context;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -972,12 +1383,16 @@ public final class MwViews {
 
         FlowLightDrawable(Context c, Style st) {
             flow = st != null && st.flow;
+            dark = st != null ? st.dark : isDark(c);
             density = c.getResources().getDisplayMetrics().density;
             context = c.getApplicationContext();
-            // 照片压暗 55%：银河/地平线接近纯白，原生页的白字直接铺上去会"消失"。
-            ColorMatrix cm = new ColorMatrix();
-            cm.setScale(0.45f, 0.45f, 0.45f, 1f);
-            photoPaint.setColorFilter(new ColorMatrixColorFilter(cm));
+            if (dark) {
+                ColorMatrix cm = new ColorMatrix();
+                cm.setScale(0.45f, 0.45f, 0.45f, 1f);
+                photoPaint.setColorFilter(new ColorMatrixColorFilter(cm));
+            } else {
+                photoPaint.setAlpha(72);
+            }
         }
 
         /**
@@ -1030,14 +1445,21 @@ public final class MwViews {
                 photo = new LinearGradient(0, 0, 0, h,
                         new int[]{0xFF07080D, 0xFF0C0E16}, null, Shader.TileMode.CLAMP);
             }
-            // 压暗：顶部给顶栏、底部给导航栏，中间留出照片的亮部
-            scrim = new LinearGradient(0, 0, 0, h,
-                    new int[]{0x59000000, 0x1A000000, 0x73000000},
-                    new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
-            // ui_flow=0 的兜底：纯深色静底，不画照片
-            base = new LinearGradient(0, 0, 0, h,
-                    new int[]{0xFF07080D, 0xFF0C0E16, 0xFF05060A},
-                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
+            if (dark) {
+                scrim = new LinearGradient(0, 0, 0, h,
+                        new int[]{0x59000000, 0x1A000000, 0x73000000},
+                        new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
+                base = new LinearGradient(0, 0, 0, h,
+                        new int[]{0xFF07080D, 0xFF0C0E16, 0xFF05060A},
+                        new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
+            } else {
+                scrim = new LinearGradient(0, 0, 0, h,
+                        new int[]{0x70EEF4FC, 0x52F6F9FE, 0x78E7EEF9},
+                        new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
+                base = new LinearGradient(0, 0, 0, h,
+                        new int[]{0xFFDDE9FA, 0xFFEEF3FC, 0xFFE2EBFA},
+                        new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
+            }
         }
 
         @Override
@@ -1054,13 +1476,21 @@ public final class MwViews {
             int save = canvas.save();
             canvas.translate(b.left, b.top);
             paint.setStyle(Paint.Style.FILL);
-            if (flow) {
+            if (!dark) {
+                paint.setShader(base);
+                canvas.drawRect(0, 0, w, h, paint);
+                if (flow) {
+                    photoPaint.setShader(photo);
+                    canvas.drawRect(0, 0, w, h, photoPaint);
+                    paint.setShader(scrim);
+                    canvas.drawRect(0, 0, w, h, paint);
+                }
+            } else if (flow) {
                 photoPaint.setShader(photo);
                 canvas.drawRect(0, 0, w, h, photoPaint);
                 paint.setShader(scrim);
                 canvas.drawRect(0, 0, w, h, paint);
-                // 两道很淡的白光带：原生面板的"折射"靠它们错位显形。
-                // 流光峰值接主题 flow_peak（100% = 原来的 0.10 / 0.05，0 = 完全关掉）
+                // 两道很淡的白光带：原生面板的"折射"靠它们错位显形，峰值接主题 flow_peak。
                 float flowK = Math.max(0f, Math.min(1.5f,
                         com.mineways.ui.MwTokens.INSTANCE.getFlowPeak() / 0.13f));
                 MwFlow.band(w, h, 24_000L, MwFlow.PERIOD_MAIN, 0f, MwFlow.BASE_ANGLE, pts);

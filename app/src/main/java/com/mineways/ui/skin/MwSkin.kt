@@ -56,7 +56,7 @@ data class MwTheme(
         /** 页面左右留白（dp），和 [spacing] 相乘后生效。 */
         val gutter: Int = 16,
         /** 玻璃面板内容内边距（dp）。 */
-        val panelPad: Int = 14,
+        val panelPad: Int = 16,
         /** 行高倍数 90–140%：只影响 lineHeight，不动字号。 */
         val lineScale: Int = 100,
         /** 字间距，单位 0.1sp（-2 ~ +6，即 -0.2sp ~ +0.6sp）。 */
@@ -106,7 +106,7 @@ data class MwTheme(
         /** 工具行最小高度 48–96dp。 */
         val rowHeight: Int = 64,
         /** 工具分组之间的间隙 4–28dp。 */
-        val cardGap: Int = 14,
+        val cardGap: Int = 12,
         /** 卡片标题字号（0.1sp，120–180 → 12–18sp）。 */
         val titleSize: Int = 145,
         /** 卡片副标题字号（0.1sp，100–150 → 10–15sp）。 */
@@ -117,7 +117,7 @@ data class MwTheme(
         /** 顶栏标题字号（0.1sp，120–200 → 12–20sp）。 */
         val topbarTitleSize: Int = 150,
         /** 顶栏动作按钮尺寸 28–52dp。 */
-        val topbarButtonSize: Int = 38,
+        val topbarButtonSize: Int = 40,
         // ---- 底部导航细调 ----
         /** 导航栏高度 56–88dp。 */
         val navHeight: Int = 64,
@@ -174,7 +174,7 @@ data class MwTheme(
         /** 徽标样式：auto 按调用点 / filled 实心 / outline 描边。 */
         val badgeFilled: String = "auto",
         /** 工具卡自己的圆角 0–28dp（和面板圆角分开，卡片能更方或更圆）。 */
-        val cardRadius: Int = 14,
+        val cardRadius: Int = 16,
         // ---- 2026-11-28 第四批 · 普通自定义 ----
         /** 搜索框形状：pill 胶囊 / round 圆角方 / flat 近直角。 */
         val searchStyle: String = "pill",
@@ -195,7 +195,7 @@ data class MwTheme(
         /** 卡片标题对齐：left 靠左 / center 居中。 */
         val cardTitleAlign: String = "left",
         /** 面板之间（区块之间）的垂直间距 4–24dp。 */
-        val panelGap: Int = 10,
+        val panelGap: Int = 12,
         /** 顶栏随滚动淡出的幅度 0–100（0 = 顶栏不动）。 */
         val topbarFade: Int = 45,
         /** 分类导轨列数 1–2。 */
@@ -253,7 +253,7 @@ data class MwTheme(
         /** 卡片按下时叠的白底强度 0–20%（0 = 只变暗不加白）。 */
         val cardPress: Int = 7,
         /** 行间分割线左缩进 0–96dp（0 = 通栏）。 */
-        val dividerInset: Int = 64,
+        val dividerInset: Int = 68,
         /** 工具卡副标题行数 1–2（需要 show_sub 打开）。 */
         val cardSubLines: Int = 1,
         /** 列表行右侧箭头尺寸 8–16dp。 */
@@ -521,9 +521,77 @@ object MwSkin {
     /** 出厂主题：纯黑 + 白光，和现有 MwTokens 一致。 */
     fun factory(): MwTheme = MwTheme()
 
-    /** 8 套视觉预设，只改强调色与底色，不改布局。 */
+    /** 浅色模式出厂主题：清透日光底 + 高对比墨色文字 + 柔和石板蓝强调色。 */
+    fun daylight(): MwTheme = factory().copy(
+            preset = "daylight",
+            accent = 0xFF182230.toInt(),
+            accent2 = 0xFF3A4A5E.toInt(),
+            textPrimary = 0xFF0E1117.toInt(),
+            textSecondary = 0xC70E1117.toInt(),
+            textTertiary = 0x990E1117.toInt(),
+            bg = 0xFFF2F5FA.toInt(),
+            bgTop = 0xFFEAF0F8.toInt(),
+            surface = 0xD9FFFFFF.toInt(),
+            hairline = 0x1F0F172A.toInt(),
+            okFree = 0xFF1E874B.toInt(),
+            paidBlue = 0xFF1D6FE0.toInt(),
+            limitAmber = 0xFFB86B1A.toInt(),
+    )
+
+    /** 亮度判定：相对亮度 > 0.55 视为浅色背景。 */
+    @JvmStatic
+    fun isLightColor(argb: Int): Boolean {
+        val r = ((argb ushr 16) and 0xFF) / 255f
+        val g = ((argb ushr 8) and 0xFF) / 255f
+        val b = (argb and 0xFF) / 255f
+        return 0.2126f * r + 0.7152f * g + 0.0722f * b > 0.55f
+    }
+
+    @JvmStatic
+    fun isSystemDark(ctx: Context?): Boolean {
+        if (ctx == null) return true
+        val mask = ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        return mask != android.content.res.Configuration.UI_MODE_NIGHT_NO
+    }
+
+    private fun parseColorHex(raw: String): Int? {
+        var s = raw.trim()
+        if (s.isEmpty()) return null
+        if (s.startsWith("#")) s = s.substring(1)
+        if (s.length != 6 && s.length != 8) return null
+        return try {
+            val v = s.toLong(16)
+            if (s.length == 6) (0xFF000000L or v).toInt() else v.toInt()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * 当前生效主题是否为浅色模式：
+     * - 用户显式选了「浅色」预设或自定义浅色底色 → 浅色；
+     * - 用户显式选了任意深色预设或自定义深色底色 → 尊重用户皮肤（深色）；
+     * - 出厂默认（未改预设与底色）→ 跟随手机系统深浅色自动切换。
+     */
+    @JvmStatic
+    fun isLightActive(ctx: Context?): Boolean {
+        if (ctx == null) return false
+        if (!allowed(ctx)) return !isSystemDark(ctx)
+        val o = raw(ctx)
+        val preset = o.optString("preset", "")
+        if (preset == "daylight") return true
+        if (o.has("bg")) {
+            val parsed = parseColorHex(o.optString("bg", ""))
+            if (parsed != null) return isLightColor(parsed)
+        }
+        if (preset.isNotEmpty() && preset != "light") return false
+        return !isSystemDark(ctx)
+    }
+
+    /** 9 套视觉预设（含浅色），只改强调色与底色，不改布局。 */
     fun presets(): List<MwThemePreset> = listOf(
             MwThemePreset("light", "拾光白", 0xFFFFFFFF.toInt()),
+            MwThemePreset("daylight", "浅色", 0xFF182230.toInt(), 0xFFF2F5FA.toInt(), true),
             MwThemePreset("pure", "极简纯黑", 0xFFE8E8E8.toInt(), 0xFF000000.toInt(), false),
             MwThemePreset("silver", "磨砂银", 0xFFD9DEE7.toInt()),
             MwThemePreset("deep", "深海", 0xFF4FA8FF.toInt(), 0xFF02070E.toInt()),
@@ -642,6 +710,7 @@ object MwSkin {
     }
 
     fun preset(id: String): MwTheme {
+        if (id == "daylight") return daylight()
         val p = presets().firstOrNull { it.id == id } ?: return factory()
         return factory().copy(
                 preset = p.id,
@@ -686,10 +755,11 @@ object MwSkin {
 
     @JvmStatic
     fun load(ctx: Context): MwTheme {
+        val followLight = isLightActive(ctx)
         if (!allowed(ctx)) {
-            return factory()
+            return if (followLight) daylight() else factory()
         }
-        val base = factory()
+        val base = if (followLight) daylight() else factory()
         val o = raw(ctx)
         val keys = o.keys()
         val map = HashMap<String, String>()
@@ -749,12 +819,13 @@ object MwSkin {
 
     /** 合并优先级：云端显式 > 锁定后的出厂 > 用户 > 出厂。 */
     fun resolve(ctx: Context, cloud: MwCloudTheme): MwTheme {
+        val defTheme = if (isLightActive(ctx)) daylight() else factory()
         if (!allowed(ctx)) {
-            return applyCloud(factory(), cloud)
+            return applyCloud(defTheme, cloud)
         }
         var t = load(ctx)
         if (locked(ctx, "accent")) {
-            t = t.copy(accent = factory().accent)
+            t = t.copy(accent = defTheme.accent)
         }
         if (locked(ctx, "layout")) {
             // 布局模式与自定义排序已移除；这里只锁剩余的卡片/快捷/顶栏样式。

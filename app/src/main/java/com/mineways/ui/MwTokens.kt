@@ -1,16 +1,24 @@
 package com.mineways.ui
 
 import android.content.Context
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedCornerStyle
+import com.kyant.shapes.RoundedRectangle
 import com.mineways.cloud.CloudCatalog
 import com.mineways.cloud.UiFlags
 import com.mineways.ui.skin.MwCloudTheme
@@ -71,31 +79,72 @@ import com.mineways.ui.skin.MwTheme
  */
 object MwTokens {
 
-    // ---------------------------------------------------------------- 色板（纯黑 · 白光）
+    // ---------------------------------------------------------------- 深浅色主题状态
 
-    /** 屏幕底色：纯黑。导航栏采样的背板（MainActivity.BG）必须与它是同一支。 */
-    val bg = Color(0xFF000000)
+    private val _isDarkState = mutableStateOf(true)
 
-    /** 保留给渐变调用点的名字：纯黑体系里没有「顶部微亮」，两端同色。 */
-    val bgTop = Color(0xFF000000)
+    /** 当前是否深色模式（与用户皮肤及系统深浅色自动同步）。 */
+    @JvmStatic
+    var isDark: Boolean
+        get() = _isDarkState.value
+        set(value) {
+            if (_isDarkState.value != value) {
+                _isDarkState.value = value
+                _stamp++
+            }
+        }
 
-    /** FLAT 档 / 关玻璃时的兜底面：透明白的深浅阶梯，不是灰色块。 */
-    val surfaceHigh = Color(0x14FFFFFF)
-    val surfaceTop = Color(0x1FFFFFFF)
+    /** View/Application 侧同步当前深浅色（尊重用户皮肤，出厂默认跟随系统）。 */
+    @JvmStatic
+    fun syncSystemDark(ctx: Context?): Boolean {
+        val dark = !MwSkin.isLightActive(ctx)
+        isDark = dark
+        return dark
+    }
 
-    /** 玻璃层：只留给「浮在内容之上」的合法用法（dock、页头、弹层），全透明。 */
-    val glassFill = Color(0x0AFFFFFF)
-    val glassFillStrong = Color(0x14FFFFFF)
+    /** Compose 侧在根 Composable 中同步深浅色（通过 SideEffect 避免组合期写状态）。 */
+    @Composable
+    fun syncComposeTheme(): Boolean {
+        val ctx = LocalContext.current
+        // 读取系统深浅色确保系统切换日夜模式时触发重组
+        isSystemInDarkTheme()
+        val dark = !MwSkin.isLightActive(ctx)
+        if (_isDarkState.value != dark) {
+            SideEffect { isDark = dark }
+        }
+        return dark
+    }
+
+    // ---------------------------------------------------------------- 色板（自适应深浅色）
+
+    /** 屏幕底色：深色纯黑 / 浅色清透云白。 */
+    val bg: Color get() = if (isDark) Color(0xFF000000) else Color(0xFFF2F5FA)
+
+    /** 顶部底色。 */
+    val bgTop: Color get() = if (isDark) Color(0xFF000000) else Color(0xFFEAF0F8)
+
+    /** 墨色基准：深色为纯白，浅色为高对比墨黑，替代页面内硬编码 Color.White。 */
+    val ink: Color get() = if (isDark) Color.White else Color(0xFF0E1117)
+
+    /** FLAT 档 / 关玻璃时的兜底面。 */
+    val surfaceHigh: Color get() = if (isDark) Color(0x14FFFFFF) else Color(0xE6FFFFFF)
+    val surfaceTop: Color get() = if (isDark) Color(0x1FFFFFFF) else Color(0xFFFFFFFF)
+
+    /** 玻璃层：浮在内容之上的半透面。 */
+    val glassFill: Color get() = if (isDark) Color(0x0AFFFFFF) else Color(0x52FFFFFF)
+    val glassFillStrong: Color get() = if (isDark) Color(0x14FFFFFF) else Color(0x88FFFFFF)
 
     /**
-     * 玻璃上边缘那道高光。原来是写死的 0x33FFFFFF —— 主题里给了「边缘亮度」却没有
-     * 落点，等于死参数。现在按 glass_edge（0–100）缩放 alpha，压低后玻璃更"薄"。
+     * 玻璃上边缘那道高光：按 glass_edge（0–100）缩放 alpha。
      */
     val glassEdgeTop: Color
-        get() = Color(0x33FFFFFF).let { it.copy(alpha = it.alpha * glassEdge) }
-    val glassEdgeBottom = Color(0x08FFFFFF)
+        get() = (if (isDark) Color(0x33FFFFFF) else Color(0xCCFFFFFF)).let {
+            it.copy(alpha = it.alpha * glassEdge)
+        }
+    val glassEdgeBottom: Color get() = if (isDark) Color(0x08FFFFFF) else Color(0x180F172A)
 
-    val textInverse = Color(0xFF000000)
+    val textInverse: Color get() = if (isDark) Color(0xFF000000) else Color(0xFFFFFFFF)
+    val onAccent: Color get() = onColorFor(_accent)
 
     // ---------------------------------------------------------------- 用户主题令牌桥
     //
@@ -121,14 +170,14 @@ object MwTokens {
     private var _limitAmber = Color(0xFFE09551)
     private var _spacing = 100
     private var _gutter = 16
-    private var _panelPad = 14
+    private var _panelPad = 16
     private var _lineScale = 100
     private var _letterScale = 0
     private var _animEnter = "rise"
     private var _iconRadius = 12
     private var _iconAlpha = 10
     private var _rowHeight = 64
-    private var _cardGap = 14
+    private var _cardGap = 12
     private var _titleSize = 145
     private var _subSize = 120
     // ---- 第三批（2026-11-28）----
@@ -152,7 +201,7 @@ object MwTokens {
     private var _iconColor = 0
     private var _searchHeight = 48
     private var _badgeFilled = "auto"
-    private var _cardRadius = 14
+    private var _cardRadius = 16
     private var _searchStyle = "pill"
     private var _dividerStyle = "line"
     private var _sectionBarStyle = "bar"
@@ -162,7 +211,7 @@ object MwTokens {
     private var _showPanelHeader = true
     private var _quickLabelLines = 1
     private var _cardTitleAlign = "left"
-    private var _panelGap = 10
+    private var _panelGap = 12
     private var _topbarFade = 45
     private var _categoryCols = 2
     private var _glassQuality = "auto"
@@ -181,7 +230,7 @@ object MwTokens {
     // ---- 第五批（2026-11-29）：卡片 / 导航 / 顶栏 / 布局 ----
     private var _cardMinHeight = 116
     private var _cardPress = 7
-    private var _dividerInset = 64
+    private var _dividerInset = 68
     private var _cardSubLines = 1
     private var _cardArrowSize = 11
     private var _cardArrowAlpha = 28
@@ -258,6 +307,7 @@ object MwTokens {
     /** 把用户主题灌进令牌。每次 [spec] 建页调一次，幂等且极便宜。 */
     @JvmStatic
     fun applyTheme(t: MwTheme) {
+        _isDarkState.value = !MwSkin.isLightColor(t.bg)
         _surface = Color(t.surface)
         _hairline = Color(t.hairline)
         _textPrimary = Color(t.textPrimary)
@@ -403,28 +453,25 @@ object MwTokens {
     // ---------------------------------------------------------------- 形状（主题 corner_style / icon_shape）
 
     /**
-     * 面板 / 卡片形状。圆角数值仍由主题 radius 决定，风格只改"怎么圆"：
-     *  · round    —— 四角同半径（默认）
-     *  · pill     —— 胶囊，短边一半（按钮/搜索框以外的地方会显得很软）
-     *  · squircle —— 对角不等半径，接近 iOS 连续曲率的手感
-     *  · flat     —— 半径压到 35%，接近直角
+     * 面板 / 卡片形状：默认与胶囊/平角均采用 G2 连续曲率圆角（RoundedCornerStyle.Continuous），
+     * 视觉过渡顺滑且与 backdrop 透镜折射的 minCornerRadius 兼容。
      */
-    fun shape(radius: Dp): RoundedCornerShape = when (_cornerStyle) {
-        "pill" -> RoundedCornerShape(percent = 50)
-        "flat" -> RoundedCornerShape((radius.value * 0.35f).dp)
+    fun shape(radius: Dp): Shape = when (_cornerStyle) {
+        "pill" -> Capsule(RoundedCornerStyle.Continuous)
+        "flat" -> RoundedRectangle((radius.value * 0.35f).dp, RoundedCornerStyle.Continuous)
         "squircle" -> RoundedCornerShape(
                 topStart = (radius.value * 1.30f).dp,
                 topEnd = (radius.value * 0.70f).dp,
                 bottomEnd = (radius.value * 1.30f).dp,
                 bottomStart = (radius.value * 0.70f).dp)
-        else -> RoundedCornerShape(radius)
+        else -> RoundedRectangle(radius, RoundedCornerStyle.Continuous)
     }
 
-    /** 图标底托形状：round 圆角方 / circle 正圆 / squircle 连续曲率。 */
+    /** 图标底托形状：round 连续圆角方 / circle 正圆 / squircle 大曲率连续方。 */
     fun iconShape(size: Dp): Shape = when (_iconShape) {
         "circle" -> CircleShape
-        "squircle" -> RoundedCornerShape(size.value * 0.34f)
-        else -> RoundedCornerShape(_iconRadius.dp)
+        "squircle" -> RoundedRectangle((size.value * 0.34f).dp, RoundedCornerStyle.Continuous)
+        else -> RoundedRectangle(_iconRadius.dp, RoundedCornerStyle.Continuous)
     }
 
     /** 描边宽度（dp）。0 = 不画描边。 */
@@ -436,11 +483,11 @@ object MwTokens {
 
     // ---------------------------------------------------------------- 第四批令牌
 
-    /** 搜索框形状：pill 胶囊 / round 圆角方 / flat 近直角。 */
+    /** 搜索框形状：pill 连续胶囊 / round 连续圆角方 / flat 近直角。 */
     fun searchShape(radius: Dp = 16.dp): Shape = when (_searchStyle) {
-        "round" -> RoundedCornerShape(radius)
-        "flat" -> RoundedCornerShape(4.dp)
-        else -> CircleShape
+        "round" -> RoundedRectangle(radius, RoundedCornerStyle.Continuous)
+        "flat" -> RoundedRectangle(4.dp, RoundedCornerStyle.Continuous)
+        else -> Capsule(RoundedCornerStyle.Continuous)
     }
 
     val dividerStyle: String get() = _dividerStyle
@@ -528,9 +575,9 @@ object MwTokens {
         else -> null
     }
 
-    /** 强调色出厂值 = 白（光本身的颜色）；ui_accent 可覆盖成任意一支。 */
-    val accentDefault = Color(0xFFFFFFFF)
-    val accentSoft = Color(0x1AFFFFFF)
+    /** 强调色出厂值：深色纯白 / 浅色石板墨黑；ui_accent 可覆盖成任意一支。 */
+    val accentDefault: Color get() = if (isDark) Color(0xFFFFFFFF) else Color(0xFF182230)
+    val accentSoft: Color get() = if (isDark) Color(0x1AFFFFFF) else Color(0x14182230)
 
     /** 强调色第二色（渐变末端）。 */
     val accent2: Color get() = _accent2
@@ -581,7 +628,7 @@ object MwTokens {
     val okFree: Color get() = _okFree
     val paidBlue: Color get() = _paidBlue
     val limitAmber: Color get() = _limitAmber
-    val danger = Color(0xFFE07B7B)
+    val danger: Color get() = if (isDark) Color(0xFFE07B7B) else Color(0xFFC62828)
 
     /**
      * 页面底流光的峰值透明度（主带 / 副带）。玻璃里再叠一份，所以底上不能太亮。
@@ -800,9 +847,10 @@ object MwTokens {
             MwSkin.onFestival(context, festival)
         } catch (t: Throwable) {
         }
+        val lightTheme = MwSkin.isLightColor(theme.bg)
         val accentColor = parseColor(accentRaw)
                 ?: if (festival) Color(com.mineways.newyear.FestivalTheme.accent())
-                else if (userAccentSet) Color(theme.accent)
+                else if (userAccentSet || lightTheme) Color(theme.accent)
                 else Color(com.mineways.newyear.FestivalTheme.accent())
         theme = theme.copy(accent = accentColor.toArgb())
         /*
@@ -828,8 +876,8 @@ object MwTokens {
             refract = capRefract.dp
         }
         theme = theme.copy(blur = blur.value.toInt(), refract = refract.value.toInt())
-        // 基线：只有云控显式值 + 节日强调色 + 出厂值，不含用户主题。
-        val factoryTheme = MwSkin.factory()
+        // 基线：只有云控显式值 + 节日强调色 + 出厂值（跟随深浅色），不含用户主题。
+        val factoryTheme = if (MwSkin.isLightActive(context)) MwSkin.daylight() else MwSkin.factory()
         val baseTheme = factoryTheme.copy(
                 accent = accentColor.toArgb(),
                 radius = cloudTheme.radius ?: factoryTheme.radius,

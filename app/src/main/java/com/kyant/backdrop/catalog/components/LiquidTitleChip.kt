@@ -48,6 +48,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedCornerStyle
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -98,20 +99,20 @@ fun LiquidTitleChip(
     modifier: Modifier = Modifier,
     /** 标题字号。主题 topbar_title_size 从这里进来；默认 17sp 是原来的视觉。 */
     titleSize: TextUnit = 17.sp,
-    /** 胶囊高度。默认 38dp。 */
-    chipHeight: Dp = 38.dp
+    /** 胶囊高度。默认 40dp。 */
+    chipHeight: Dp = 40.dp
 ) {
     val animScope = rememberCoroutineScope()
     val hl = remember(animScope) { InteractiveHighlight(animScope) }
     val surface = if (isDark) Color(0xFF202040).copy(alpha = 0.22f)
-    else Color(0xFFFFFFFF).copy(alpha = 0.22f)
+    else Color(0xFFFFFFFF).copy(alpha = 0.30f)
 
     Box(
         modifier
             .height(chipHeight)
             .drawBackdrop(
                 backdrop = backdrop,
-                shape = { Capsule() },
+                shape = { Capsule(RoundedCornerStyle.Continuous) },
                 effects = {
                     vibrancy()
                     blur(2f.dp.toPx())
@@ -147,15 +148,19 @@ fun LiquidTitleChip(
             )
             .then(hl.modifier)
             .then(hl.gestureModifier)
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
         BasicText(
             title,
             style = TextStyle(
-                color = if (isDark) Color.White else Color(0xFF1A1A2E),
+                color = if (isDark) Color.White else Color(0xFF0E1117),
+                fontFamily = com.mineways.ui.MwTokens.titleFamily
+                        ?: com.mineways.ui.MwTokens.bodyFamily
+                        ?: com.mineways.ui.MwDefaultFonts.composeFontFamily,
                 fontSize = titleSize,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = com.mineways.ui.MwDefaultFonts.TABULAR_NUMS,
             )
         )
     }

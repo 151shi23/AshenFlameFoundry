@@ -77,7 +77,7 @@ public final class GuardSheet {
         t.setText(title);
         t.setTextSize(18f);
         t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setTextColor(MwViews.TEXT);
+        t.setTextColor(MwViews.text(c));
         col.addView(t);
         return col;
     }
@@ -85,7 +85,7 @@ public final class GuardSheet {
     public static TextView mono(Context c, float sizeSp, int color) {
         TextView t = new TextView(c);
         t.setTextSize(sizeSp);
-        t.setTextColor(color);
+        t.setTextColor(MwViews.resolveTextColor(c, color));
         t.setTypeface(android.graphics.Typeface.MONOSPACE);
         return t;
     }
@@ -112,7 +112,7 @@ public final class GuardSheet {
         v.setText(value);
         v.setTextSize(14f);
         v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        v.setTextColor(MwViews.TEXT);
+        v.setTextColor(MwViews.text(c));
         row.addView(v);
         return row;
     }
@@ -177,7 +177,7 @@ public final class GuardSheet {
         t.setText(title);
         t.setTextSize(T_TITLE);
         t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setTextColor(MwViews.TEXT);
+        t.setTextColor(MwViews.text(c));
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tl.rightMargin = MwViews.dp(c, 12);
@@ -208,7 +208,7 @@ public final class GuardSheet {
                 // 把显示拉回真实的取值，所以这里乐观更新不会说谎太久。
                 knob.set(want, locked);
                 s.setText(reading(want, source, locked));
-                s.setTextColor(locked ? MwViews.WARN : MwViews.TEXT_3);
+                s.setTextColor(locked ? MwViews.warn(c) : MwViews.text3(c));
                 toggle.onChange(want ? 1 : 0);
             }
         };
@@ -264,7 +264,7 @@ public final class GuardSheet {
         name.setText(title);
         name.setTextSize(T_TITLE);
         name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        name.setTextColor(MwViews.TEXT);
+        name.setTextColor(MwViews.text(c));
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         nl.bottomMargin = MwViews.dp(c, 3);
@@ -273,13 +273,13 @@ public final class GuardSheet {
         TextView value = new TextView(c);
         value.setTextSize(T_VALUE);
         value.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        value.setTextColor(MwViews.TEXT);
+        value.setTextColor(MwViews.text(c));
         head.addView(value);
 
         TextView unitLabel = new TextView(c);
         unitLabel.setText(unit.trim());
         unitLabel.setTextSize(T_SUB);
-        unitLabel.setTextColor(MwViews.TEXT_2);
+        unitLabel.setTextColor(MwViews.text2(c));
         unitLabel.setPadding(MwViews.dp(c, 4), 0, 0, MwViews.dp(c, 4));
         head.addView(unitLabel);
         box.addView(head);
@@ -582,22 +582,25 @@ public final class GuardSheet {
 
         @Override
         protected void onDraw(Canvas canvas) {
+            Context c = getContext();
+            boolean dark = MwViews.isDark(c);
             float w = getWidth(), h = getHeight();
             float r = h / 2f;
             RectF track = new RectF(0, 0, w, h);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(on ? MwViews.alpha(trackOn, 0x33) : 0x0DFFFFFF);
+            p.setColor(on ? MwViews.alpha(trackOn, dark ? 0x33 : 0x26)
+                    : (dark ? 0x0DFFFFFF : 0x160F172A));
             canvas.drawRoundRect(track, r, r, p);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(MwViews.dp(getContext(), 1));
-            p.setColor(on ? MwViews.alpha(trackOn, 0x8C) : (locked ? MwViews.alpha(MwViews.WARN, 0x66)
-                    : MwViews.HAIRLINE));
+            p.setStrokeWidth(MwViews.dp(c, 1));
+            p.setColor(on ? MwViews.alpha(trackOn, 0x8C)
+                    : (locked ? MwViews.alpha(MwViews.warn(c), 0x66) : MwViews.hairline(c)));
             canvas.drawRoundRect(track, r, r, p);
 
             float kr = h * 0.36f;
             float cx = kr + 2f + knobX * (w - 2f * kr - 4f);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(on ? trackOn : (locked ? MwViews.WARN : 0x80FFFFFF));
+            p.setColor(on ? trackOn : (locked ? MwViews.warn(c) : (dark ? 0x80FFFFFF : 0x80111318)));
             canvas.drawCircle(cx, h / 2f, kr, p);
         }
     }
@@ -656,39 +659,41 @@ public final class GuardSheet {
 
         @Override
         protected void onDraw(Canvas canvas) {
+            Context c = getContext();
+            boolean dark = MwViews.isDark(c);
             int w = getWidth(), h = getHeight();
             float pad = h * 0.34f;
-            float trackH = MwViews.dp(getContext(), 5);
+            float trackH = MwViews.dp(c, 5);
             float cy = h / 2f;
             r.set(pad, cy - trackH / 2f, w - pad, cy + trackH / 2f);
 
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0x14FFFFFF);
+            p.setColor(dark ? 0x14FFFFFF : 0x160F172A);
             canvas.drawRoundRect(r, trackH, trackH, p);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(MwViews.dp(getContext(), 1));
-            p.setColor(MwViews.HAIRLINE);
+            p.setStrokeWidth(MwViews.dp(c, 1));
+            p.setColor(MwViews.hairline(c));
             canvas.drawRoundRect(r, trackH, trackH, p);
 
             float knobX = r.left + frac(value) * r.width();
             r.set(pad, cy - trackH / 2f, Math.max(pad + 1f, knobX), cy + trackH / 2f);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(locked ? MwViews.alpha(MwViews.WARN, 0x55) : accent);
+            p.setColor(locked ? MwViews.alpha(MwViews.warn(c), 0x55) : accent);
             canvas.drawRoundRect(r, trackH, trackH, p);
 
             float kr = h * 0.30f;
             p.setStyle(Paint.Style.FILL);
-            p.setColor(locked ? 0xB0FFFFFF : accent);
+            p.setColor(locked ? MwViews.text2(c) : accent);
             canvas.drawCircle(knobX, cy, kr, p);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(MwViews.dp(getContext(), 1));
-            p.setColor(0x66000000);
+            p.setStrokeWidth(MwViews.dp(c, 1));
+            p.setColor(dark ? 0x66000000 : 0x33FFFFFF);
             canvas.drawCircle(knobX, cy, kr, p);
 
             // 端点标尺：min / max 直接写在滑杆下面，省得用户猜这根条的范围
             p.setStyle(Paint.Style.FILL);
-            p.setColor(MwViews.TEXT_3);
-            p.setTextSize(MwViews.dp(getContext(), 11));
+            p.setColor(MwViews.text3(c));
+            p.setTextSize(MwViews.dp(c, 11));
             canvas.drawText(String.valueOf(min), pad, h - 1f, p);
             String mx = String.valueOf(max);
             canvas.drawText(mx, w - pad - p.measureText(mx), h - 1f, p);

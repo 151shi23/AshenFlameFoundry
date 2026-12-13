@@ -7,12 +7,14 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
 
 import java.io.PrintWriter;
@@ -174,6 +176,13 @@ public class MinewaysApp extends Application {
 
         // 金标联盟（ITGSA）公平运行内存机制：系统 TRIM / KILL 广播，越早注册越不会漏
         com.mineways.ItgsaMemoryGuard.install(this);
+
+        // 跟随系统深浅色模式（若用户在「界面与主题」中显式选择了皮肤底色，仍优先尊重用户皮肤）
+        try {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+            com.mineways.ui.MwTokens.syncSystemDark(this);
+        } catch (Throwable ignored) {
+        }
 
         // 创作账本历史回填：把已有的启动次数/聊天时间戳/广场下载等折算成估算种子（只跑一次，后台线程）
         try { com.mineways.stats.LedgerBackfill.runOnce(this); } catch (Throwable ignored) {}
@@ -343,6 +352,15 @@ public class MinewaysApp extends Application {
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(crashFile(this), false)) {
                 out.write(bytes);
             }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        try {
+            com.mineways.ui.MwTokens.syncSystemDark(this);
         } catch (Throwable ignored) {
         }
     }

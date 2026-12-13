@@ -36,7 +36,12 @@ public final class OAuthDialog {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(true);
 
-        final int BG = 0xFF15171A, LINE = 0x1FFFFFFF, TEXT = 0xFFEDEDED, DIM = 0xFF8A9099, ACCENT = 0xFFFFFFFF;
+        final boolean dark = com.mineways.ui.MwViews.isDark(activity);
+        final int BG = dark ? 0xF5161922 : 0xFAFFFFFF;
+        final int LINE = com.mineways.ui.MwViews.hairline(activity);
+        final int TEXT = com.mineways.ui.MwViews.text(activity);
+        final int DIM = com.mineways.ui.MwViews.text2(activity);
+        final int ACCENT = com.mineways.ui.MwViews.accent(activity);
         int pad = dp(activity, 20);
 
         LinearLayout root = new LinearLayout(activity);
@@ -44,8 +49,8 @@ public final class OAuthDialog {
         root.setPadding(pad, pad, pad, pad);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(BG);
-        bg.setCornerRadius(dp(activity, 16));
-        bg.setStroke(1, LINE);
+        bg.setCornerRadius(dp(activity, 22));
+        bg.setStroke(dp(activity, 1), LINE);
         root.setBackground(bg);
 
         TextView head = new TextView(activity);
@@ -114,25 +119,18 @@ public final class OAuthDialog {
 
         final EditText input = new EditText(activity);
         input.setHint("输入授权码（如 ABC123）");
-        input.setHintTextColor(0xFF5C6268);
-        input.setTextColor(TEXT);
-        input.setTextSize(16);
         input.setSingleLine(true);
         input.setLetterSpacing(0.15f);
         // 不用 CAP_CHARACTERS：论坛的授权码可能区分大小写，键盘自动大写会把正确的码改坏
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        GradientDrawable fieldBg = new GradientDrawable();
-        fieldBg.setColor(0xFF0E0F11);
-        fieldBg.setCornerRadius(dp(activity, 10));
-        fieldBg.setStroke(1, LINE);
-        input.setBackground(fieldBg);
-        input.setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10));
+        com.mineways.ui.MwViews.styleInput(input, com.mineways.ui.MwViews.style(activity));
+        input.setTextSize(16);
         root.addView(input, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         final TextView status = new TextView(activity);
         status.setTextSize(12);
-        status.setTextColor(0xFFFF8A80);
+        status.setTextColor(com.mineways.ui.MwViews.danger(activity));
         status.setPadding(0, dp(activity, 8), 0, 0);
         status.setVisibility(View.GONE);
         status.setTextIsSelectable(true);      // 诊断信息可直接长按复制
@@ -196,6 +194,7 @@ public final class OAuthDialog {
                     ViewGroup.LayoutParams.WRAP_CONTENT);
         }
         dialog.show();
+        com.mineways.ui.MwViews.styleDialog(dialog);
     }
 
     /**

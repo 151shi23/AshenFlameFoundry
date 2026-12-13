@@ -11,8 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
+import com.kyant.shapes.RoundedCornerStyle
+import com.kyant.shapes.RoundedRectangle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -119,7 +120,7 @@ class MwAdaptOverlay private constructor(
                 bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 backdropBitmap = bmp
             }
-            bmp.eraseColor(0xFF07080D.toInt())
+            bmp.eraseColor(MwViews.bg(context))
             val canvas = Canvas(bmp)
             canvas.scale(scale, scale)
             canvas.translate(-(here[0] - there[0] - padPx), -(here[1] - there[1] - padPx))
@@ -133,21 +134,25 @@ class MwAdaptOverlay private constructor(
 
     @Composable
     private fun Panel(backdrop: Backdrop) {
+        val dark = MwTokens.syncComposeTheme()
         val tier = MwDevice.tierWithCloud(context)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)),
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (dark) 0.62f else 0.34f)),
                 contentAlignment = Alignment.Center) {
+            // 外圆角 24dp，内边距 12dp → 按钮同心圆角 12dp（24 - 12 = 12）
             MwGlassCard(
                     backdrop = backdrop,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     tier = tier,
                     emphasize = true,
-                    radiusDp = 22.dp,
+                    radiusDp = 24.dp,
             ) {
-                Column(Modifier.padding(PaddingValues(20.dp, 18.dp, 20.dp, 14.dp))) {
-                    BasicText(text.value.first, style = MwType.title)
-                    Spacer(Modifier.height(8.dp))
-                    BasicText(text.value.second, style = MwType.caption)
-                    Spacer(Modifier.height(14.dp))
+                Column(Modifier.padding(12.dp)) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        BasicText(text.value.first, style = MwType.title)
+                        Spacer(Modifier.height(8.dp))
+                        BasicText(text.value.second, style = MwType.caption)
+                    }
+                    Spacer(Modifier.height(16.dp))
                     Row2(
                             onAgreeLabel = "知道了",
                             onDeclineLabel = "关闭 JS 功能",
@@ -163,16 +168,19 @@ class MwAdaptOverlay private constructor(
     private fun Row2(onAgreeLabel: String, onDeclineLabel: String, agree: () -> Unit, decline: () -> Unit) {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
             Clickable(onAgreeLabel, agree, Modifier.weight(1f))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Clickable(onDeclineLabel, decline, Modifier.weight(1f))
         }
     }
 
     @Composable
     private fun Clickable(label: String, onTap: () -> Unit, mod: Modifier) {
-        Box(mod.background(Color(0x2EFFFFFF), RoundedCornerShape(12.dp)).clickable { onTap() },
+        val btnShape = RoundedRectangle(12.dp, RoundedCornerStyle.Continuous)
+        val btnBg = if (MwTokens.isDark) Color(0x2EFFFFFF) else Color(0x140F172A)
+        Box(mod.background(btnBg, btnShape).clickable { onTap() },
                 contentAlignment = Alignment.Center) {
-            BasicText(label, style = MwType.caption, modifier = Modifier.padding(vertical = 10.dp))
+            BasicText(label, style = MwType.caption.copy(color = MwTokens.textPrimary),
+                    modifier = Modifier.padding(vertical = 12.dp))
         }
     }
 

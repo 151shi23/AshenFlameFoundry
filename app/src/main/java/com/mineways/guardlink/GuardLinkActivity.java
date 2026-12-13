@@ -202,7 +202,7 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
 
     private View buildUi() {
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(MwViews.BG);
+        root.setBackgroundColor(MwViews.bg(this));
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -301,9 +301,9 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
         for (int i = 0; i < tabRow.getChildCount(); i++) {
             TextView t = (TextView) tabRow.getChildAt(i);
             boolean on = SECTIONS[i][0].equals(section);
-            t.setTextColor(on ? MwViews.onAccent() : MwViews.TEXT_2);
+            t.setTextColor(on ? MwViews.onAccent(this) : MwViews.text2(this));
             t.setBackground(on ? MwViews.accentFill(this, 8, true)
-                    : MwViews.outline(this, 8, MwViews.HAIRLINE));
+                    : MwViews.outline(this, 8, MwViews.hairline(this)));
         }
     }
 
@@ -438,8 +438,8 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
         }
         GuardLinkCore.GuardController c = GuardRuntime.controller();
         tvStatus.setText(GuardRuntime.statusLine());
-        tvStatus.setTextColor(c == null ? MwViews.TEXT_2
-                : (c.lockdown.isActive() || c.confirmedCrack ? MwViews.DANGER : MwViews.TEXT));
+        tvStatus.setTextColor(c == null ? MwViews.text2(this)
+                : (c.lockdown.isActive() || c.confirmedCrack ? MwViews.danger(this) : MwViews.text(this)));
         tvSub.setText(GuardFlags.brief(this));
     }
 
@@ -455,7 +455,7 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
         tvStatus = new TextView(this);
         tvStatus.setTextSize(GuardSheet.T_STATE);
         tvStatus.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        tvStatus.setTextColor(MwViews.TEXT);
+        tvStatus.setTextColor(MwViews.text(this));
         card.addView(tvStatus);
 
         tvSub = GuardSheet.body(this, "", MwViews.TEXT_2, GuardSheet.T_BODY);
@@ -655,7 +655,7 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
         auditRunning = true;
         if (tvAudit != null) {
             tvAudit.setText(auditLine());
-            tvAudit.setTextColor(MwViews.TEXT_2);
+            tvAudit.setTextColor(MwViews.text2(this));
         }
         new Thread(new Runnable() {
             @Override
@@ -674,7 +674,7 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
                         }
                         if (tvAudit != null) {
                             tvAudit.setText(auditLine());
-                            tvAudit.setTextColor(auditColor(r));
+                            tvAudit.setTextColor(MwViews.resolveTextColor(GuardLinkActivity.this, auditColor(r)));
                         }
                         showAuditDialog(r, m);
                     }

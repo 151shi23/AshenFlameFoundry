@@ -284,13 +284,13 @@ public class CloudGateActivity extends Activity {
         }
         blocked = true;
         status.setText("服务已停止");
-        status.setTextColor(0xFFFF7B7B);
+        status.setTextColor(com.mineways.ui.MwViews.danger(this));
         status.setTextSize(20);
         status.setTypeface(Typeface.DEFAULT_BOLD);
 
         if (bodyText == null) {
             bodyText = new TextView(this);
-            bodyText.setTextColor(0xC7D2DE);
+            bodyText.setTextColor(com.mineways.ui.MwViews.text2(this));
             bodyText.setTextSize(13);
             bodyText.setLineSpacing(dp(4), 1.4f);
             bodyText.setTextIsSelectable(true);
@@ -319,7 +319,7 @@ public class CloudGateActivity extends Activity {
 
         TextView brand = new TextView(this);
         brand.setText("A S H E N F L A M E   F O U N D R Y");
-        brand.setTextColor(0x59FFFFFF);
+        brand.setTextColor(com.mineways.ui.MwViews.text3(this));
         brand.setTextSize(10);
         brand.setGravity(Gravity.CENTER);
         brand.setLetterSpacing(0.18f);
@@ -328,7 +328,7 @@ public class CloudGateActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(pad, dp(22), pad, dp(20));
-        card.setBackground(com.mineways.ui.MwViews.glass(this, st, 24, 0x12FFFFFF, card));
+        card.setBackground(com.mineways.ui.MwViews.glass(this, st, 24, com.mineways.ui.MwViews.surface(this), card));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.topMargin = dp(18);
@@ -336,7 +336,7 @@ public class CloudGateActivity extends Activity {
 
         TextView head = new TextView(this);
         head.setText("启动校验");
-        head.setTextColor(Color.WHITE);
+        head.setTextColor(com.mineways.ui.MwViews.text(this));
         head.setTextSize(22);
         head.setTypeface(Typeface.DEFAULT_BOLD);
         head.setGravity(Gravity.CENTER);
@@ -344,7 +344,7 @@ public class CloudGateActivity extends Activity {
 
         status = new TextView(this);
         status.setText("正在校验服务状态…");
-        status.setTextColor(0x99FFFFFF);
+        status.setTextColor(com.mineways.ui.MwViews.text2(this));
         status.setTextSize(13);
         status.setGravity(Gravity.CENTER);
         status.setLineSpacing(dp(2), 1.35f);
@@ -363,7 +363,7 @@ public class CloudGateActivity extends Activity {
         actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.VERTICAL);
         actions.setPadding(pad, dp(14), pad, dp(12));
-        actions.setBackground(com.mineways.ui.MwViews.glass(this, st, 24, 0x0AFFFFFF, actions));
+        actions.setBackground(com.mineways.ui.MwViews.glass(this, st, 24, com.mineways.ui.MwViews.surface(this), actions));
         LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         actLp.topMargin = dp(14);

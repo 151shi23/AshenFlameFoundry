@@ -69,7 +69,8 @@ object MwType {
     private var tCaption: TextStyle = TextStyle()
     private var tMono: TextStyle = TextStyle()
     private val tBadge = TextStyle(fontWeight = FontWeight.Medium, fontSize = 10.5.sp,
-            lineHeight = 13.sp, letterSpacing = 0.6.sp)
+            lineHeight = 13.sp, letterSpacing = 0.6.sp,
+            fontFeatureSettings = MwDefaultFonts.TABULAR_NUMS)
 
     private fun fresh() {
         if (stamp == MwTokens.themeStamp) {
@@ -83,28 +84,31 @@ object MwType {
         fun lh(base: Float): TextUnit = (base * k).sp
         /*
          * 字体分家：标题系（display/title/headline）与正文系（body/caption/mono）各一支。
-         * 标题字体没单独指定时跟随正文，所以只导一支字体也能整站生效。
-         * 字重同理：title_weight=inherit 时用各样式原本的粗细。
+         * 未指定用户自定义字体时默认回落到轻量双语字体（Google Sans 英文数字 + 系统默认中文），
+         * 全站开启 OpenType 等宽数字（tnum）。
          */
-        val tf = MwTokens.titleFamily ?: MwTokens.bodyFamily
-        val bf = MwTokens.bodyFamily
+        val bf = MwTokens.bodyFamily ?: MwDefaultFonts.composeFontFamily
+        val tf = MwTokens.titleFamily ?: bf
         val tw = MwTokens.titleWeight
+        val tnum = MwDefaultFonts.TABULAR_NUMS
         tDisplay = TextStyle(fontWeight = tw ?: FontWeight.Bold, fontSize = 26.sp,
                 lineHeight = lh(32f), letterSpacing = track, fontFamily = tf,
-                color = MwTokens.textPrimary)
+                fontFeatureSettings = tnum, color = MwTokens.textPrimary)
         tTitle = TextStyle(fontWeight = tw ?: FontWeight.Bold, fontSize = 18.sp,
                 lineHeight = lh(24f), letterSpacing = track, fontFamily = tf,
-                color = MwTokens.textPrimary)
+                fontFeatureSettings = tnum, color = MwTokens.textPrimary)
         tHeadline = TextStyle(fontWeight = tw ?: FontWeight.SemiBold, fontSize = 15.5.sp,
                 lineHeight = lh(21f), letterSpacing = track, fontFamily = tf,
-                color = MwTokens.textPrimary)
+                fontFeatureSettings = tnum, color = MwTokens.textPrimary)
         tBody = TextStyle(fontWeight = FontWeight.Normal, fontSize = 13.5.sp, lineHeight = lh(19f),
-                letterSpacing = track, fontFamily = bf, color = MwTokens.textSecondary)
+                letterSpacing = track, fontFamily = bf,
+                fontFeatureSettings = tnum, color = MwTokens.textSecondary)
         tCaption = TextStyle(fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = lh(16f),
-                letterSpacing = track, fontFamily = bf, color = MwTokens.textTertiary)
+                letterSpacing = track, fontFamily = bf,
+                fontFeatureSettings = tnum, color = MwTokens.textTertiary)
         tMono = TextStyle(fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = lh(15f),
                 letterSpacing = track, fontFamily = FontFamily.Monospace,
-                color = MwTokens.textTertiary)
+                fontFeatureSettings = tnum, color = MwTokens.textTertiary)
     }
 
     val display: TextStyle get() { fresh(); return tDisplay }
@@ -229,7 +233,7 @@ fun MwIconTile(
 fun MwBadge(text: String, color: Color, filled: Boolean = false, modifier: Modifier = Modifier) {
     // 主题 badge_scale（80–130%）整体缩放：尺寸、圆角、内边距、字号一起走，避免只大字不撑框。
     val k = MwTokens.badgeScale
-    val shape = RoundedCornerShape((7f * k).dp)
+    val shape = com.kyant.shapes.RoundedRectangle((8f * k).dp, com.kyant.shapes.RoundedCornerStyle.Continuous)
     // 主题 badge_filled 可以统一改成实心/描边；auto 时听调用点的。
     val solid = MwTokens.badgeFilled ?: filled
     Box(modifier.heightIn(min = (18f * k).dp)
@@ -248,7 +252,7 @@ fun MwRow(
         onClick: (() -> Unit)? = null,
         interaction: MutableInteractionSource? = null,
         spec: MwTokens.Spec = MwDefaultSpec,
-        verticalPadding: Dp = 13.dp,
+        verticalPadding: Dp = 12.dp,
         content: @Composable RowScope.() -> Unit,
 ) {
     val src = interaction ?: rememberMutableSource()

@@ -170,19 +170,29 @@ fun LiquidSearchBar(
         contentAlignment = Alignment.CenterStart
     ) {
         Row(
-            Modifier.padding(horizontal = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BasicText(
                 "⌕",
-                style = TextStyle(color = placeholderColor.copy(alpha = 0.65f), fontSize = 20.sp)
+                style = TextStyle(
+                    color = placeholderColor.copy(alpha = 0.65f),
+                    fontFamily = com.mineways.ui.MwDefaultFonts.composeFontFamily,
+                    fontSize = 20.sp,
+                    fontFeatureSettings = com.mineways.ui.MwDefaultFonts.TABULAR_NUMS,
+                )
             )
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (value.text.isEmpty()) {
                     BasicText(
                         "搜索…",
-                        style = TextStyle(color = placeholderColor, fontSize = 15.sp)
+                        style = TextStyle(
+                            color = placeholderColor,
+                            fontFamily = com.mineways.ui.MwDefaultFonts.composeFontFamily,
+                            fontSize = 15.sp,
+                            fontFeatureSettings = com.mineways.ui.MwDefaultFonts.TABULAR_NUMS,
+                        )
                     )
                 }
                 BasicTextField(
@@ -200,7 +210,12 @@ fun LiquidSearchBar(
                                 onToggleKeyboard()
                             }
                         },
-                    textStyle = TextStyle(color = textColor, fontSize = 15.sp),
+                    textStyle = TextStyle(
+                        color = textColor,
+                        fontFamily = com.mineways.ui.MwDefaultFonts.composeFontFamily,
+                        fontSize = 15.sp,
+                        fontFeatureSettings = com.mineways.ui.MwDefaultFonts.TABULAR_NUMS,
+                    ),
                     singleLine = true
                 )
             }
@@ -210,7 +225,12 @@ fun LiquidSearchBar(
                     modifier = Modifier.clickable {
                         onValueChange(TextFieldValue(""))
                     },
-                    style = TextStyle(color = placeholderColor, fontSize = 14.sp)
+                    style = TextStyle(
+                        color = placeholderColor,
+                        fontFamily = com.mineways.ui.MwDefaultFonts.composeFontFamily,
+                        fontSize = 14.sp,
+                        fontFeatureSettings = com.mineways.ui.MwDefaultFonts.TABULAR_NUMS,
+                    )
                 )
             }
         }

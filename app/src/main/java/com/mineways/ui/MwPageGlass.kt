@@ -74,7 +74,7 @@ class MwPageGlass private constructor(private val act: Activity) {
             return true
         }
         val body = content.getChildAt(0)
-        if (body is android.webkit.WebView) {
+        if (body is android.webkit.WebView || hasToolbar(body)) {
             return false
         }
         val st = MwViews.style(act)
@@ -149,6 +149,18 @@ class MwPageGlass private constructor(private val act: Activity) {
 
         @JvmStatic
         fun attach(act: Activity): Boolean = MwPageGlass(act).attach()
+
+        /** 已有可见 Toolbar 时不重复叠加悬浮玻璃顶栏，避免双顶栏重叠。 */
+        private fun hasToolbar(v: View?): Boolean {
+            if (v == null || v.visibility != View.VISIBLE) return false
+            if (v is android.widget.Toolbar || v is androidx.appcompat.widget.Toolbar) return true
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    if (hasToolbar(v.getChildAt(i))) return true
+                }
+            }
+            return false
+        }
     }
 }
 
@@ -314,13 +326,14 @@ class MwGlassRoot(context: Context) : FrameLayout(context) {
  */
 @Composable
 private fun MwPageHeader(bd: Backdrop, title: String, accent: Color) {
+    MwTokens.syncComposeTheme()
     // 顶栏这件也跟着机身走光；工具页主体是原生 View，流光就落在玻璃本身上。
     val tilt = rememberMwTilt()
     Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MwGlassPill(bd, Modifier.height(36.dp), tilt = tilt) {
+        MwGlassPill(bd, Modifier.height(40.dp), tilt = tilt) {
             BasicText(title, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MwType.headline.copy(color = MwTokens.textPrimary))
         }

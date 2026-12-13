@@ -196,7 +196,7 @@ public class LogAnalyzerActivity extends Activity {
         TextView t = new TextView(a);
         t.setTypeface(android.graphics.Typeface.MONOSPACE);
         t.setTextSize(sizeSp);
-        t.setTextColor(color);
+        t.setTextColor(MwViews.resolveTextColor(a, color));
         t.setTextIsSelectable(true);
         t.setLineSpacing(0f, 1.05f);
         return t;

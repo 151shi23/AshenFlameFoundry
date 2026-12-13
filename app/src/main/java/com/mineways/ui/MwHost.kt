@@ -52,13 +52,12 @@ object MwHost {
             val ver = MwSkin.version(context)
             val theme = remember(ver) { MwSkin.load(context) }
             val family = remember(ver) {
-                // 优先用导入的外部字体；没导入就落到主题选定的系统字族。
-                // 这两级是"缺省不报错"的：ttf 坏掉时 MwFonts 返回 null，界面照常用系统字。
+                // 优先用导入的外部字体；没导入时，默认 sans 使用轻量双语字体（Google Sans + 系统中文）
                 MwFonts.family(context, theme.fontFile) ?: when (theme.font) {
                     "serif" -> FontFamily.Serif
                     "mono" -> FontFamily.Monospace
                     "cursive" -> FontFamily.Cursive
-                    else -> null
+                    else -> MwDefaultFonts.composeFontFamily
                 }
             }
             /*
@@ -92,7 +91,8 @@ object MwHost {
                     LocalDensity provides scaled,
                     LocalTextStyle provides LocalTextStyle.current.copy(
                             fontFamily = family,
-                            fontWeight = weight ?: LocalTextStyle.current.fontWeight)
+                            fontWeight = weight ?: LocalTextStyle.current.fontWeight,
+                            fontFeatureSettings = MwDefaultFonts.TABULAR_NUMS)
             ) {
                 content(host, bottomPadDp.dp)
             }

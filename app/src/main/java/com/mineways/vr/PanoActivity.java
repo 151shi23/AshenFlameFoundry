@@ -340,10 +340,27 @@ public class PanoActivity extends Activity {
             Toast.makeText(this, "先选照片", Toast.LENGTH_SHORT).show();
             return;
         }
-        final ProgressDialog dlg = new ProgressDialog(this);
-        dlg.setMessage("准备中…");
-        dlg.setCancelable(false);
+        final LinearLayout progBox = new LinearLayout(this);
+        progBox.setOrientation(LinearLayout.HORIZONTAL);
+        progBox.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = com.mineways.ui.MwViews.dp(this, 20);
+        progBox.setPadding(pad, pad, pad, pad);
+        android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
+        com.mineways.ui.MwViews.styleProgressBar(pb, com.mineways.ui.MwViews.style(this));
+        progBox.addView(pb, new LinearLayout.LayoutParams(
+                com.mineways.ui.MwViews.dp(this, 28), com.mineways.ui.MwViews.dp(this, 28)));
+        final TextView progMsg = com.mineways.ui.MwViews.body(
+                this, "准备中…", com.mineways.ui.MwViews.text(this), 14f);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        mlp.leftMargin = com.mineways.ui.MwViews.dp(this, 16);
+        progBox.addView(progMsg, mlp);
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setView(progBox)
+                .setCancelable(false)
+                .create();
         dlg.show();
+        com.mineways.ui.MwViews.styleDialog(dlg);
 
         final PanoExport.Options opt = new PanoExport.Options();
         opt.seconds = seconds;
@@ -360,33 +377,35 @@ public class PanoActivity extends Activity {
                 if (list.size() >= 2) {
                     // 拼接固定按 4K 出图：8K 拼接内存翻四倍，手机上基本必崩
                     pano = PanoStitcher.stitch(this, list, 3840, 1920,
-                            (stage, done, total) -> ui.post(() -> dlg.setMessage(
+                            (stage, done, total) -> ui.post(() -> progMsg.setText(
                                     stage + "\n" + done + " / " + total)));
                 } else {
                     pano = PanoExport.loadPano(this, list.get(0), 4096);
                 }
 
                 PanoExport.Result r = PanoExport.export(this, pano, opt,
-                        (stage, done, total) -> ui.post(() -> dlg.setMessage(
+                        (stage, done, total) -> ui.post(() -> progMsg.setText(
                                 stage + "\n" + done + " / " + total)));
 
                 ui.post(() -> {
                     dlg.dismiss();
-                    new AlertDialog.Builder(this)
+                    AlertDialog doneDlg = new AlertDialog.Builder(this)
                             .setTitle("导出完成")
                             .setMessage("已保存：\n" + r.displayPath
                                     + "\n\n发抖音时：发布页 → 高级设置 → 打开「全景播放」。")
                             .setPositiveButton("好", null)
                             .show();
+                    com.mineways.ui.MwViews.styleDialog(doneDlg);
                 });
             } catch (Throwable t) {
                 ui.post(() -> {
                     dlg.dismiss();
-                    new AlertDialog.Builder(this)
+                    AlertDialog errDlg = new AlertDialog.Builder(this)
                             .setTitle("导出失败")
                             .setMessage(String.valueOf(t.getMessage()))
                             .setPositiveButton("好", null)
                             .show();
+                    com.mineways.ui.MwViews.styleDialog(errDlg);
                 });
             } finally {
                 if (pano != null && !pano.isRecycled()) pano.recycle();
