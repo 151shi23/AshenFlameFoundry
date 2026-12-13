@@ -3,7 +3,7 @@
   ==========================================================================
   为什么需要它：
     1. 本工程路径含中文与空格，AGP/NDK 在非 ASCII 路径下曾出现构建异常，
-       因此脚本先把工程复制到纯 ASCII 沙箱（默认 C:\mmbuild）再构建；
+       因此脚本先把工程复制到纯 ASCII 沙箱（默认 C:\mw-src；若为指向工程的 Junction 则跳过复制）再构建；
     2. 工程里没有配置 signingConfig，正式包一直是手工用 apksigner 签的，
        这里把「zipalign → apksigner → 校验 → 分发」固化成一条命令。
 
@@ -21,10 +21,12 @@
 param(
     [string]$StorePass = 'Mineways2026',
     [string]$Alias = 'mineways',
-    [string]$Sandbox = 'C:\mmbuild',
+    [string]$Sandbox = 'C:\mw-src',
     [switch]$ReleaseOnly,
     [switch]$SkipSign,
-    [switch]$Offline
+    [switch]$Offline,
+    # 全量重建沙箱（会清空 C:\mmbuild 的 build/.gradle/.cxx，慢）；默认增量，保留全部构建缓存
+    [switch]$Clean
 )
 
 $ErrorActionPreference = 'Continue'
@@ -52,7 +54,8 @@ $freeMb = if ($osInfo) { [int]($osInfo.FreePhysicalMemory / 1024) } else { 0 }
 $pageMb = if ($osInfo) { [int]($osInfo.FreeVirtualMemory / 1024) } else { 0 }
 $stale = Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" -ErrorAction SilentlyContinue |
          Where-Object { $_.CommandLine -and ($_.CommandLine -match 'GradleDaemon' -or $_.CommandLine -match 'org\.gradle') }
-if ($stale) {
+# 只有在内存真的紧张时才回收守护进程：热 daemon 是增量构建快的关键，平时别杀
+if ($stale -and ($pageMb -lt 1024 -or $freeMb -lt 1024)) {
     foreach ($p in $stale) {
         try {
             Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop
@@ -74,11 +77,31 @@ if ($pageMb -lt 512) {
 Write-Host ("build-tools：{0}" -f $bt)
 
 # ---------------------------------------------------------------- 1. 沙箱
-Write-Host '== 1/6 复制到 ASCII 沙箱 ==' -ForegroundColor Cyan
-if (Test-Path $Sandbox) { cmd /c "rmdir /s /q `"$Sandbox`"" | Out-Null }
-robocopy $project $Sandbox /E /XD build .gradle /NFL /NDL /NJH /NJS /NP | Out-Null
-$files = Get-ChildItem $Sandbox -Recurse -File
-Write-Host ("  {0} 个文件, {1:N1} MB" -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB))
+Write-Host '== 1/6 同步到 ASCII 沙箱 ==' -ForegroundColor Cyan
+# 增量：不删沙箱、不带 /PURGE，保留 build/.gradle/.cxx，第二次起只覆盖改动过的源文件。
+# 以前每次先 rmdir 再全量复制，等于每次都在冷构建 —— 10 分钟里有大半花在这。
+if ($Clean -or -not (Test-Path $Sandbox)) {
+    if (Test-Path $Sandbox) { cmd /c "rmdir /s /q `"$Sandbox`"" | Out-Null }
+    robocopy $project $Sandbox /E /XD build .gradle .cxx /NFL /NDL /NJH /NJS /NP | Out-Null
+    Write-Host '  已全量重建沙箱（-Clean）' -ForegroundColor Yellow
+} else {
+    # C:\mw-src 现在是指向工程的 Junction：源码本来就是同一份，再 robocopy 等于自己拷自己。
+    # 识别到链接就直接跳过同步，直接用沙箱里的 build/.cxx 缓存增量构建。
+    $sbx = Get-Item $Sandbox -Force -ErrorAction SilentlyContinue
+    $sbxTarget = if ($sbx -and $sbx.Target) { [string]($sbx.Target | Select-Object -First 1) } else { '' }
+    $sameTree = $false
+    if ($sbxTarget) {
+        try {
+            $sameTree = ((Resolve-Path $sbxTarget).Path.TrimEnd('\') -eq (Resolve-Path $project).Path.TrimEnd('\'))
+        } catch { }
+    }
+    if ($sameTree) {
+        Write-Host '  沙箱是指向工程的链接，跳过同步（已在同一棵源码树）' -ForegroundColor Green
+    } else {
+        robocopy $project $Sandbox /E /XD build .gradle .cxx /NFL /NDL /NJH /NJS /NP | Out-Null
+        Write-Host '  已增量同步（保留 build/.gradle/.cxx）' -ForegroundColor Green
+    }
+}
 
 # ---------------------------------------------------------------- 2. 构建
 Write-Host '== 2/6 构建 debug + release ==' -ForegroundColor Cyan
@@ -88,7 +111,12 @@ $log = Join-Path $Sandbox 'build.log'
 $offlineArg = if ($Offline) { '--offline' } else { '' }
 Push-Location $Sandbox
 $buildTasks = if ($ReleaseOnly) { ':app:assembleRelease' } else { ':app:assembleDebug :app:assembleRelease' }
-cmd /c "gradle $offlineArg $buildTasks > `"$log`" 2>&1"
+# 正式包只发 arm64（体积大头：PhotoCraft/Arnis/Mine-imator/Qt 都只有 arm64）；
+# R8 只删死代码、不混淆（proguard-rules.pro 里 -dontobfuscate）。
+# R8 在本机 AGP 8.7.3 上解析 Kotlin 2.3 元数据会直接崩（NullPointerException），
+# 先关闭压缩保证能出包；要重启 100MB 精简需先升级 AGP / R8。
+$buildArgs = '-Pabi=arm64-v8a'
+cmd /c "gradle $offlineArg $buildArgs $buildTasks > `"$log`" 2>&1"
 $code = $LASTEXITCODE
 Pop-Location
 Get-Content $log -Encoding Default | Where-Object { $_ -match 'BUILD SUCCESSFUL|BUILD FAILED|error:|^e: ' } | ForEach-Object { '  ' + $_ }
@@ -116,8 +144,22 @@ if ($SkipSign) {
     if ($LASTEXITCODE -ne 0) { & "$bt\zipalign.exe" -f 4 $unsigned $aligned 2>&1 | ForEach-Object { '  ' + $_ } }
     & "$bt\apksigner.bat" sign --ks $jks --ks-key-alias $Alias `
         --ks-pass "pass:$StorePass" --key-pass "pass:$StorePass" `
+        --v1-signing-enabled false `
         --out $release $aligned 2>&1 | ForEach-Object { '  ' + $_ }
     if (-not (Test-Path $release)) { Write-Host '  签名失败' -ForegroundColor Red; exit 1 }
+    # 体积闸门：临时放宽到 215MB（R8 与 Kotlin 2.3 不兼容期间先出可测包）；
+    # 恢复 100MB 精简时改回 100。
+    $limitMb = 215
+    $sizeMb = [math]::Round((Get-Item $release).Length / 1MB, 2)
+    Write-Host ("  正式包体积：{0} MB（上限 {1} MB）" -f $sizeMb, $limitMb) -ForegroundColor Cyan
+    if ($sizeMb -gt $limitMb) {
+        Write-Host '  [体积闸门] 超过 100MB，构建失败' -ForegroundColor Red
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $z = [IO.Compression.ZipFile]::OpenRead($release)
+        $z.Entries | Sort-Object CompressedLength -Descending | Select-Object -First 15 @{n='MB';e={[math]::Round($_.CompressedLength/1MB,2)}},FullName | Format-Table -AutoSize
+        $z.Dispose()
+        exit 1
+    }
 }
 
 # ---------------------------------------------------------------- 4. 核验

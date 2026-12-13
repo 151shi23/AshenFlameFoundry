@@ -59,16 +59,40 @@ public final class MwFlow {
     /** 高斯剖面：两端透明、中峰最亮。stops 固定，调用方只填 alpha。 */
     public static final float[] STOPS = {0f, 0.32f, 0.5f, 0.68f, 1f};
 
-    /** 按峰值 alpha 算五个渐变停靠点的 ARGB（白色光带）。 */
+    /** 光带颜色（RGB）。默认白；新年主题会换成 2027 蓝，见 {@link #setTint(int)}。 */
+    private static volatile int sTint = 0xFFFFFF;
+
+    /**
+     * 换流光颜色。只在主题切换时调，不进绘制热路径。
+     *
+     * <p>为什么放在这里而不是让每个调用点传参：光带的颜色必须与强调色同源，
+     * Compose 背板（MwGlass）、原生页底（MwViews.FlowLightDrawable）、面板折射
+     * 三处都从这里取，改一处全跟随；传参的话漏一处就会出现「背景是蓝的、折射还是白的」。
+     */
+    public static void setTint(int rgb) {
+        sTint = rgb & 0xFFFFFF;
+    }
+
+    public static int tint() {
+        return sTint;
+    }
+
+    /** 按峰值 alpha 算五个渐变停靠点的 ARGB（当前主题色）。 */
     public static int[] colors(float peak) {
+        return colors(peak, sTint);
+    }
+
+    /** 指定颜色版本。{@code rgb} 只取低 24 位。 */
+    public static int[] colors(float peak, int rgb) {
+        int c = rgb & 0xFFFFFF;
         int a0 = Math.round(peak * 0.45f * 255f);
         int a1 = Math.round(peak * 255f);
         return new int[]{
-                0x00FFFFFF,
-                (a0 << 24) | 0x00FFFFFF,
-                (a1 << 24) | 0x00FFFFFF,
-                (a0 << 24) | 0x00FFFFFF,
-                0x00FFFFFF,
+                c,
+                (a0 << 24) | c,
+                (a1 << 24) | c,
+                (a0 << 24) | c,
+                c,
         };
     }
 }

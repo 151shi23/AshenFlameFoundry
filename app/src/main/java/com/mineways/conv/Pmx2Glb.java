@@ -855,7 +855,12 @@ public class Pmx2Glb {
         j.k("accessors").a();
         for (int i = 0; i < accessors.size(); i++) {
             Acc a = accessors.get(i);
-            j.o().k("bufferView").v(a.bufferView).k("componentType").v(a.componentType)
+            j.o();
+            // 稀疏访问器（morph target）的基值必须缺省 bufferView：glTF 规定缺省时基值为 0，
+            // 仅由 sparse 覆盖。若仍指向「稀疏值」缓冲区，Assimp 会按 count×元素大小校验长度，
+            // 报 “GLTF: Accessor with offset/length … is out of range”，导致 FBX 导出失败。
+            if (a.sparseCount == 0) j.k("bufferView").v(a.bufferView);
+            j.k("componentType").v(a.componentType)
                    .k("count").v(a.count).k("type").s(a.type);
             if (a.min != null) {
                 j.k("min").a(); for (int k2 = 0; k2 < a.min.length; k2++) { if (k2 > 0) sbComma(j); j.v(a.min[k2]); } j.z();

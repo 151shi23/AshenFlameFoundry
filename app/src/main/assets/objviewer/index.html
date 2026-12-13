@@ -310,21 +310,30 @@
             BASE + 'tex/' + encodeURIComponent(name)
         ];
         var ci = 0;
+        // 把 MTL 里的相对贴图路径统一改写成绝对地址。
+        // three.js 的 MTLLoader 不认 setPath()，贴图会按文档目录（/objviewer/）去取，
+        // 结果全部 404 —— 这就是「贴图加载失败」的根因。
+        var rewrite = function (text, strat) {
+            return text.replace(/^(\s*(?:map_\w+|bump|norm|disp|decal)\s+)(.+)$/gm,
+                function (all, pre, v) {
+                    v = v.trim();
+                    if (!v || /^(?:https?:)?\/\//i.test(v) || v.charAt(0) === '/') return all;
+                    var n = v.split('/').pop();
+                    if (strat === 0) {
+                        return pre + BASE + v.split('/').map(encodeURIComponent).join('/');
+                    }
+                    return pre + (strat === 1 ? BASE + encodeURIComponent(n)
+                                              : BASE + 'tex/' + encodeURIComponent(n));
+                });
+        };
         var probe = function () {
-            if (ci >= cands.length) return finishMtl(mtlText);
-            fetch(cands[ci], { cache: 'no-store' }).then(function (r) {
-                if (!r.ok) { ci++; probe(); return; }
-                var strat = ci;   // 0=原样 1=仅文件名 2=tex/文件名
-                if (strat !== 0) {
-                    mtlText = mtlText.replace(/^(\s*(?:map_\w+|bump|norm|disp|decal)\s+)(.+)$/gm,
-                        function (all, pre, v) {
-                            var n = v.trim().split('/').pop();
-                            return pre + (strat === 1 ? BASE + encodeURIComponent(n)
-                                                      : BASE + 'tex/' + encodeURIComponent(n));
-                        });
-                }
+            if (ci >= cands.length) return Promise.resolve(finishMtl(mtlText));
+            return fetch(cands[ci], { cache: 'no-store' }).then(function (r) {
+                if (!r.ok) { ci++; return probe(); }
+                var strat = ci;   // 0=原样路径 1=仅文件名 2=tex/文件名
+                mtlText = rewrite(mtlText, strat);
                 return finishMtl(mtlText);
-            }).catch(function () { ci++; probe(); });
+            }).catch(function () { ci++; return probe(); });
         };
         return probe();
       }).catch(function () {
@@ -334,7 +343,11 @@
         return { obj: parsed, bytes: bytes, ms: Date.now() - t0 };
       });
     }).then(function (res) {
-      model = res.obj;
+      model = res && res.obj;
+      if (!model || !model.isObject3D) {
+        showErr('读取模型失败', 'OBJ 解析结果为空，可能是文件不完整或导出时没有几何体。');
+        return;
+      }
       collectMaterials(model);
       if (!meshes.length) {
         showErr('OBJ 里没有面', '文件读到了（' + (res.bytes / 1048576).toFixed(2)

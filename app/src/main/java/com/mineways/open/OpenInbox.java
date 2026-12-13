@@ -86,6 +86,16 @@ public final class OpenInbox {
         if (n.endsWith(".animation.json")) {
             return "animation.json";
         }
+        // 酷狗的双后缀（a.kgm.flac / a.vpr.mp3）：取到倒数第二个点，保留真实编码提示，
+        // 这样路由能同时命中「kgm 家族」和「解密后其实是 flac」两种判断。
+        if (n.endsWith(".kgm.flac") || n.endsWith(".kgm.mp3") || n.endsWith(".kgm.ogg")
+                || n.endsWith(".kgm.m4a") || n.endsWith(".kgm.wav")
+                || n.endsWith(".vpr.flac") || n.endsWith(".vpr.mp3")) {
+            int first = n.lastIndexOf('.', n.length() - 6);
+            if (first >= 0) {
+                return n.substring(first + 1);
+            }
+        }
         int dot = n.lastIndexOf('.');
         return dot >= 0 && dot < n.length() - 1 ? n.substring(dot + 1) : "";
     }
@@ -132,6 +142,9 @@ public final class OpenInbox {
             case "aac": return "audio/aac";
             case "ogg": case "opus": return "audio/ogg";
             case "amr": return "audio/amr";
+            // 酷狗加密音频：系统不认识，给二进制流让路由按扩展名走播放器
+            case "kgm": case "kgma": case "vpr": case "kgg":
+                return "application/octet-stream";
             case "obj": case "glb": case "gltf": case "fbx": case "stl":
             case "ply": case "dae": case "3ds": case "pmx": case "vrm":
                 return "model/" + ext;

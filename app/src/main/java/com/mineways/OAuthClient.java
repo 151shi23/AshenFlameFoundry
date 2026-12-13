@@ -341,32 +341,6 @@ public final class OAuthClient {
         }
     }
 
-    /**
-     * 论坛账号密码登录：<code>POST {base}/api/auth/login-password {email, password}</code>。
-     *
-     * <p>响应里直接带 user 主体（id / username / avatar / email），**不需要**再调 userinfo；
-     * 返回的 token 是论坛自己的 Bearer，和 OAuth 的 <code>tk_</code> 是两套，别混用。</p>
-     *
-     * <p>头策略：默认最小头；若被网关打成 404，再带一次论坛 App 头重试。</p>
-     */
-    public static LoginUser loginPassword(String email, String password) {
-        final LoginUser out = new LoginUser();
-        try {
-            JSONObject body = new JSONObject();
-            body.put("email", normEmail(email));
-            body.put("password", password == null ? "" : password);
-            fillLogin(out, postAuth("/api/auth/login-password", body.toString()));
-            if (out.email.length() == 0) {
-                // 服务端没回邮箱时用输入值兜底：白名单是按邮箱配的，缺了会被判"不在名单里"
-                out.email = normEmail(email);
-            }
-        } catch (Throwable e) {
-            out.networkError = true;
-            out.message = "网络异常（" + e.getClass().getSimpleName()
-                    + (e.getMessage() == null ? "" : ": " + e.getMessage()) + "）";
-        }
-        return out;
-    }
 
     /**
      * 发送登录验证码：<code>POST {base}/api/auth/send-code {email, type:"login"}</code>。

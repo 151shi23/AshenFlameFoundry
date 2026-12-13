@@ -13,9 +13,7 @@
         android:id="@+id/bb2obj_toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSurface"
-        app:title="@string/bb2obj_title"
-        app:titleTextColor="?attr/colorOnSurface" />
+        android:background="?attr/colorSurface" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -43,25 +41,23 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/bb2obj_hint"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_bb_pick"
+                    android:text="@string/bb2obj_pick"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:minHeight="46dp"
-                    android:text="@string/bb2obj_pick" />
+                    android:minHeight="46dp" />
 
                 <TextView
                     android:id="@+id/tv_bb_file"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="@string/bb2obj_no_file"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="12sp" />
 
@@ -71,16 +67,15 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:checked="true"
-                    android:text="@string/bb2obj_scale16"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_bb_convert"
+                    android:text="@string/bb2obj_convert"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:minHeight="48dp"
-                    android:text="@string/bb2obj_convert" />
+                    android:minHeight="48dp" />
 
                 <ProgressBar
                     android:id="@+id/pb_bb"
@@ -96,7 +91,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="@string/bb2obj_status_init"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="12sp" />
 
@@ -108,22 +102,22 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_bb_save"
+                    android:text="@string/bb2obj_save"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:minHeight="46dp"
-                        android:text="@string/bb2obj_save" />
+                        android:minHeight="46dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_bb_share"
+                    android:text="@string/bb2obj_share"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:minHeight="46dp"
-                        android:text="@string/bb2obj_share" />
+                        android:minHeight="46dp" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>

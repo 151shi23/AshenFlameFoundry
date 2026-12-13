@@ -29,6 +29,10 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.Locale;
+
+import android.content.ClipData;
+
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -41,6 +45,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import org.json.JSONObject;
 
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -165,6 +170,179 @@ public class BlockbenchActivity extends AppCompatActivity {
     /** 分块保存会话：页面按块 append，最后一次 finish 发布到下载目录。 */
     private final Map<String, SaveSession> saveSessions = new ConcurrentHashMap<>();
 
+    // ---------- MinewaysFS 2.0：系统级文件互通（SAF / MediaStore / 系统分享）----------
+    // 全部走 Android 系统能力，不依赖任何后端。JS 侧用 MinewaysFS.pickFile / saveAs /
+    // shareFile / pickImage 调用；每次操作带一个自增 token，结果回灌到页面全局回调。
+
+    /** 待处理的系统文件选择：token -> 操作类型（import / save_as / image）。 */
+    private final Map<Integer, PendingFsOp> fsOps = new ConcurrentHashMap<>();
+    private int fsOpSeq = 0;
+
+    private static final class PendingFsOp {
+        final int token;
+        final String kind;
+        final String relPath;       // save_as 的源文件（exports 相对路径）
+        final String suggestedName;
+
+        PendingFsOp(int token, String kind, String relPath, String suggestedName) {
+            this.token = token;
+            this.kind = kind;
+            this.relPath = relPath;
+            this.suggestedName = suggestedName;
+        }
+    }
+
+    /**
+     * SAF 通用打开/另存/选图共用同一个 launcher。结果按 token 分流回 JS。
+     * ACTION_OPEN_DOCUMENT 授予临时读权限；ACTION_CREATE_DOCUMENT 授予临时写权限，
+     * 两者都不需要任何存储权限（Android 4.4+），也不依赖文件管理器是否支持 SAF。
+     */
+    private final ActivityResultLauncher<Intent> fsLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                Intent data = result.getData();
+                if (data == null || data.getExtras() == null) return;
+                int token = data.getIntExtra(EXTRA_FS_TOKEN, -1);
+                PendingFsOp op = fsOps.remove(token);
+                if (op == null) return;
+                boolean ok = result.getResultCode() == Activity.RESULT_OK;
+                Uri uri = ok ? data.getData() : null;
+                String outcome;
+                try {
+                    if (!ok || uri == null) {
+                        outcome = "ERR:cancelled";
+                    } else if ("save_as".equals(op.kind)) {
+                        outcome = writeToUri(uri, fsResolve(exportDir, op.relPath));
+                    } else {
+                        // import / image：复制到 exports 下的固定子目录，返回相对路径
+                        String folder = "image".equals(op.kind) ? "textures" : "imports";
+                        String name = sanitize(displayNameOf(uri, op.suggestedName));
+                        File target = fsUnique(new File(exportDir, folder), name);
+                        copyUriToFile(uri, target);
+                        outcome = folder + "/" + target.getName();
+                    }
+                } catch (Throwable t) {
+                    outcome = "ERR:" + t.getMessage();
+                }
+                dispatchFsResult(token, outcome);
+            });
+
+    public static final String EXTRA_FS_TOKEN = "bb_fs_token";
+
+    /** 把一次 FS 操作结果推回页面：回调全局 __mwFsDone(token, value)。 */
+    private void dispatchFsResult(int token, String value) {
+        if (webView == null) return;
+        try {
+            String js = "(function(){try{if(typeof window.__mwFsDone==='function')"
+                    + "window.__mwFsDone(" + token + "," + JSONObject.quote(value) + ");}"
+                    + "catch(e){console.warn('[MW]FS result',e);}})()";
+            webView.evaluateJavascript(js, null);
+        } catch (Throwable t) {
+            Log.w(LOG_TAG, "dispatch FS result failed", t);
+        }
+    }
+
+    /**
+     * bbmodel 外部打开的专用路径：原生读 Uri 内容 → 直接调内核 {@code Codecs.project.load}。
+     *
+     * <p>不再走 {@code WebOpenBridge.tryAutoTrigger} 那套「遍历 input[type=file] 按 accept 猜」
+     * 的老办法 —— 内核的导入输入框 accept 不一定带 bbmodel，猜不中就静默失败。
+     * 这里把内容 base64 注进页面，用 Blob + FileReader 还原成 JSON 对象再 load，
+     * 完全复用内核加载链路（格式 / 贴图 / 大纲器 / 撤销栈 / 导出参数都照原样恢复）。
+     *
+     * @return true 表示这笔 pending 已由专用路径消费掉，调用方不要再走 tryAutoTrigger
+     */
+    private boolean openPendingModelDirect(WebView view) {
+        Uri uri = com.mineways.open.WebOpenBridge.pendingUri();
+        String ext = com.mineways.open.WebOpenBridge.pendingExt();
+        if (uri == null || !"bbmodel".equals(ext)) {
+            return false;
+        }
+        try {
+            byte[] bytes = readAllUri(uri, 8L * 1024 * 1024);
+            final String b64 = Base64.encodeToString(bytes, Base64.NO_WRAP);
+            final String name = com.mineways.open.WebOpenBridge.pendingName();
+            com.mineways.open.WebOpenBridge.clear();     // 已消费，别再让文件选择器拿到
+            String js = "(function(){"
+                    + "try{"
+                    + "var b64='" + b64 + "';"
+                    + "var bin=atob(b64),u=new Uint8Array(bin.length);"
+                    + "for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);"
+                    + "var txt=new TextDecoder('utf-8').decode(u);"
+                    + "var data=JSON.parse(txt);"
+                    + "if(!data||!data.meta)throw new Error('不是有效的 bbmodel');"
+                    + "var path='imports/'+(" + com.mineways.open.WebOpenBridge.safeJs(name == null ? "model" : name) + ").replace(/[^A-Za-z0-9_.\\-]/g,'_')+'.bbmodel';"
+                    + "Codecs.project.load(data,{path:path});"
+                    + "try{if(window.Project)Project.name=" + com.mineways.open.WebOpenBridge.safeJs(name == null ? "model" : name) + ";}catch(e){}"
+                    + "Blockbench.showQuickMessage('已打开 '+(" + com.mineways.open.WebOpenBridge.safeJs(name == null ? "模型" : name) + "),'success');"
+                    + "}catch(e){console.error('[MW] bbmodel load fail',e);"
+                    + "try{Blockbench.showQuickMessage('模型打开失败：'+e.message,'error');}catch(e2){}}"
+                    + "})();";
+            view.evaluateJavascript(js, null);
+            return true;
+        } catch (Throwable t) {
+            Log.w(LOG_TAG, "open bbmodel direct failed", t);
+            return false;     // 回退到老的文件选择器路径
+        }
+    }
+
+    /** 从 ContentResolver 读全部字节，超过 maxBytes 直接拒绝（防超大文件把 JS 桥撑爆）。 */
+    private byte[] readAllUri(Uri uri, long maxBytes) throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream(64 * 1024);
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("无法读取所选文件");
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                if (bos.size() + n > maxBytes) {
+                    throw new IOException("模型太大（超过 8MB），请在文件管理器里打开");
+                }
+                bos.write(buf, 0, n);
+            }
+        }
+        return bos.toByteArray();
+    }
+
+    /** 从 ContentResolver 读 Uri 内容（SAF 文档 / MediaStore 图片通用）。 */
+    private void copyUriToFile(Uri uri, File target) throws IOException {
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("无法创建目录");
+        }
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             OutputStream os = new BufferedOutputStream(new FileOutputStream(target), 64 * 1024)) {
+            if (in == null) throw new IOException("无法读取所选文件");
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+        }
+    }
+
+    /** 把 exports 源文件写到用户经 SAF 选中的目标 Uri（另存为）。 */
+    private String writeToUri(Uri uri, File src) throws IOException {
+        try (InputStream in = new java.io.FileInputStream(src);
+             OutputStream os = getContentResolver().openOutputStream(uri)) {
+            if (os == null) throw new IOException("无法写入目标文件");
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+        }
+        return "OK";
+    }
+
+    /** 从 Uri 读取显示名（Openable.Columns.DISPLAY_NAME），失败时用建议名。 */
+    private String displayNameOf(Uri uri, String fallback) {
+        String name = null;
+        try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) name = c.getString(idx);
+            }
+        } catch (Throwable ignored) {
+        }
+        return (name != null && !name.isEmpty()) ? name
+                : (fallback != null && !fallback.isEmpty() ? fallback : "imported.bin");
+    }
+
     /** 文件选择结果（由 onShowFileChooser 发起的系统文件选择器返回）。 */
     private final ActivityResultLauncher<Intent> fileChooserLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),
@@ -273,8 +451,22 @@ public class BlockbenchActivity extends AppCompatActivity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
-        s.setLoadWithOverviewMode(true);
+        // ── 视口与缩放：必须让 Blockbench 认为自己在手机上 ──────────────────
+        // 内核的移动端判定是 `(innerWidth <= 960 || innerHeight <= 500) && 'ontouchend' in document`
+        // （bundle.js 里的 isMobile）。以前开着 LoadWithOverviewMode，整页按内容宽度缩放，
+        // innerWidth 被算成桌面尺寸 → 内核不给 body 加 is_mobile → 桌面三栏硬塞进手机屏，
+        // 按钮小到点不中。这里只保留 useWideViewPort（让 index.html 的
+        // `width=device-width` 生效），overview 一律关掉，页面 1:1 CSS 像素。
         s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(false);
+        // WebView 默认会把双指当成「页面缩放」吃掉，3D 视口永远收不到第二个触点 ——
+        // 内核 OrbitControls 的 DOLLY（双指捏合缩放）就永远不触发。全部关掉，
+        // 手势直接落到 canvas 上交给内核自己处理。
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        // 系统字体缩放会把工具栏文字改大、撑破已经算好的高度
+        s.setTextZoom(100);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         // 网页不校验 Origin，避免 WebViewAssetLoader 的 https 虚拟源被同源策略误伤
         s.setAllowUniversalAccessFromFileURLs(true);
@@ -305,9 +497,21 @@ public class BlockbenchActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (com.mineways.open.WebOpenBridge.hasPending()) {
-                    view.postDelayed(() -> com.mineways.open.WebOpenBridge.tryAutoTrigger(view), 800);
+                    // bbmodel 走专用通道：原生把 Uri 读进来直接调内核 load，
+                    // 不再靠 tryAutoTrigger 遍历页面猜 input[type=file]（猜错就静默失败）。
+                    if (!openPendingModelDirect(view)) {
+                        view.postDelayed(() -> com.mineways.open.WebOpenBridge.tryAutoTrigger(view), 800);
+                    }
                 }
                 injectExportHook();
+                injectTouchLayer();
+                injectPluginManager();
+                injectPerfBatch(view);
+                injectLibrary(view);
+                injectTabs(view);
+                injectGlLossGuard();
+                forceChineseOnce(view, url);
+                injectPersist();
                 // 建模页是包内的桌面版网页，云端可以给它重排版面（CSS）或补交互（JS）
                 AdaptInject.apply(BlockbenchActivity.this, view, url);
                 if (shareCapture) {
@@ -329,6 +533,55 @@ public class BlockbenchActivity extends AppCompatActivity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            /**
+             * WebView 默认吞掉 JS 的 alert()，页面里「能力说明」这类纯文本提示会点了没反应。
+             * 这里接管为原生对话框，整站（内置 bb / 在线 bb / 插件）的 alert 都能正常显示。
+             */
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message,
+                                     final android.webkit.JsResult result) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        result.cancel();
+                        return;
+                    }
+                    try {
+                        new MaterialAlertDialogBuilder(BlockbenchActivity.this)
+                                .setTitle("提示")
+                                .setMessage(message)
+                                .setPositiveButton(android.R.string.ok, (d, w) -> result.confirm())
+                                .setOnCancelListener(d -> result.cancel())
+                                .show();
+                    } catch (Throwable t) {
+                        result.cancel();
+                    }
+                });
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message,
+                                       final android.webkit.JsResult result) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        result.cancel();
+                        return;
+                    }
+                    try {
+                        new MaterialAlertDialogBuilder(BlockbenchActivity.this)
+                                .setTitle("确认")
+                                .setMessage(message)
+                                .setPositiveButton(android.R.string.ok, (d, w) -> result.confirm())
+                                .setNegativeButton(android.R.string.cancel, (d, w) -> result.cancel())
+                                .setOnCancelListener(d -> result.cancel())
+                                .show();
+                    } catch (Throwable t) {
+                        result.cancel();
+                    }
+                });
+                return true;
+            }
+
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 if (newProgress < 100) {
@@ -427,7 +680,7 @@ public class BlockbenchActivity extends AppCompatActivity {
                         json == null ? "{}" : json);
                 it.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(it);
-                finish();
+                com.mineways.ui.MwSharedView.finish(BlockbenchActivity.this);
             });
         }
     }
@@ -549,16 +802,90 @@ public class BlockbenchActivity extends AppCompatActivity {
                     "    doDownload(href,name);return;" +
                     "  }" +
                     "},true);" +
-                    // ---- 暴露原生文件桥，供插件/页面读写应用 exports 目录 ----
-                    "if(!window.AndroidFS){" +
-                    "  window.AndroidFS={" +
+                    // ---- 原生文件桥：网页版插件拿不到的本地存储能力 ----
+                    // 商店安装的插件和内置插件共用这一份门面。MinewaysFS 是主名字（语义清晰，
+                    // 插件作者一眼知道是宿主提供的），AndroidFS 保留旧别名兼容已发的插件。
+                    // 用 defineProperty 锁死，避免被页面脚本覆盖。
+                    "if(!window.MinewaysFS){" +
+                    "  var FS={" +
+                    "    root:function(){return bridge.rootPath();}," +
                     "    writeFile:function(p,b64){return bridge.writeFile(p,b64);}," +
                     "    readFile:function(p){return bridge.readFile(p);}," +
                     "    listFiles:function(p){return bridge.listFiles(p||'');}," +
-                    "    clearCache:function(){bridge.clearPluginCache();}" +
+                    "    exists:function(p){return !!bridge.exists(p);}," +
+                    "    mkdir:function(p){return bridge.mkdir(p);}," +
+                    "    remove:function(p){return bridge.delete(p);}," +
+                    "    rename:function(a,b){return bridge.rename(a,b);}," +
+                    // UTF-8 文本便捷方法：内部用 TextEncoder/TextDecoder 转 base64，
+                    // 插件不必自己处理中文编码（btoa 直接吃中文会抛异常）。
+                    "    writeText:function(p,text){" +
+                    "      var b=new TextEncoder().encode(String(text)),bin='',CH=8192;" +
+                    "      for(var i=0;i<b.length;i+=CH){bin+=String.fromCharCode.apply(null,b.subarray(i,i+CH));}" +
+                    "      return FS.writeFile(p,btoa(bin));" +
+                    "    }," +
+                    "    readText:function(p){" +
+                    "      var b64=FS.readFile(p);" +
+                    "      if(typeof b64!=='string'||b64.indexOf('ERR:')===0)return null;" +
+                    "      try{" +
+                    "        var bin=atob(b64),u=new Uint8Array(bin.length);" +
+                    "        for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);" +
+                    "        return new TextDecoder('utf-8').decode(u);" +
+                    "      }catch(e){return null;}" +
+                    "    }," +
+                    "    writeJSON:function(p,o){return FS.writeText(p,JSON.stringify(o,null,2));}," +
+                    "    readJSON:function(p){var t=FS.readText(p);if(t==null)return null;try{return JSON.parse(t);}catch(e){return null;}}," +
+                    "    clearCache:function(){bridge.clearPluginCache();}," +
+                    // ---- 2.0：系统级文件互通（异步，返回 Promise<String>）----
+                    // 网页版插件完全没有这些能力：随便从手机里挑文件当模型/贴图，另存到任意位置，
+                    // 或甩进系统分享面板。全部由 Android SAF / MediaStore 提供，不需要后端。
+                    "    _pending:{}," +
+                    "    _call:function(fn,args){" +
+                    "      var self=this;return new Promise(function(resolve){" +
+                    "        var t=bridge[fn].apply(bridge,args);" +
+                    "        self._pending[t]=resolve;" +
+                    "      });" +
+                    "    }," +
+                    "    pickFile:function(){return FS._call('pickFile',[]);}," +
+                    "    pickImage:function(){return FS._call('pickImage',[]);}," +
+                    "    saveAs:function(p,name){return FS._call('saveAs',[p,name||'model']);}," +
+                    "    shareFile:function(p){return FS._call('shareFile',[p]);}" +
                     "  };" +
-                    "  Object.defineProperty(window,'AndroidFS',{value:window.AndroidFS,writable:false,configurable:false});" +
+                    // 原生结果回灌：__mwFsDone(token, value)
+                    "  window.__mwFsDone=function(t,v){" +
+                    "    var r=FS._pending[t];if(!r)return;delete FS._pending[t];" +
+                    "    try{r(v);}catch(e){}" +
+                    "  };" +
+                    "  Object.defineProperty(window,'MinewaysFS',{value:FS,writable:false,configurable:false});" +
+                    "  if(!window.AndroidFS)Object.defineProperty(window,'AndroidFS',{value:FS,writable:false,configurable:false});" +
+                    "  console.log('[BB]本地存储桥 MinewaysFS 已就绪（商店插件可直接用）');" +
                     "}" +
+                    // API 说明落盘：商店插件作者/用户看得到，网页版没有这套能力。
+                    "try{" +
+                    "  var doc='MinewaysFS - 本地存储 API\\n'+" +
+                    "    '网页版插件做不到，内置版/商店插件都可用\\n\\n'+" +
+                    "    'root()                  导出目录绝对路径\\n'+" +
+                    "    'writeFile(p, b64)      写文件(相对路径,base64)\\n'+" +
+                    "    'readFile(p)            读文件 -> base64 / ERR:not-found\\n'+" +
+                    "    'writeText(p, s)        写 UTF-8 文本(中文安全)\\n'+" +
+                    "    'readText(p)            读 UTF-8 文本 -> string / null\\n'+" +
+                    "    'writeJSON(p, o)        写格式化 JSON\\n'+" +
+                    "    'readJSON(p)            读 JSON -> object / null\\n'+" +
+                    "    'listFiles(sub)         列目录 -> [{name,dir,size}]\\n'+" +
+                    "    'exists(p)              是否存在\\n'+" +
+                    "    'mkdir(p)               建目录(含父级)\\n'+" +
+                    "    'remove(p)              删文件/空目录\\n'+" +
+                    "    'rename(a,b)            重命名\\n'+" +
+                    "    'clearCache()           清插件源码缓存\\n\\n'+" +
+                    "    '--- 2.0 系统级互通（异步，返回 Promise）---\\n'+" +
+                    "    'await pickFile()       从手机任意位置导入文件 -> exports/imports/xxx\\n'+" +
+                    "    'await pickImage()      从相册选图 -> exports/textures/xxx\\n'+" +
+                    "    'await saveAs(p,name)   另存为到用户指定位置(SAF)\\n'+" +
+                    "    'await shareFile(p)     系统分享面板发送文件\\n\\n'+" +
+                    "    '别名 window.AndroidFS 与 MinewaysFS 是同一个对象。\\n';" +
+                    "  var u=new TextEncoder().encode(doc),bin='';" +
+                    "  for(var j=0;j<u.length;j+=8192){bin+=String.fromCharCode.apply(null,u.subarray(j,j+8192));}" +
+                    "  bridge.writeFile('MinewaysFS_API.txt',btoa(bin));" +
+                    "}catch(e){}" +
                     // ---- 自动内置 Blockbench 官方/实用插件 ----
                     // 必须走官方登记流程 new Plugin().loadFromURL(url,false)，不能 fetch 源码后自行 eval：
                     // loadFromURL 会先 this.id=pathToName(url) 并 St.registered[this.id]=this 登记占位实例，
@@ -638,6 +965,8 @@ public class BlockbenchActivity extends AppCompatActivity {
                     //   {"disabled":["id",…]}  停用若干
                     //   {"only":["id",…]}      只装载列出的
                     // 某个插件导致界面异常时，写这个文件再重开 Blockbench 即可恢复，无需重新打包。
+                    // 暴露给插件管理面板：内置插件 id 清单（面板据此标注来源/开关）
+                    "  try{window.__mwBundledIds=ids.map(function(p){return p[0];});}catch(e){}" +
                     "  var cfg={};" +
                     "  try{var cfgRaw=bridge.readFile('bb_plugins.json');" +
                     "    if(cfgRaw&&cfgRaw.indexOf('ERR:')!==0)cfg=JSON.parse(atob(cfgRaw))||{};}catch(e){}" +
@@ -699,16 +1028,31 @@ public class BlockbenchActivity extends AppCompatActivity {
                     "    }catch(e){}" +
                     "    return false;" +
                     "  }" +
+                    // 单个插件必须有超时。内核的 loadFromURL 在部分插件上会永不 resolve（插件内部 await
+                    // 一个不会到来的事件 / 依赖渲染帧）。串行链上只要有一个挂住，后面所有插件都不再加载，
+                    // 报告也永远不落盘 —— 用户看到的就是「一半插件没生效」，而且没有任何诊断信息。
+                    "  var LOAD_TIMEOUT=20000;" +
                     "  function attempt(id,url){" +
                     "    var p;try{p=new PluginCtor();}catch(e){return Promise.resolve(false);}" +
                     "    var r;try{r=p.loadFromURL(url,false);}catch(e){return Promise.resolve(discard(p,id));}" +
-                    "    return Promise.resolve(r).then(" +
+                    "    var timer=null;" +
+                    "    var guard=new Promise(function(res){timer=setTimeout(function(){res('timeout');},LOAD_TIMEOUT);});" +
+                    "    var real=Promise.resolve(r).then(" +
                     "      function(){return p.installed?true:discard(p,id);}," +
                     "      function(){return discard(p,id);});" +
+                    "    return Promise.race([real,guard]).then(function(v){" +
+                    "      if(timer)clearTimeout(timer);" +
+                    "      if(v==='timeout'){console.warn('[BB]插件加载超时('+LOAD_TIMEOUT+'ms):',id,url);discard(p,id);return 'timeout';}" +
+                    "      return v;" +
+                    "    });" +
                     "  }" +
                     "  function trySource(id,list,i){" +
                     "    if(i>=list.length)return Promise.resolve(false);" +
-                    "    return attempt(id,list[i]).then(function(ok){return ok?true:trySource(id,list,i+1);});" +
+                    "    return attempt(id,list[i]).then(function(r){" +
+                    // 超时不再试下一个源：多试一轮只会让总耗时翻倍，问题也不在源上
+                    "      if(r==='timeout')return 'timeout';" +
+                    "      return r?true:trySource(id,list,i+1);" +
+                    "    });" +
                     "  }" +
                     // 网络探测：逐个 HEAD 探针各 CDN，命中第一个可达的作为首选；全部不可达则只用本地内置。
                     // 注意：不能把 navigator.onLine===false 当硬闸门 —— 本应用 WebView 里它可能误报为 false
@@ -731,32 +1075,52 @@ public class BlockbenchActivity extends AppCompatActivity {
                     "      }catch(e){fin(false);}" +
                     "    })();" +
                     "  }" +
-                    "  probe(function(online,preferred){" +
-                    "    var srcName=online?('cdn '+CDNS[preferred]):'local';" +
-                    "    console.log('[BB]内置插件源：'+srcName+'（失败自动回退 IndexedDB 缓存）');" +
-                    "    var report=[],chain=Promise.resolve();" +
+                    // 启动主体：拿到源信息后按顺序装载。抽成函数是为了让离线页绕过探针
+                    // 直接走本地 —— 离线页的插件全在 assets 里，探 CDN 只是白等 1.2~2.5 秒。
+                    // 报告要在每个插件处理完就落盘。原来只在整链结束后写一次，一旦某个插件挂住，
+                    // 文件永远不生成，排查时完全看不到进展（真机上就是「插件没生效且查不到原因」）。
+                    "  var report=[],repIdx=0,repSrc='local',repDone=false;" +
+                    // btoa 只吃 Latin-1，错误信息里一旦出现中文就会抛异常、整份报告静默写不出来，
+                    // 所以统一按 UTF-8 编码再转 base64。
+                    "  function toB64(s){" +
+                    "    var b=new TextEncoder().encode(s),bin='',CH=8192;" +
+                    "    for(var i=0;i<b.length;i+=CH){bin+=String.fromCharCode.apply(null,b.subarray(i,i+CH));}" +
+                    "    return btoa(bin);" +
+                    "  }" +
+                    "  function flushReport(){" +
+                    "    try{" +
+                    "      var ver=(window.Blockbench&&window.Blockbench.version)||'?';" +
+                    "      var head='Blockbench '+ver+' | source='+repSrc+' | '+(repDone?'done':(repIdx+'/'+ids.length))+'\\n';" +
+                    "      bridge.writeFile('bb_plugin_report.txt',toB64(head+report.join('\\n')));" +
+                    "    }catch(e){}" +
+                    "  }" +
+                    "  function start(online,preferred){" +
+                    "    repSrc=online?('cdn '+CDNS[preferred]):'local';" +
+                    "    console.log('[BB]内置插件源：'+repSrc+'（失败自动回退 IndexedDB 缓存）');" +
+                    "    var chain=Promise.resolve();" +
                     "    ids.forEach(function(p){chain=chain.then(function(){" +
-                    "      var id=p[0];" +
-                    "      if(p[1]&&!hasGL){report.push(id+' skip no-gl');return;}" +
-                    "      if(!allowed(id)){report.push(id+' skip config');return;}" +
-                    "      if(alreadyLoaded(id)){report.push(id+' skip already-loaded');return;}" +
-                    "      return trySource(id,sources(id,online,preferred),0).then(function(ok){" +
-                    "        report.push(id+(ok?' ok':' fail'));" +
-                    "        if(ok){console.log('[BB]内置插件已加载:',id);forget(id);persistInstalled();}" +
-                    "        else console.warn('[BB]内置插件加载失败:',id);" +
-                    // 每个插件之间让出一次主线程：12 个插件合计约 8MB，连续编译会把界面卡住
-                    "        return new Promise(function(r){setTimeout(r,50);});" +
-                    "      }).catch(function(e){report.push(id+' error');console.warn('[BB]内置插件异常:',id,e);});" +
+                    "      var id=p[0],t0=Date.now();" +
+                    "      function rec(s){report.push(id+' '+s+' ('+(Date.now()-t0)+'ms)');repIdx++;flushReport();}" +
+                    "      if(p[1]&&!hasGL){rec('skip no-gl');return;}" +
+                    "      if(!allowed(id)){rec('skip config');return;}" +
+                    "      if(alreadyLoaded(id)){rec('skip already-loaded');return;}" +
+                    "      return trySource(id,sources(id,online,preferred),0).then(function(r){" +
+                    "        if(r==='timeout'){rec('timeout');}" +
+                    "        else if(r){rec('ok');console.log('[BB]内置插件已加载:',id);forget(id);persistInstalled();}" +
+                    "        else{rec('fail');console.warn('[BB]内置插件加载失败:',id);}" +
+                    // 每个插件之间让出一次主线程：三十多个插件合计十几 MB，连续编译会把界面卡住
+                    "        return new Promise(function(cb){setTimeout(cb,50);});" +
+                    "      }).catch(function(e){rec('error '+((e&&e.message)||e));console.warn('[BB]内置插件异常:',id,e);});" +
                     "    });});" +
-                    "    chain.then(function(){" +
-                    "      sweepInstalled();" +
-                    "      var head='Blockbench '+((window.Blockbench&&window.Blockbench.version)||'?')+' | source='+srcName+'\\n';" +
-                    "      var text=head+report.join('\\n');" +
-                    "      console.log('[BB]内置插件处理完成:\\n'+text);" +
-                    // 结果落盘到导出目录，便于排查（快捷工具 -> 打开导出目录）
-                    "      try{bridge.writeFile('bb_plugin_report.txt',btoa(text));}catch(e){}" +
-                    "    });" +
-                    "  });" +
+                    "    chain.then(function(){repDone=true;sweepInstalled();flushReport();" +
+                    "      console.log('[BB]内置插件处理完成:\\n'+report.join('\\n'));});" +
+                    // 兜底：即使某个环节彻底卡住，90 秒后也把已有结果落盘，避免报告永远不出现
+                    "    setTimeout(function(){if(!repDone){repDone=true;report.push('!! 90s 内未全部结束，已快照当前结果');flushReport();}},90000);" +
+                    "  }" +
+                    // 离线页（包内 assets）：插件全在本地，CDN 探针没有意义，直接开装。
+                    // 在线页（web.blockbench.net）才需要探测，好把商店索引指到可达的镜像。
+                    "  if(location.host==='appassets.androidplatform.net'){start(false,-1);}" +
+                    "  else{probe(start);}" +
                     "}" +
                     "if(window.setup_successful||document.getElementById('work_screen')){setTimeout(loadBundledPlugins,800);}" +
                     "else{window.addEventListener('blockbench_ready',loadBundledPlugins,{once:true});}" +
@@ -768,9 +1132,494 @@ public class BlockbenchActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * 在线版（web.blockbench.net）的默认中文兜底。
+     *
+     * <p>离线版靠 {@code assets/blockbench/index.html} 里的补丁 E，在内核启动之前就把语言写进
+     * localStorage；在线版是官方远程页面，改不了它的 HTML，只能在页面起来之后补一枪。
+     *
+     * <p>判定与离线侧一致：已经是中文就不动；这台机器做过语言迁移（{@code mw_lang_v1}）也不动，
+     * 用户自己选的英文要留着。都不满足才设中文并重载一次 —— 标记保证只重载这一回。
+     */
+    private void forceChineseOnce(WebView view, String url) {
+        if (url == null || !url.startsWith("https://web.blockbench.net")) {
+            return;
+        }
+        String js = "(function(){" +
+                "try{" +
+                "  if(!window.Language||!window.settings)return 'boot';" +
+                "  if(Language.code==='zh')return 'ok';" +
+                "  if(localStorage.getItem('mw_lang_v1'))return 'chosen';" +
+                "  localStorage.setItem('mw_lang_v1','1');" +
+                "  settings.language.set('zh');" +
+                "  location.reload();" +
+                "  return 'reload';" +
+                "}catch(e){return 'err';}" +
+                "})();";
+        try {
+            view.evaluateJavascript(js, null);
+        } catch (Throwable t) {
+            Log.w(LOG_TAG, "force chinese failed", t);
+        }
+    }
+
+    /**
+     * 触屏层：补手机上真正缺的四件事，「一个功能都不删」。
+     *
+     * <p>内核本身已经有完整的触摸支持（OrbitControls 的 `touches[0].pageX` 单指旋转、
+     * `touches[1]` 双指 dolly/pan，以及 is_touch / is_mobile 分支），所以这里不重做相机操作，
+     * 只补桌面键盘鼠标能提供、而触屏给不了的东西：
+     * <ol>
+     *   <li><b>命中区</b>：桌面 24~30px 的图标手指点不中，加到 38~44px（只加内边距，视觉尺寸基本不动）；</li>
+     *   <li><b>撤销 / 重做 / 保存</b>：桌面靠 Ctrl+Z / Ctrl+S，手机没键盘 —— 给一条悬浮快捷条，调的是官方 Action，不是自己实现；</li>
+     *   <li><b>长按 = hover</b>：桌面的功能提示要鼠标悬停才出，触屏用长按 480ms 在触点元素上补一发 mouseover；</li>
+     *   <li><b>侧栏默认收起</b>：三栏全开时视口只剩一条缝。默认折叠，点一下随时展开 —— 只是默认值，功能全在。</li>
+     * </ol>
+     *
+     * <p>幂等：靠 {@code window.__mwTouch} 标记，页面软刷新才会重装。
+     */
+    private void injectTouchLayer() {
+        String js = "(function(){" +
+                "if(window.__mwTouch)return;window.__mwTouch=true;" +
+                // 非触屏设备（模拟器 / 外接鼠标）一滴都不加，保持桌面原样
+                "if(!('ontouchend' in document))return;" +
+                "var head=document.head;if(!head)return;" +
+                // ---------------- 样式：命中区 + 悬浮快捷条 ----------------
+                "var st=document.createElement('style');st.id='mw-touch-style';" +
+                "st.textContent=[" +
+                "'#main_toolbar .tool{padding:6px 4px;}'" +
+                ",'#main_toolbar .tool>i,#main_toolbar .tool>.icon{font-size:22px;}'" +
+                // 窄屏兜底：工具栏宁可横向滑，也不能把后面的工具裁掉 —— 一个都不删
+                ",'body.is_mobile #main_toolbar{overflow-x:auto;overflow-y:hidden;}'" +
+                ",'body.is_mobile #main_toolbar .toolbar_wrapper{flex:none;}'" +
+                ",'#panel_selector_bar .panel_selector{min-height:38px;padding:6px 8px;}'" +
+                // 左下角：右侧 84px 处已经被「保存到手机」pill（mineways_saver）占了，不能叠上去
+                ",'#mw-quick{position:fixed;left:10px;bottom:96px;display:flex;flex-direction:column;gap:10px;z-index:2147483001;}'" +
+                ",'#mw-quick button{width:48px;height:48px;border-radius:24px;border:1px solid rgba(255,255,255,.20);" +
+                "background:rgba(18,20,24,.86);color:#fff;font-size:19px;line-height:1;display:flex;" +
+                "align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.45);}'" +
+                ",'#mw-quick button:active{background:rgba(255,255,255,.22);}'" +
+                "].join('');" +
+                "head.appendChild(st);" +
+                // ---------------- 悬浮快捷条（调官方 Action，不自造功能）----------------
+                "var bar=document.createElement('div');bar.id='mw-quick';" +
+                "function act(id){try{" +
+                "  var a=window.BarItems&&BarItems[id];" +
+                "  if(a&&typeof a.trigger==='function')return a;" +
+                // 兜底：按 id 反查（内核换过 id 别名时也能命中）
+                "  if(window.BarItems){for(var k in BarItems){" +
+                "    var v=BarItems[k];" +
+                "    if(v&&v.id===id&&typeof v.trigger==='function')return v;" +
+                "  }}" +
+                "}catch(e){}return null;}" +
+                "function mk(d,title,fn){" +
+                "  var b=document.createElement('button');b.type='button';" +
+                "  b.title=title;b.setAttribute('aria-label',title);" +
+                // 图标走内联 SVG：⤓ 这类 Unicode 在部分设备字体里根本没有字形，会渲染成一条竖线
+                "  var NS='http://www.w3.org/2000/svg';" +
+                "  var sv=document.createElementNS(NS,'svg');" +
+                "  sv.setAttribute('width','20');sv.setAttribute('height','20');" +
+                "  sv.setAttribute('viewBox','0 0 24 24');sv.setAttribute('fill','currentColor');" +
+                "  var pa=document.createElementNS(NS,'path');pa.setAttribute('d',d);" +
+                "  sv.appendChild(pa);b.appendChild(sv);" +
+                "  b.addEventListener('click',function(ev){" +
+                "    ev.preventDefault();ev.stopPropagation();" +
+                "    try{fn();}catch(e){console.warn('[MW]',title,e);}" +
+                "  });" +
+                "  bar.appendChild(b);return b;}" +
+                // Material 的 undo / redo / save 路径（24x24）
+                "mk('M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z','撤销'," +
+                "  function(){var a=act('undo');if(a)a.trigger();});" +
+                "mk('M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z','重做'," +
+                "  function(){var a=act('redo');if(a)a.trigger();});" +
+                // 保存：BarItems 里没有 save 这个 Action（实测 false），Project.prototype.save 也不存在。
+                // 内核真正的中枢是 save_project 事件（bundle 里出现 141 次），Action 内部走的也是它。
+                "mk('M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z','保存'," +
+                "  function(){" +
+                "    if(window.Blockbench&&typeof Blockbench.dispatchEvent==='function'){" +
+                "      Blockbench.dispatchEvent('save_project',{});return;" +
+                "    }" +
+                "    var a=act('save');if(a)a.trigger();" +
+                "  });" +
+                "if(bar.children.length)document.body.appendChild(bar);" +
+                // 只在工作台显示：启动屏的左下角正是「新建」列表，压上去会把菜单项盖住；
+                // 而且启动屏没有项目，撤销/重做/保存本来就没有意义。
+                "function syncBar(){" +
+                "  try{" +
+                "    var ws=document.getElementById('work_screen');" +
+                "    var on=!!(ws&&!ws.hidden&&window.Project&&Project.selected);" +
+                "    bar.style.display=on?'flex':'none';" +
+                "  }catch(e){bar.style.display='none';}" +
+                "}" +
+                "syncBar();setInterval(syncBar,800);" +
+                // ---------------- 长按 = hover ----------------
+                "var lp=null;" +
+                "function clr(){if(lp){clearTimeout(lp);lp=null;}}" +
+                "document.addEventListener('touchstart',function(e){" +
+                "  if(!e.touches||e.touches.length!==1)return;" +
+                "  var t=e.touches[0];" +
+                "  clr();" +
+                "  lp=setTimeout(function(){" +
+                "    lp=null;" +
+                "    var el=document.elementFromPoint(t.clientX,t.clientY);" +
+                "    if(!el)return;" +
+                "    var target=el;" +
+                "    try{if(el.closest)target=el.closest('.tool,[title],.panel_selector')||el;}catch(err){}" +
+                "    var o={bubbles:true,cancelable:true,clientX:t.clientX,clientY:t.clientY,view:window};" +
+                "    try{target.dispatchEvent(new MouseEvent('mouseover',o));" +
+                "      target.dispatchEvent(new MouseEvent('mousemove',o));}catch(err){}" +
+                "  },480);" +
+                "},{passive:true});" +
+                "document.addEventListener('touchend',clr,{passive:true});" +
+                "document.addEventListener('touchmove',clr,{passive:true});" +
+                "document.addEventListener('touchcancel',clr,{passive:true});" +
+                // ---------------- 侧栏默认收起（可随时展开，不删功能）----------------
+                "setTimeout(function(){" +
+                "  try{" +
+                "    if(!window.settings)return;" +
+                "    var keys=['mobile_sidebar_left','mobile_sidebar_right'];" +
+                "    for(var i=0;i<keys.length;i++){" +
+                "      var s=settings[keys[i]];" +
+                "      if(s&&s.value===true&&typeof s.set==='function')s.set(false);" +
+                "    }" +
+                "  }catch(e){}" +
+                "},1200);" +
+                "console.log('[MW]触屏层已安装');" +
+                "})();";
+        webView.evaluateJavascript(js, null);
+    }
+
+    /**
+     * 插件管理：增强内核原生 {@code #plugins} 面板，不自造独立界面。
+     * <p>
+     * Blockbench 原生插件面板已有完整结构：{@code #plugins_list_main_bar} 工具栏、
+     * 「已安装 / 可用」两个 tab、{@code #plugin_list} 列表，以及
+     * {@code Plugin.toggleDisabled()}/{@code uninstall()}/{@code installUpdate()} 等能力。
+     * 这里只做两件事：
+     * <ol>
+     *   <li>在原生工具栏注入一个「Mineways 插件管理」工具按钮，点开内核风格下拉菜单，
+     *       管理内置插件开关（真源 {@code exports/bb_plugins.json}，由加载器读取）、
+     *       清源码缓存、打开 MinewaysFS 说明；</li>
+     *   <li>在原生插件列表里给内置插件行加「内置」标签，并在「已安装」tab 里也能看到它们。</li>
+     * </ol>
+     * 原生插件（商店来源）的启用/禁用/卸载完全交给内核，不重复实现。
+     */
+    private void injectPluginManager() {
+        String js =                 "(function(){" +
+                "if(window.__mwPluginMgr)return;window.__mwPluginMgr=true;" +
+                "var B=window.BBAndroid;" +
+                "function b64(s){var b=new TextEncoder().encode(s),bin='',CH=8192;" +
+                "  for(var i=0;i<b.length;i+=CH)bin+=String.fromCharCode.apply(null,b.subarray(i,i+CH));" +
+                "  return btoa(bin);}" +
+                "function unb64(s){try{var bin=atob(s),u=new Uint8Array(bin.length);" +
+                "  for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);" +
+                "  return new TextDecoder('utf-8').decode(u);}catch(e){return '';}}" +
+                "function cfg(){" +
+                "  try{var r=B&&B.readFile('bb_plugins.json');" +
+                "    if(r&&r.indexOf('ERR:')!==0)return JSON.parse(unb64(r))||{};}catch(e){}" +
+                "  return {};" +
+                "}" +
+                "function saveCfg(c){" +
+                "  try{if(B)B.writeFile('bb_plugins.json',b64(JSON.stringify(c,null,2)));return true;}" +
+                "  catch(e){return false;}" +
+                "}" +
+                "function bundled(){try{return window.__mwBundledIds||[];}catch(e){return [];}}" +
+                "function isOn(id,c){" +
+                "  if(c.enabled===false)return false;" +
+                "  if(c.only instanceof Array&&c.only.length)return c.only.indexOf(id)>=0;" +
+                "  if(c.disabled instanceof Array&&c.disabled.indexOf(id)>=0)return false;" +
+                "  return true;" +
+                "}" +
+                "// 读加载报告：id ok (123ms) / fail / timeout / skip ... -> 状态圆点与诊断文字" +
+                "function report(){" +
+                "  var m={};try{var r=B&&B.readFile('bb_plugin_report.txt');" +
+                "    if(!r||r.indexOf('ERR:')===0)return m;" +
+                "    unb64(r).split('\\n').forEach(function(line){" +
+                "      var x=line.match(/^(\\S+)\\s+(ok|fail|timeout|skip\\S*|error\\S*)/);" +
+                "      if(x)m[x[1]]=x[2];" +
+                "    });" +
+                "  }catch(e){}return m;" +
+                "}" +
+                "// 样式：内核配色变量 + 紧凑布局" +
+                "var st=document.createElement('style');st.id='mw-pm-native-style';" +
+                "st.textContent=[" +
+                " '#mw_pm_panel{position:fixed;z-index:2147483002;width:min(420px,94vw);max-height:76vh;display:flex;flex-direction:column;' +" +
+                " '  background:var(--color-background,#232629);border:1px solid var(--color-border,#444);' +" +
+                " '  border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.55);font:12px/1.5 system-ui,sans-serif;color:var(--color-text,#eaeaea);}' ," +
+                " '#mw_pm_panel .top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--color-border,#444);}' ," +
+                " '#mw_pm_panel .top b{flex:1;font-size:13px;}' ," +
+                " '#mw_pm_panel .tabs{display:flex;border-bottom:1px solid var(--color-border,#444);}' ," +
+                " '#mw_pm_panel .tabs div{flex:1;text-align:center;padding:8px;cursor:pointer;color:var(--color-subtle,#999);}' ," +
+                " '#mw_pm_panel .tabs div.on{color:var(--color-accent,#2f6bff);border-bottom:2px solid var(--color-accent,#2f6bff);font-weight:600;}' ," +
+                " '#mw_pm_panel .search{padding:8px 12px;display:flex;gap:6px;}' ," +
+                " '#mw_pm_panel .search input{flex:1;min-width:0;background:var(--color-background,#1a1c1f);border:1px solid var(--color-border,#444);border-radius:5px;color:var(--color-text,#eaeaea);padding:6px 8px;font-size:12px;}' ," +
+                " '#mw_pm_panel .body{flex:1;overflow:auto;padding:2px 0;min-height:120px;}' ," +
+                " '#mw_pm_panel .it{display:flex;align-items:center;gap:8px;padding:7px 12px;}' ," +
+                " '#mw_pm_panel .it:hover{background:var(--color-hover,#3a3f45);}' ," +
+                " '#mw_pm_panel .dot{width:7px;height:7px;border-radius:50%;background:#777;flex:none;}' ," +
+                " '#mw_pm_panel .dot.ok{background:#4caf50;}' ," +
+                " '#mw_pm_panel .dot.bad{background:#f44336;}' ," +
+                " '#mw_pm_panel .dot.warn{background:#ff9800;}' ," +
+                " '#mw_pm_panel .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' ," +
+                " '#mw_pm_panel .st{font-size:10px;color:var(--color-subtle,#999);flex:none;}' ," +
+                " '#mw_pm_panel .sw{width:30px;height:17px;border-radius:9px;background:#666;position:relative;flex:none;cursor:pointer;}' ," +
+                " '#mw_pm_panel .sw:after{content:\" \";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:left .12s;}' ," +
+                " '#mw_pm_panel .sw.on{background:var(--color-accent,#2f6bff);}' ," +
+                " '#mw_pm_panel .sw.on:after{left:15px;}' ," +
+                " '#mw_pm_panel .tools{padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px;}' ," +
+                " '#mw_pm_panel .tools button{background:var(--color-button,#3a3f45);color:var(--color-text,#eaeaea);border:1px solid var(--color-border,#444);border-radius:5px;padding:6px 10px;font-size:12px;cursor:pointer;}' ," +
+                " '#mw_pm_panel .tools button:hover{background:var(--color-hover,#4a5058);}' ," +
+                " '#mw_pm_panel .doc{margin:0 12px 8px;padding:8px;background:var(--color-background,#1a1c1f);border:1px solid var(--color-border,#444);border-radius:5px;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;font:11px/1.5 ui-monospace,monospace;color:var(--color-text,#eaeaea);}' ," +
+                " '#mw_pm_panel .foot{padding:8px 12px;border-top:1px solid var(--color-border,#444);color:var(--color-subtle,#999);font-size:11px;}' ," +
+                " '#plugins_list li.plugin.mw_bundled:after{content:\"内置\";margin-left:6px;padding:1px 5px;border-radius:4px;' +" +
+                " '  background:var(--color-accent,#2f6bff);color:#fff;font-size:10px;vertical-align:middle;}' " +
+                "].join('');" +
+                "document.head.appendChild(st);" +
+                "// 面板（懒建一次，两个 tab）" +
+                "var panel=null,tab='plugins',query='';" +
+                "function ensurePanel(){" +
+                "  if(panel)return;" +
+                "  panel=document.createElement('div');panel.id='mw_pm_panel';panel.style.display='none';" +
+                "  panel.innerHTML='<div class=top><b>Mineways 插件管理</b></div>' +" +
+                "    '<div class=tabs><div data-tab=plugins class=on>内置插件</div><div data-tab=tools>工具与说明</div></div>' +" +
+                "    '<div class=search style=\"display:none\"><input id=mw_pm_q placeholder=\"搜索插件 ID…\"></div>' +" +
+                "    '<div class=body></div><div class=foot></div>';" +
+                "  document.body.appendChild(panel);" +
+                "  panel.querySelectorAll('.tabs div').forEach(function(t){" +
+                "    t.onclick=function(){tab=t.getAttribute('data-tab');render();};" +
+                "  });" +
+                "  panel.querySelector('#mw_pm_q').oninput=function(e){query=(e.target.value||'').toLowerCase();renderList();};" +
+                "  document.addEventListener('pointerdown',function(e){" +
+                "    if(panel.style.display!=='none'&&!panel.contains(e.target)&&" +
+                "       !e.target.closest('#mw_pm_tool'))panel.style.display='none';" +
+                "  },true);" +
+                "}" +
+                "function setOn(id,on){" +
+                "  var c=cfg();if(!(c.disabled instanceof Array))c.disabled=[];" +
+                "  if(on){var i=c.disabled.indexOf(id);if(i>=0)c.disabled.splice(i,1);}" +
+                "  else if(c.disabled.indexOf(id)<0)c.disabled.push(id);" +
+                "  if(c.only instanceof Array&&c.only.length&&on)c.only.push(id);" +
+                "  saveCfg(c);" +
+                "}" +
+                "function renderList(){" +
+                "  var body=panel.querySelector('.body'),c=cfg(),m=report();" +
+                "  var html='',n=0;" +
+                "  bundled().forEach(function(id){" +
+                "    if(query&&id.toLowerCase().indexOf(query)<0)return;" +
+                "    var on=isOn(id,c),s=m[id]||'';" +
+                "    var cls=s.indexOf('ok')===0?'ok':(s.indexOf('fail')>=0||s.indexOf('timeout')>=0||s.indexOf('error')>=0?'bad':(s?'warn':''));" +
+                "    html+='<div class=it data-id=\"'+id+'\"><span class=\"dot '+cls+'\"></span>' +" +
+                "      '<span class=nm>'+id+'</span><span class=st>'+s+'</span>' +" +
+                "      '<span class=\"sw'+(on?' on':'')+'\"></span></div>';n++;" +
+                "  });" +
+                "  if(!n)html='<div class=foot>没有匹配的插件</div>';" +
+                "  body.innerHTML=html;" +
+                "  body.querySelectorAll('.it').forEach(function(el){" +
+                "    el.querySelector('.sw').onclick=function(ev){" +
+                "      ev.stopPropagation();var id=el.getAttribute('data-id');setOn(id,!isOn(id,cfg()));render();" +
+                "    };" +
+                "  });" +
+                "  var rows=bundled(),onN=rows.filter(function(id){return isOn(id,cfg());}).length;" +
+                "  panel.querySelector('.foot').textContent='内置 '+rows.length+' 个 · 启用 '+onN+' 个 · 开关重进生效';" +
+                "}" +
+                "function renderTools(){" +
+                "  var body=panel.querySelector('.body');" +
+                "  body.innerHTML='<div class=tools>' +" +
+                "    '<button data-act=all>全部启用</button><button data-act=none>全部停用</button>' +" +
+                "    '<button data-act=cache>清除源码缓存</button><button data-act=report>查看加载报告</button>' +" +
+                "    '<button data-act=fs>MinewaysFS 能力</button></div><div class=doc style=\"display:none\"></div>';" +
+                "  var doc=body.querySelector('.doc');" +
+                "  body.querySelectorAll('button').forEach(function(btn){" +
+                "    btn.onclick=function(){" +
+                "      var a=btn.getAttribute('data-act');" +
+                "      if(a==='all'||a==='none'){" +
+                "        var c2=cfg();c2.disabled=(a==='none')?bundled().slice():[];" +
+                "        delete c2.only;c2.enabled=true;saveCfg(c2);render();" +
+                "      }else if(a==='cache'){" +
+                "        try{B.clearPluginCache();doc.style.display='block';doc.textContent='插件源码缓存已清空';}catch(e){}" +
+                "      }else if(a==='report'){" +
+                "        var r=B&&B.readFile('bb_plugin_report.txt');" +
+                "        doc.style.display='block';doc.textContent=(r&&r.indexOf('ERR:')!==0)?unb64(r):'报告尚未生成';" +
+                "      }else if(a==='fs'){" +
+                "        var t=B&&B.readFile('MinewaysFS_API.txt');" +
+                "        doc.style.display='block';doc.textContent=(t&&t.indexOf('ERR:')!==0)?unb64(t):'MinewaysFS_API.txt 尚未生成';" +
+                "      }" +
+                "    };" +
+                "  });" +
+                "  panel.querySelector('.foot').textContent='全部本地完成 · 无需联网或后台';" +
+                "}" +
+                "function render(){" +
+                "  if(!panel||panel.style.display==='none')return;" +
+                "  panel.querySelectorAll('.tabs div').forEach(function(t){" +
+                "    t.className=t.getAttribute('data-tab')===tab?'on':'';" +
+                "  });" +
+                "  panel.querySelector('.search').style.display=(tab==='plugins')?'flex':'none';" +
+                "  if(tab==='plugins')renderList();else renderTools();" +
+                "}" +
+                "function togglePanel(anchor){" +
+                "  ensurePanel();" +
+                "  if(panel.style.display==='none'){" +
+                "    panel.style.display='flex';render();" +
+                "    var r=anchor.getBoundingClientRect();" +
+                "    panel.style.top=Math.max(8,Math.min(r.top-40,innerHeight-32))+'px';" +
+                "    panel.style.left=Math.max(4,Math.min(r.left-190,innerWidth-430))+'px';" +
+                "  }else panel.style.display='none';" +
+                "}" +
+                "// 注入原生工具栏按钮" +
+                "function installTool(){" +
+                "  var bar=document.getElementById('plugins_list_main_bar');" +
+                "  if(!bar||document.getElementById('mw_pm_tool'))return false;" +
+                "  var d=document.createElement('div');d.className='tool';d.id='mw_pm_tool';" +
+                "  d.innerHTML='<div class=tooltip>Mineways 插件管理<div class=tooltip_description>' +" +
+                "    '内置插件开关 / 状态诊断 / 本地存储能力</div></div>' +" +
+                "    '<i class=\"material-icons notranslate icon\">extension</i>';" +
+                "  d.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();togglePanel(d);});" +
+                "  bar.appendChild(d);return true;" +
+                "}" +
+                "function markBundled(){" +
+                "  var b=bundled(),set={};b.forEach(function(id){set[id]=1;});" +
+                "  document.querySelectorAll('#plugin_list li.plugin').forEach(function(li){" +
+                "    var id=li.getAttribute('plugin');if(set[id])li.classList.add('mw_bundled');" +
+                "  });" +
+                "}" +
+                "function tryInstall(){var ok=installTool();if(ok)markBundled();return ok;}" +
+                "tryInstall();" +
+                "setInterval(function(){" +
+                "  var d=document.getElementById('plugins');" +
+                "  if(d&&d.offsetParent!==null){installTool();markBundled();}" +
+                "},600);" +
+                "window.MWPluginManager={open:function(){" +
+                "  try{BarItems.plugins_window.trigger();setTimeout(tryInstall,300);}catch(e){}" +
+                "},refresh:tryInstall};" +
+                "console.log('[MW]原生插件面板已增强 v2');" +
+                "})();";
+        webView.evaluateJavascript(js, null);
+    }
+
+    /**
+     * 数据落盘：把 localStorage 全量镜像到 {@code exports/bb_state.json}。
+     *
+     * <p>WebView 的 localStorage 只活在应用数据目录里，一旦「清除数据」、换 WebView 内核、
+     * 或数据目录变动，整块就没了 —— 语言、主题、快捷键、面板开关全部回默认。这里把这份状态
+     * 同时写一份到 exports 目录（只有卸载才删），页面启动时由 index.html 的补丁 E 读回来。
+     *
+     * <p>触发时机：每 45 秒、切到后台（{@code visibilitychange}）、{@code pagehide}，
+     * 以及原生 {@code onPause} 主动调一次 {@code window.__mwSnap()}。
+     *
+     * <p>空写保护：一个键都没有时不写，免得把已有的好快照覆盖成空的。
+     */
+    /**
+     * 巨大模型移动端卡顿的底层优化：几何批处理渲染层（{@code assets/blockbench/plugins/mineways_perf/mw_batch.js}）。
+     *
+     * <p><b>根因</b>：Blockbench 每个 cube 是独立 {@code THREE.Mesh}，一个 cube 一次 draw call。
+     * 实测 2000 cube → 2005 次 draw call、单帧 28.5ms（桌面）；移动端 GPU 的 draw call 驱动开销
+     * 是桌面数倍，直接掉到个位数帧。几何合并后 10 次 draw call、单帧 5.7ms（5x）。
+     *
+     * <p><b>做法</b>（功能零删减）：
+     * <ol>
+     *   <li>按材质把静态 cube 的几何烘焙世界矩阵后合并成少量大 Mesh，负责渲染；</li>
+     *   <li>原 mesh 移到 layer 30 —— 相机不渲染，但 {@code Raycaster} 照常命中，拾取/选择不受影响
+     *       （Blockbench 的 raycast 只跳过 {@code visible=false}，不跳过 layers，所以这条路可行）；</li>
+     *   <li>选中/编辑中的 cube 自动从合并层剔除、恢复独立渲染，保住高亮与编辑手感；</li>
+     *   <li>结构变化（增删/撤销/重做）后节流重建，拖动时不会每帧重算。</li>
+     * </ol>
+     *
+     * <p>用 {@code <script>} 标签加载而不是 evaluateJavascript：脚本几 KB，走 assets 请求能被
+     * WebViewAssetLoader 正常返回，且不会与页面 CSP 冲突；重复注入由脚本内的
+     * {@code window.__mwBatch} 守卫。
+     */
+    private void injectPerfBatch(WebView view) {
+        try {
+            String js = "(function(){"
+                    + "if(window.__mwPerfLoaded)return;window.__mwPerfLoaded=true;"
+                    + "var s=document.createElement('script');"
+                    + "s.src='https://appassets.androidplatform.net/assets/blockbench/plugins/mineways_perf/mw_batch.js';"
+                    + "s.onerror=function(){console.warn('[MW]性能优化脚本加载失败');};"
+                    + "(document.head||document.documentElement).appendChild(s);"
+                    + "})()";
+            view.evaluateJavascript(js, null);
+        } catch (Throwable t) {
+            Log.w(LOG_TAG, "inject perf batch failed", t);
+        }
+    }
+
+    /**
+     * 本地作品库：快照写入 {@code exports/library/}，索引也是本地 JSON，零后端。
+     * <p>
+     * 保存走内核 {@code Codecs.project.compile({raw:false})}，恢复走
+     * {@code Codecs.project.load(parsed,{path})}（原生加载链路，格式/贴图/大纲器全部复用），
+     * 入口挂在内核 File 菜单里，不自造主界面。
+     */
+    /**
+     * 标签页会话持久化：内核的「标签页」是 {@code ModelProject.all} 里的多个项目实例，
+     * 这里把每个标签页的项目快照写到 {@code exports/tabs/}，冷启动时逐个还原并选回上次那个。
+     * <p>
+     * 退后台时 {@link #onPause()} 会同步调一次 {@code MWTabs.saveNow('pause')} —— 必须在
+     * {@code webView.onPause()} 之前，否则脚本不再执行、会话落不下来。
+     */
+    private void injectTabs(WebView view) {
+        try {
+            String js = "(function(){"
+                    + "if(window.__mwTabsLoaded)return;window.__mwTabsLoaded=true;"
+                    + "var s=document.createElement('script');"
+                    + "s.src='https://appassets.androidplatform.net/assets/blockbench/plugins/mineways_tabs/mw_tabs.js';"
+                    + "s.onerror=function(){console.warn('[MW]标签页会话脚本加载失败');};"
+                    + "(document.head||document.documentElement).appendChild(s);"
+                    + "})()";
+            view.evaluateJavascript(js, null);
+        } catch (Throwable t) {
+            Log.w(LOG_TAG, "inject tabs failed", t);
+        }
+    }
+
+    private void injectLibrary(WebView view) {
+        try {
+            String js = "(function(){"
+                    + "if(window.__mwLibLoaded)return;window.__mwLibLoaded=true;"
+                    + "var s=document.createElement('script');"
+                    + "s.src='https://appassets.androidplatform.net/assets/blockbench/plugins/mineways_library/mw_library.js';"
+                    + "s.onerror=function(){console.warn('[MW]作品库脚本加载失败');};"
+                    + "(document.head||document.documentElement).appendChild(s);"
+                    + "})()";
+            view.evaluateJavascript(js, null);
+        } catch (Throwable t) {
+            Log.w(LOG_TAG, "inject library failed", t);
+        }
+    }
+
+    private void injectPersist() {
+        String js = "(function(){" +
+                "if(window.__mwPersist)return;window.__mwPersist=true;" +
+                "var B=window.BBAndroid;if(!B||typeof B.writeFile!=='function')return;" +
+                "function snap(){" +
+                "  try{" +
+                "    var o={},n=0,i,k,v;" +
+                "    for(i=0;i<localStorage.length;i++){" +
+                "      k=localStorage.key(i);v=localStorage.getItem(k);" +
+                "      if(typeof v==='string'){o[k]=v;n++;}" +
+                "    }" +
+                "    if(!n)return;" +
+                "    var body=JSON.stringify(o);" +
+                // localStorage 里存的是 UTF-16 文本，btoa 只吃 latin1，先转 UTF-8 再编码
+                "    B.writeFile('bb_state.json', btoa(unescape(encodeURIComponent(body))));" +
+                "  }catch(e){}" +
+                "}" +
+                "window.__mwSnap=snap;" +
+                "setInterval(snap,45000);" +
+                "document.addEventListener('visibilitychange',function(){if(document.hidden)snap();});" +
+                "window.addEventListener('pagehide',snap);" +
+                // 装好先写一次，保证首次进入就有基线快照
+                "setTimeout(snap,3000);" +
+                "})();";
+        try {
+            webView.evaluateJavascript(js, null);
+        } catch (Throwable t) {
+            Log.w(LOG_TAG, "persist hook failed", t);
+        }
+    }
+
     /** 供 JS 调用的文件导出 / 读写端口。 */
-    private final class BbBridge {
-        /**
+    private final class BbBridge {        /**
          * 一次性导出（旧接口，保留兼容）：内容一次性传回后发布到用户可见的下载目录。
          * 新代码建议改用 {@link #beginSave}/{@link #appendSave}/{@link #finishSave} 分块写入，
          * 避免超大 base64 字符串同时占满 WebView 与原生两侧的内存。
@@ -850,6 +1699,87 @@ public class BlockbenchActivity extends AppCompatActivity {
             } finally {
                 session.temp.delete();
             }
+        }
+
+        /**
+         * 导出后的工具联动：把最近导出的文件送进预览 / 格式转换 / P3D 工具。
+         *
+         * <p>路径是 {@link #finishSave(String)} 返回的那个可读路径（Download/MinewaysMobile/xxx
+         * 或私有目录绝对路径）。这里从 MediaStore 按文件名查出 content Uri（Android 10+），
+         * 老系统直接构造 File Uri，再交给 OpenInbox 路由给目标 Activity。
+         *
+         * @param path finishSave 返回的路径
+         * @param tool "preview" / "obj" / "p3d" / "share"
+         */
+        @android.webkit.JavascriptInterface
+        public void openExportIn(String path, String tool) {
+            if (path == null || path.isEmpty() || tool == null) return;
+            final String name = new File(path).getName();
+            final String ext = extOf(name);
+            final String lower = ext.toLowerCase(Locale.ROOT);
+            Class<?> target = null;
+            if ("preview".equals(tool)) {
+                target = "obj".equals(lower) ? ObjPreviewActivity.class : BbPreviewActivity.class;
+            } else if ("obj".equals(tool)) {
+                target = BbToObjActivity.class;
+            } else if ("p3d".equals(tool)) {
+                target = P3DConvertActivity.class;
+            }
+            if (target == null) {
+                // share 交给系统分享面板
+                if ("share".equals(tool)) shareExport(path, name);
+                return;
+            }
+            try {
+                Uri uri = uriOfExport(name);
+                if (uri == null) return;
+                Intent it = new Intent(BlockbenchActivity.this, target);
+                it.putExtra(com.mineways.open.OpenInbox.EXTRA_OPEN_URI, uri);
+                it.putExtra(com.mineways.open.OpenInbox.EXTRA_OPEN_NAME, name);
+                it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                it.setClipData(ClipData.newRawUri("export", uri));
+                startActivity(it);
+            } catch (Throwable t) {
+                Log.w(LOG_TAG, "openExportIn failed", t);
+                runOnUiThread(() -> Toast.makeText(BlockbenchActivity.this,
+                        "打不开这个工具：" + t.getMessage(), Toast.LENGTH_SHORT).show());
+            }
+        }
+
+        /** 从 MediaStore（Android 10+）或私有目录解析导出文件的 Uri。 */
+        private Uri uriOfExport(String name) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                try (Cursor c = getContentResolver().query(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, null,
+                        MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[]{name}, null)) {
+                    if (c != null && c.moveToFirst()) {
+                        int idx = c.getColumnIndex(MediaStore.MediaColumns._ID);
+                        if (idx >= 0) {
+                            return android.content.ContentUris.withAppendedId(
+                                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(idx));
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            File f = new File(exportDir, name);
+            if (f.isFile()) {
+                return androidx.core.content.FileProvider.getUriForFile(
+                        BlockbenchActivity.this, getPackageName() + ".fileprovider", f);
+            }
+            File pub = new File(Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS), PUBLIC_FOLDER + "/" + name);
+            return pub.isFile() ? Uri.fromFile(pub) : null;
+        }
+
+        private void shareExport(String path, String name) {
+            Uri uri = uriOfExport(name);
+            if (uri == null) return;
+            Intent it = new Intent(Intent.ACTION_SEND);
+            it.setType(guessMime(name));
+            it.putExtra(Intent.EXTRA_STREAM, uri);
+            it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            runOnUiThread(() -> startActivity(Intent.createChooser(it, "分享导出的文件")));
         }
 
         /** 放弃一次保存并删除临时文件。 */
@@ -1010,11 +1940,17 @@ public class BlockbenchActivity extends AppCompatActivity {
             }
         }
 
-        /** 列出 exports 目录（及可选子目录）下的文件名，供插件浏览文件。 */
+        /**
+         * 列出 exports 目录（及可选子目录）下的文件名，供插件浏览文件。
+         *
+         * <p>空串和 null 都表示根目录 —— 原实现只对 null 做了特殊处理，传 '' 会被
+         * resolveSafe 以 empty path 拒绝，JS 侧很自然会传空串。
+         */
         @android.webkit.JavascriptInterface
         public String listFiles(String subPath) {
             try {
-                File base = subPath == null ? exportDir : resolveSafe(exportDir, subPath);
+                File base = (subPath == null || subPath.isEmpty())
+                        ? exportDir : resolveSafe(exportDir, subPath);
                 File[] kids = base.listFiles();
                 if (kids == null) return "[]";
                 StringBuilder sb = new StringBuilder("[");
@@ -1022,7 +1958,8 @@ public class BlockbenchActivity extends AppCompatActivity {
                     if (i > 0) sb.append(",");
                     File k = kids[i];
                     sb.append("{\"name\":\"").append(escapeJson(k.getName()))
-                      .append("\",\"dir\":").append(k.isDirectory()).append("}");
+                      .append("\",\"dir\":").append(k.isDirectory())
+                      .append(",\"size\":").append(k.isFile() ? k.length() : 0).append("}");
                 }
                 return sb.append("]").toString();
             } catch (Throwable t) {
@@ -1030,15 +1967,210 @@ public class BlockbenchActivity extends AppCompatActivity {
             }
         }
 
-        /** 删除内部插件缓存目录，便于重装。 */
+        /** 路径是否存在。商店插件用它判断缓存/输出是否已生成。 */
+        @android.webkit.JavascriptInterface
+        public boolean exists(String relativePath) {
+            try {
+                return resolveSafeQuiet(exportDir, relativePath).exists();
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
+        /** 创建目录（含多级父目录）。 */
+        @android.webkit.JavascriptInterface
+        public String mkdir(String relativePath) {
+            try {
+                File f = resolveSafe(exportDir, relativePath);
+                if (!f.exists() && !f.mkdirs()) return "ERR:mkdir failed";
+                return f.getAbsolutePath();
+            } catch (Throwable t) {
+                return "ERR:" + t.getMessage();
+            }
+        }
+
+        /** 删除一个文件或空目录；目录非空时拒绝，避免误删整棵导出树。 */
+        @android.webkit.JavascriptInterface
+        public String delete(String relativePath) {
+            try {
+                File f = resolveSafeQuiet(exportDir, relativePath);
+                if (!f.exists()) return "ok:not-found";
+                if (f.isDirectory()) {
+                    File[] kids = f.listFiles();
+                    if (kids != null && kids.length > 0) return "ERR:directory not empty";
+                }
+                if (!f.delete()) return "ERR:delete failed";
+                return "ok";
+            } catch (Throwable t) {
+                return "ERR:" + t.getMessage();
+            }
+        }
+
+        /** 重命名/移动，供插件做「先写临时文件再原子替换」。 */
+        @android.webkit.JavascriptInterface
+        public String rename(String from, String to) {
+            try {
+                File a = resolveSafeQuiet(exportDir, from);
+                File b = resolveSafe(exportDir, to);
+                if (!a.exists()) return "ERR:not-found";
+                if (b.exists() && !b.delete()) return "ERR:target exists";
+                if (!a.renameTo(b)) return "ERR:rename failed";
+                return b.getAbsolutePath();
+            } catch (Throwable t) {
+                return "ERR:" + t.getMessage();
+            }
+        }
+
+        /**
+         * 取导出目录的绝对路径。插件拿到后可以直接拼路径显示给用户，
+         * 这是网页版插件做不到的（浏览器沙箱里拿不到真实磁盘路径）。
+         */
+        @android.webkit.JavascriptInterface
+        public String rootPath() {
+            return exportDir.getAbsolutePath();
+        }
+
+        /** 内部插件缓存目录，便于重装。 */
         @android.webkit.JavascriptInterface
         public void clearPluginCache() {
             File cache = new File(getCacheDir(), "bb_plugins");
             deleteRecursiveBlockbench(cache);
         }
 
+        // ---------------- MinewaysFS 2.0：系统级文件互通 ----------------
+
+        /**
+         * 打开系统文件选择器导入任意文件到 exports/imports/。异步：结果由 __mwFsDone(token, path) 回灌。
+         * 支持所有文档类型（模型 / 贴图 / 纹理包 / 配置），不受 MIME 过滤限制。
+         */
+        @android.webkit.JavascriptInterface
+        public int pickFile() {
+            return launchFs("import", null, null, Intent.ACTION_OPEN_DOCUMENT, "*/*");
+        }
+
+        /** 从系统相册 / 图片库选图，复制到 exports/textures/，供插件当贴图用。 */
+        @android.webkit.JavascriptInterface
+        public int pickImage() {
+            return launchFs("image", null, null, Intent.ACTION_GET_CONTENT, "image/*");
+        }
+
+        /**
+         * 把 exports 下的文件另存为到用户指定的任意位置（SAF CREATE_DOCUMENT）。
+         *
+         * <p>建议名没带扩展名时，从 {@code relPath} 这个<b>已经落盘的真实文件</b>取后缀补上。
+         * 比在 JS 侧猜 Format.id 可靠：导出走的是哪套 codec，落盘文件就是什么后缀，
+         * 而「另存为」的调用方（插件 / 内核 / 页面自己）经常只传项目名不传后缀。
+         * 少了这一步，SAF 存出来的文件没有扩展名，OpenWithActivity 按后缀路由就认不出来。
+         *
+         * @param relPath exports 相对路径
+         * @param suggestedName 建议文件名
+         */
+        @android.webkit.JavascriptInterface
+        public int saveAs(String relPath, String suggestedName) {
+            String name = suggestedName == null || suggestedName.trim().isEmpty()
+                    ? "model" : suggestedName.trim();
+            String ext = extOf(relPath);
+            if (ext.length() > 0 && !hasExtension(name)) {
+                name = name + "." + ext;
+            }
+            return launchFs("save_as", relPath, name,
+                    Intent.ACTION_CREATE_DOCUMENT, guessMime(name));
+        }
+
+        /** 文件名里是否已有扩展名（最后一段点号后 1~8 个字母数字，排除「.gitignore」这类）。 */
+        private static boolean hasExtension(String name) {
+            int dot = name.lastIndexOf('.');
+            if (dot <= 0 || dot >= name.length() - 1 || dot == name.length() - 2) {
+                return false;
+            }
+            for (int i = dot + 1; i < name.length(); i++) {
+                char ch = name.charAt(i);
+                if (!Character.isLetterOrDigit(ch) && ch != '_' && ch != '-') {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * 系统分享面板发送 exports 下的文件（调用系统分享，用户可选微信/QQ/网盘等）。
+         * 走 FileProvider，无需存储权限；结果由 __mwFsDone(token, "OK"/"ERR:…") 回灌。
+         */
+        @android.webkit.JavascriptInterface
+        public int shareFile(String relPath) {
+            final int token = nextFsToken();
+            try {
+                File f = fsResolve(exportDir, relPath);
+                if (!f.isFile()) {
+                    dispatchFsResult(token, "ERR:not-found");
+                    return token;
+                }
+                Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                        BlockbenchActivity.this, getPackageName() + ".fileprovider", f);
+                Intent it = new Intent(Intent.ACTION_SEND);
+                it.setType(guessMime(f.getName()));
+                it.putExtra(Intent.EXTRA_STREAM, uri);
+                it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> startActivity(Intent.createChooser(it, "分享文件")));
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                        () -> dispatchFsResult(token, "OK"), 300);
+            } catch (Throwable t) {
+                dispatchFsResult(token, "ERR:" + t.getMessage());
+            }
+            return token;
+        }
+
+        private int nextFsToken() {
+            synchronized (BlockbenchActivity.this) {
+                return ++fsOpSeq;
+            }
+        }
+
+        private int launchFs(String kind, String relPath, String suggestedName,
+                             String action, String type) {
+            final int token = nextFsToken();
+            try {
+                fsOps.put(token, new PendingFsOp(token, kind, relPath, suggestedName));
+                Intent it = new Intent(action);
+                it.setType(type);
+                if (Intent.ACTION_OPEN_DOCUMENT.equals(action)
+                        || Intent.ACTION_CREATE_DOCUMENT.equals(action)) {
+                    it.addCategory(Intent.CATEGORY_OPENABLE);
+                }
+                if (Intent.ACTION_CREATE_DOCUMENT.equals(action) && suggestedName != null) {
+                    it.putExtra(Intent.EXTRA_TITLE, suggestedName);
+                }
+                // 系统文件选择器用的额外位，回传时据此找回 op（Intent extras 会原样带回来）
+                it.putExtra(EXTRA_FS_TOKEN, token);
+                runOnUiThread(() -> {
+                    try {
+                        fsLauncher.launch(it);
+                    } catch (Throwable t) {
+                        fsOps.remove(token);
+                        dispatchFsResult(token, "ERR:" + t.getMessage());
+                    }
+                });
+            } catch (Throwable t) {
+                fsOps.remove(token);
+                dispatchFsResult(token, "ERR:" + t.getMessage());
+            }
+            return token;
+        }
+
+        /** 不自动建父目录的解析，供 exists/delete 这类「不该有副作用」的查询用。 */
+        private File resolveSafeQuiet(File base, String rel) throws IOException {
+            if (rel == null || rel.isEmpty()) return base;
+            File f = new File(base, rel.replace("../", ""));
+            File canon = f.getCanonicalFile();
+            if (!canon.getPath().equals(base.getCanonicalPath())
+                    && !canon.getPath().startsWith(base.getCanonicalPath() + File.separator)) {
+                throw new IOException("invalid path");
+            }
+            return canon;
+        }
+
         private File resolveSafe(File base, String rel) throws IOException {
-            if (rel == null || rel.isEmpty()) throw new IOException("empty path");
+            if (rel == null || rel.isEmpty() || ".".equals(rel)) return base;
             // 仅允许相对路径，防目录穿越
             File f = new File(base, rel.replace("../", ""));
             File canon = f.getCanonicalFile();
@@ -1065,6 +2197,31 @@ public class BlockbenchActivity extends AppCompatActivity {
         }
     }
 
+    /** FS 2.0 用：把 exports 相对路径安全解析为绝对路径（防目录穿越）。 */
+    private File fsResolve(File base, String rel) throws IOException {
+        if (rel == null || rel.isEmpty() || ".".equals(rel)) return base;
+        File f = new File(base, rel.replace("../", ""));
+        File canon = f.getCanonicalFile();
+        if (!canon.getPath().startsWith(base.getCanonicalPath() + File.separator)) {
+            throw new IOException("invalid path");
+        }
+        File p = canon.getParentFile();
+        if (p != null && !p.exists()) p.mkdirs();
+        return canon;
+    }
+
+    /** FS 2.0 用：同目录下取不冲突的文件名。 */
+    private File fsUnique(File dir, String name) {
+        if (!dir.exists()) dir.mkdirs();
+        File f = new File(dir, name);
+        if (!f.exists()) return f;
+        for (int i = 1; i < 1000; i++) {
+            File cand = new File(dir, i + "_" + name);
+            if (!cand.exists()) return cand;
+        }
+        return new File(dir, System.currentTimeMillis() + "_" + name);
+    }
+
     private String sanitize(String name) {
         if (name == null || name.isEmpty()) return "model.dat";
         String n = name.replace("\\", "_").replace("/", "_");
@@ -1085,6 +2242,17 @@ public class BlockbenchActivity extends AppCompatActivity {
             this.name = name;
             this.mime = mime;
         }
+    }
+
+    /** 取路径的扩展名（小写，不含点）；没有就返回空串。 */
+    private static String extOf(String path) {
+        String n = path == null ? "" : path.toLowerCase(Locale.ROOT);
+        int dot = n.lastIndexOf('.');
+        int slash = Math.max(n.lastIndexOf('/'), n.lastIndexOf('\\'));
+        if (dot <= slash || dot >= n.length() - 1) {
+            return "";
+        }
+        return n.substring(dot + 1);
     }
 
     /** 按扩展名推断 MIME，供 MediaStore 归类；未知类型按二进制流处理。 */
@@ -1178,14 +2346,14 @@ public class BlockbenchActivity extends AppCompatActivity {
     /** 退出前询问是否保存：无未保存改动直接退出，否则弹三选一。 */
     private void exitWithUnsavedGuard() {
         if (webView == null) {
-            finish();
+            com.mineways.ui.MwSharedView.finish(this);
             return;
         }
         webView.evaluateJavascript(JS_PROBE_UNSAVED, value -> {
             boolean unsaved = value != null && (value.indexOf('1') >= 0 || value.indexOf('2') >= 0);
             if (!unsaved) {
                 // 页面未就绪 / 探测异常时一律按“无改动”处理，避免把用户困在页面里
-                finish();
+                com.mineways.ui.MwSharedView.finish(this);
                 return;
             }
             MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
@@ -1199,7 +2367,7 @@ public class BlockbenchActivity extends AppCompatActivity {
             try {
                 builder.show();
             } catch (Throwable t) {
-                finish();
+                com.mineways.ui.MwSharedView.finish(this);
             }
         });
     }
@@ -1216,7 +2384,7 @@ public class BlockbenchActivity extends AppCompatActivity {
             webView.evaluateJavascript(JS_IS_SAVED, value -> {
                 if ("true".equals(value)) {
                     Toast.makeText(this, R.string.bb_exit_saved_toast, Toast.LENGTH_LONG).show();
-                    finish();
+                    com.mineways.ui.MwSharedView.finish(this);
                 } else if (attempt >= SAVE_POLL_MAX) {
                     // 没确认到保存完成就不退出，避免悄悄丢掉作品
                     Toast.makeText(this, R.string.bb_exit_save_failed, Toast.LENGTH_LONG).show();
@@ -1230,6 +2398,16 @@ public class BlockbenchActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        // 先把状态镜像到文件，再暂停网页 —— webView.onPause() 之后页面脚本就不再跑了，
+        // 顺序反了这次快照就落不下来。
+        try {
+            webView.evaluateJavascript(
+                    "(function(){"
+                    + "try{if(window.__mwSnap)window.__mwSnap();}catch(e){}"
+                    + "try{if(window.MWTabs)window.MWTabs.saveNow('pause');}catch(e){}"
+                    + "})()", null);
+        } catch (Throwable ignored) {
+        }
         try {
             webView.onPause();
         } catch (Throwable ignored) {
@@ -1241,6 +2419,12 @@ public class BlockbenchActivity extends AppCompatActivity {
         super.onResume();
         try {
             webView.onResume();
+            // pauseTimers() 是「进程级」的：皮肤工作室 / 蓝图中心 / 云训练退后台时会
+            // 全局冻结本进程所有 WebView 的 JS timers（setTimeout / rAF / Promise 调度）。
+            // webView.onResume() 只恢复它自己这一颗，不会解冻全局 —— 用户从皮肤工作室
+            // 返回主界面再进 bb，启动链上大量 setTimeout 全部不跑，页面永远停在启动屏。
+            // 这里必须显式全局恢复，且要在 onResume 里做（激活前解冻）。
+            webView.resumeTimers();
         } catch (Throwable ignored) {
         }
     }
@@ -1251,5 +2435,52 @@ public class BlockbenchActivity extends AppCompatActivity {
             webView.destroy();
         }
         super.onDestroy();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // 内存紧张时先钉一份快照再让系统回收：作品库 / 标签页会话都写在
+        // exports 下，重开时能捞回来。只在比较紧张的档位做，避免频繁写盘。
+        if (level >= TRIM_MEMORY_RUNNING_LOW && webView != null) {
+            try {
+                webView.evaluateJavascript(
+                        "(function(){"
+                        + "try{if(window.MWTabs)window.MWTabs.saveNow('trim');}catch(e){}"
+                        + "try{if(window.__mwSnap)window.__mwSnap();}catch(e){}"
+                        + "})()", null);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
+     * WebGL 上下文丢失监听：低端机内存紧张时 WebView 会丢上下文，表现是视口全黑但
+     * 工具栏还在，用户只能杀进程。这里拦下来 → 提示 → 把已落盘的作品库/标签页快照
+     * 重新载入。快照在 {@link #onTrimMemory(int)} / onPause / 作品库保存时都会写，
+     * 所以恢复不会丢作品（最多丢最后几十秒没落盘的编辑）。
+     *
+     * <p>只装一次（onPageFinished 会多次触发，包括重载之后），用 window 标记幂等。
+     */
+    private void injectGlLossGuard() {
+        String js = "(function(){"
+                + "if(window.__mwGlGuard)return;window.__mwGlGuard=true;"
+                + "var fired=false;"
+                + "document.addEventListener('webglcontextlost',function(e){"
+                + "  if(fired)return;fired=true;"
+                + "  try{e.preventDefault();}catch(err){}"
+                + "  console.warn('[MW] WebGL context lost');"
+                + "  try{Blockbench.showQuickMessage('图形资源不足，正在恢复…','warn');}catch(err){}"
+                + "  // 先把当前会话钉住，再给 UI 一帧时间显示提示，然后重载。"
+                + "  try{if(window.MWTabs)window.MWTabs.saveNow('gl_lost');}catch(err){}"
+                + "  try{if(window.__mwSnap)window.__mwSnap();}catch(err){}"
+                + "  setTimeout(function(){ try{location.reload();}catch(err){} },900);"
+                + "},true);"
+                + "})();";
+        try {
+            webView.evaluateJavascript(js, null);
+        } catch (Throwable t) {
+            Log.w(LOG_TAG, "inject gl guard failed", t);
+        }
     }
 }

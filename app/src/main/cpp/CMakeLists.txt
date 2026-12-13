@@ -86,12 +86,49 @@ if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
 endif()
 
 # ---------------------------------------------------------------------------
+# 卤蛋臻享母带-V 自研 DSP 内核 masterdsp（本地播放器音质档）
+#   dsp_core 纯可移植 C++：Kaiser-sinc 重采样 + 7 段母带 EQ + M/S 声场 + 前视限幅 + TPDF
+#   同一份 dsp_core.cpp 还编出 mdsp_selftest 可执行（离线自检，adb 上机跑，不进 APK）
+# ---------------------------------------------------------------------------
+add_library(masterdsp SHARED
+    mastertape/dsp_core.cpp
+    mastertape/masterdsp_jni.cpp
+)
+
+target_include_directories(masterdsp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mastertape)
+target_compile_features(masterdsp PRIVATE cxx_std_17)
+target_link_libraries(masterdsp PRIVATE log m)
+
+if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
+    target_link_options(masterdsp PRIVATE
+        "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
+endif()
+
+# 离线自检工具（可执行，AGP 不打包进 APK；产物在 .cxx 里，adb push 上机跑）
+add_executable(mdsp_selftest
+    mastertape/dsp_core.cpp
+    mastertape/tools/selftest_main.cpp
+)
+
+target_include_directories(mdsp_selftest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mastertape)
+target_compile_features(mdsp_selftest PRIVATE cxx_std_17)
+
+
+# ---------------------------------------------------------------------------
 # 格式转换内核 fmtconv（新工具「格式转换」用）
 #   模型：Assimp（BSD-3-Clause）—— FetchContent 拉取；只编需要的导入/导出器控体积
 #   .blend：zstd（BSD-3-Clause）解压 + NDK 自带 zlib（兼容老版 gzip 压缩）
 #   图片：stb_image / stb_image_write（公有领域，已并入 third_party/stb）
 # ---------------------------------------------------------------------------
 include(FetchContent)
+
+# 离线构建：允许用本机已缓存的源码目录替代 FetchContent 的 git 克隆（GitHub 连不上时用）
+if(DEFINED ENV{FETCHCONTENT_SOURCE_DIR_ASSIMP} AND NOT "$ENV{FETCHCONTENT_SOURCE_DIR_ASSIMP}" STREQUAL "")
+    set(FETCHCONTENT_SOURCE_DIR_ASSIMP "$ENV{FETCHCONTENT_SOURCE_DIR_ASSIMP}" CACHE PATH "" FORCE)
+endif()
+if(DEFINED ENV{FETCHCONTENT_SOURCE_DIR_ZSTD} AND NOT "$ENV{FETCHCONTENT_SOURCE_DIR_ZSTD}" STREQUAL "")
+    set(FETCHCONTENT_SOURCE_DIR_ZSTD "$ENV{FETCHCONTENT_SOURCE_DIR_ZSTD}" CACHE PATH "" FORCE)
+endif()
 
 # Assimp 用【静态库】链进 fmtconv.so：这样只出一个 .so、打包时能被 strip、体积可控
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)

@@ -13,7 +13,7 @@ import java.util.Locale;
  * 这台机器上「现在拿着哪几张登录牌」的唯一视图。
  *
  * <p>三档身份各存各的，但可以<b>同时持有</b>：论坛登录走原有的 {@link ProAuth}（账密 / 邮箱验证码）
- * 与 {@link OAuthStore}（论坛授权码），Google / 微软存在本类的 {@code mw_social} 里。
+ * 与 {@link OAuthStore}（论坛授权码），Google / 酷狗存在本类的 {@code mw_social} 里。
  * 之所以不迁移论坛那两份：老用户已经登录着的凭证不能因为这次改动就掉线。
  *
  * <p>本类<b>不做任何放行判定</b> —— 判定在 {@link LoginPolicy}（纯 JVM、可断言），
@@ -95,7 +95,7 @@ public final class Identities {
         return c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
     }
 
-    /** Google / 微软那两档的存储读法（论坛档不在这里，见 {@link #of}）。 */
+    /** Google / 酷狗那两档的存储读法（论坛档不在这里，见 {@link #of}）。 */
     public static Account social(Context c, String scope) {
         return read(c, scope);
     }
@@ -152,7 +152,7 @@ public final class Identities {
 
     /**
      * 某一档的当前身份。论坛档由两份旧凭证合成（{@link ProAuth} 的白名单登录优先，
-     * 缺头像/用户名时用 {@link OAuthStore} 的社区身份补上），Google / 微软读本类的存储。
+     * 缺头像/用户名时用 {@link OAuthStore} 的社区身份补上），Google / 酷狗读本类的存储。
      */
     public static Account of(Context c, String scope) {
         if (!LoginPolicy.FORUM.equals(scope)) {
@@ -196,7 +196,7 @@ public final class Identities {
         return a;
     }
 
-    /** 现在有效着的登录牌（按 论坛 → Google → 微软 的固定顺序）。 */
+    /** 现在有效着的登录牌（按 论坛 → Google → 酷狗 的固定顺序）。 */
     public static List<String> activeScopes(Context c) {
         List<String> out = new ArrayList<>();
         for (String s : LoginPolicy.SCOPES) {

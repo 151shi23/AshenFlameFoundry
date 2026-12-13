@@ -78,6 +78,10 @@ public final class PlazaLibrary {
         e.downloadedAt = System.currentTimeMillis();
         entries.add(0, e);
         save(ctx, entries);
+        // 创作账本：记一笔资源下载（真实事件）
+        com.mineways.stats.CreationLedger.record(ctx,
+                com.mineways.stats.CreationLedger.K_PLAZA_DL,
+                "下载资源：" + item.title);
     }
 
     public static void remove(Context ctx, String id) {

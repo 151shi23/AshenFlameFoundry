@@ -29,7 +29,6 @@
         android:paddingTop="6dp"
         android:paddingEnd="16dp"
         android:paddingBottom="6dp"
-        android:text="@string/ss_status_loading"
         android:textColor="@color/white"
         android:textSize="12sp" />
 

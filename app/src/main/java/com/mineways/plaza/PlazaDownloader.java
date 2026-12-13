@@ -6,8 +6,14 @@ import com.mineways.blender.Downloader;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
-/** 官方资源下载：只走固定仓库 Release，按 id/release/sha 分目录，复用断点下载器。 */
+/**
+ * 官方资源下载：只走固定仓库 Release，按 id/release/sha 分目录。
+ * 下载时并行探活镜像/直连，再开多条 Range 连接分段拉取（见 {@link Downloader#downloadFast}），
+ * 完成后把文件复制一份到公共「下载」目录（{@link PlazaExport}）。
+ */
 public final class PlazaDownloader {
 
     public interface Progress {
@@ -31,13 +37,32 @@ public final class PlazaDownloader {
         File dst = new File(dir, safeName(item.assetName));
         if (dst.isFile() && dst.length() == item.size
                 && item.sha256.equalsIgnoreCase(sha256(dst))) {
+            PlazaExport.saveOnce(ctx, item, dst);
+            PlazaUsage.touch(ctx, item.id);
             return dst;
         }
         if (dst.isFile()) {
             //noinspection ResultOfMethodCallIgnored
             dst.delete();
         }
-        return Downloader.download(url, dst, item.sha256, progress, cancel);
+        // 设备 / 同 IP 每小时限次（云控 plaza_dl_limit / plaza_dl_window_min）
+        PlazaQuota.acquire(ctx);
+        File out = Downloader.downloadFast(candidates(url), dst, item.size, item.sha256,
+                PlazaFlags.downloadThreads(), progress, cancel);
+        PlazaExport.saveOnce(ctx, item, out);
+        PlazaUsage.touch(ctx, item.id);
+        return out;
+    }
+
+    /** 镜像（国内加速）在前、GitHub 直连兜底；下载与预览共用这一套候选。 */
+    public static String[] candidates(String url) {
+        List<String> out = new ArrayList<>();
+        for (String m : PlazaFlags.downloadMirrors()) {
+            String u = m.contains("{url}") ? m.replace("{url}", url) : m + url;
+            if (PlazaRepo.https(u) && !out.contains(u)) out.add(u);
+        }
+        out.add(url);
+        return out.toArray(new String[0]);
     }
 
     private static String sha256(File f) {

@@ -23,6 +23,110 @@
 	<link rel="stylesheet" href="css/dialogs.css">
 	<style type="text/css" id="theme_css"></style>
 	<style type="text/css" id="theme_thumbnail_css"></style>
+	<!-- MinewaysMobile 补丁 E：默认简体中文。
+	     Blockbench 取语言的顺序是
+	       JSON.parse(localStorage.settings).language.value || navigator.language.replace(/-\w+/,'')
+	     第二条在 Android WebView 里不可靠 —— navigator.language 取决于 WebView 自己的 locale，
+	     不是系统语言，很多机器上直接给 en-US，于是中文系统进来也是英文界面。
+	     这里在 bundle.js 之前（head 内联脚本，早于 body 里的 module）补一个默认值：
+	       只在用户从没设置过语言时写 zh，设过（哪怕是 en）一律保留用户的选择。
+	     语言 id 与 lang/zh.json 的文件名一致，简体就是 zh，繁体是 zh_tw。 -->
+	<script>
+	(function () {
+		// ---- 0. Node path shim（必须在 bundle 之前）----
+		// animated_java 等插件用 esbuild 的 Node 版打包，顶层有 Tn("node:path")；
+		// bundle 里 typeof require 的判断在加载时就定型了，onPageFinished 再注入 window.require 太晚。
+		// 这些插件只用到 path 的纯字符串函数，给最小实现即可，避免「Dynamic require not supported」。
+		if (typeof window.require === 'undefined') {
+			var NP = {
+				basename: function (p, e) {
+					var s = String(p || '').split('\\').pop().split('/').pop() || '';
+					return e && s.endsWith(e) ? s.slice(0, -e.length) : s;
+				},
+				dirname: function (p) {
+					var s = String(p || '').replace(/\\/g, '/'), i = s.lastIndexOf('/');
+					return i < 0 ? '.' : (i === 0 ? '/' : s.slice(0, i));
+				},
+				extname: function (p) {
+					var b = NP.basename(p), i = b.lastIndexOf('.');
+					return i <= 0 ? '' : b.slice(i);
+				},
+				join: function () {
+					return [].slice.call(arguments).filter(function (x) { return x !== '' && x != null; })
+						.join('/').split('/').filter(function (x) { return x !== ''; }).join('/');
+				},
+				resolve: function () { return NP.join.apply(null, arguments); },
+				sep: '/', delimiter: ':',
+				isAbsolute: function (p) { return String(p || '').charAt(0) === '/'; }
+			};
+			// 不能锁死：内核/其它脚本可能要重写 require，锁住会让它们的 defineProperty 抛异常，
+			// 连带整份 bundle 初始化失败。用普通赋值即可。
+			window.require = function (m) { return (m === 'path' || m === 'node:path') ? NP : undefined; };
+		}
+
+		// ---- 1. 从本地文件恢复数据 ----
+		// WebView 的 localStorage 会因为「清除数据」、换 WebView 内核、数据目录变动而整块消失。
+		// 页面侧每次暂停都会把 localStorage 全量镜像到 exports/bb_state.json，
+		// 这里发现 localStorage 是空的就把它读回来。桥是 addJavascriptInterface 注入的同步接口，
+		// head 里就能调；这段又在 bundle 之前跑，所以恢复完内核直接读到恢复后的值，不需要 reload。
+		try {
+			// 判断"要不要恢复"不能只看 length === 0：清数据后页面还没卸载时，
+			// 内核抢在重载前把 settings 又写回去过，length 就不是 0 了。
+			// 以关键键 settings 是否存在为准 —— 它没了就等于状态丢了。
+			var needRestore = false;
+			try {
+				needRestore = !localStorage.getItem('settings');
+			} catch (e) {
+				needRestore = true;
+			}
+			if (needRestore && window.BBAndroid && window.BBAndroid.readFile) {
+				var b64 = window.BBAndroid.readFile('bb_state.json');
+				console.log('[MW] restore probe: raw=' + (b64 ? b64.length : 'null'));
+				if (b64 && b64.indexOf('ERR:') !== 0) {
+					// 不用 escape/unescape（已废弃，个别环境不可靠），直接按 UTF-8 解码
+					var bin = atob(b64);
+					var bytes = new Uint8Array(bin.length);
+					for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+					var saved = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+					var cnt = 0;
+					for (var k in saved) {
+						if (Object.prototype.hasOwnProperty.call(saved, k) && typeof saved[k] === 'string') {
+							localStorage.setItem(k, saved[k]);
+							cnt++;
+						}
+					}
+					console.log('[MW] restore done: ' + cnt + ' keys');
+				}
+			}
+		} catch (e) {
+			console.log('[MW] restore failed: ' + e);
+		}
+
+		// ---- 2. 默认简体中文 ----
+		// Blockbench 取语言的顺序是
+		//   JSON.parse(localStorage.settings).language.value || navigator.language.replace(/-\w+/,'')
+		// 第二条在 Android WebView 里不可靠 —— navigator.language 取决于 WebView 自己的 locale，
+		// 不是系统语言，很多机器上直接给 en-US，于是中文系统进来也是英文界面。
+		// 语言 id 与 lang/zh.json 的文件名一致：简体 zh，繁体 zh_tw。
+		try {
+			var raw = localStorage.getItem('settings');
+			var st = raw ? JSON.parse(raw) : null;
+			if (!st || typeof st !== 'object') st = {};
+			if (!st.language || typeof st.language !== 'object') st.language = {};
+			// 一次性迁移：老版本已经把 language.value 落成 en 的机器，光靠「没有值才写」
+			// 覆盖不到 —— 装上新包还是英文。这里用 mw_lang_v1 记账，只管这一次；
+			// 之后用户自己在设置里改成英文，这个标记已经在，不会再被改回来。
+			if (!localStorage.getItem('mw_lang_v1')) {
+				localStorage.setItem('mw_lang_v1', '1');
+				st.language.value = 'zh';
+				localStorage.setItem('settings', JSON.stringify(st));
+			} else if (!st.language.value) {
+				st.language.value = 'zh';
+				localStorage.setItem('settings', JSON.stringify(st));
+			}
+		} catch (e) {}
+	})();
+	</script>
 </head>
 <body spellcheck="false" class="maximized">
 	<script>
@@ -78,6 +182,9 @@
 	     稍后由内置加载器按官方流程再装载一次（那次才登记进插件列表）。
 	     作用：把导出接管到 Android 文件桥，写入 Download/MinewaysMobile。 -->
 	<script defer src="plugins/mineways_saver/mineways_saver.js"></script>
+	<!-- MinewaysMobile 补丁 D：无损 P3D（Prisma3D 3.0）导出器。
+	     注册为内核的导出格式，导出菜单里选「Prisma3D 3.0（无损 P3D）」即可。 -->
+	<script defer src="plugins/p3d_exporter/p3d_exporter.js"></script>
 
 	<div style="display: none;"></div>
 

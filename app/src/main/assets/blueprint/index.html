@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      禁掉手势缩放：这是应用界面而不是文档，误触双指把整页放大后 WebView 没有
+      「恢复 100%」的入口，用户会卡在放大状态里回不去。3D 视口自己的捏合缩放
+      由 OrbitControls 接管（canvas 上有 touch-action: none），不受这条影响。
+    -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="导入 Java 版建筑文件与基岩结构文件，解码后直接看 3D 预览、尺寸与方块构成。" />
+    <title>蓝图中心</title>
+    <script type="module" crossorigin src="./assets/index-BprJzszP.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-BlPvzeE6.js">
+    <link rel="stylesheet" crossorigin href="./assets/style-C8udylKY.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>

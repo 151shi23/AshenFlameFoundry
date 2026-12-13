@@ -11,9 +11,7 @@
         android:id="@+id/png_toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSurface"
-        app:title="@string/png_title"
-        app:titleTextColor="?attr/colorOnSurface" />
+        android:background="?attr/colorSurface" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -30,7 +28,6 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/png_hint"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
 
@@ -45,18 +42,17 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_png_pick"
+                android:text="@string/png_pick"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:minHeight="46dp"
-                android:text="@string/png_pick" />
+                android:minHeight="46dp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="@string/png_params_label"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -67,7 +63,6 @@
                 android:layout_height="wrap_content"
                 android:hint="@string/png_name_hint"
                 android:inputType="text"
-                android:text="pixel_model"
                 android:textSize="13sp" />
 
             <LinearLayout
@@ -82,24 +77,22 @@
                     android:layout_height="wrap_content"
                     android:hint="@string/png_tol_hint"
                     android:inputType="number"
-                    android:text="12"
                     android:textSize="13sp" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_png_convert"
+                android:text="@string/png_convert"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:minHeight="48dp"
-                android:text="@string/png_convert" />
+                android:minHeight="48dp" />
 
             <TextView
                 android:id="@+id/tv_png_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="@string/png_status_idle"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="12sp" />
 
@@ -111,22 +104,22 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_png_save"
+                android:text="@string/png_save"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:minHeight="46dp"
-                    android:text="@string/png_save" />
+                    android:minHeight="46dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_png_share"
+                android:text="@string/png_share"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:minHeight="46dp"
-                    android:text="@string/png_share" />
+                    android:minHeight="46dp" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

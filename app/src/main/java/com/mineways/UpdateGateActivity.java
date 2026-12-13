@@ -206,6 +206,12 @@ public class UpdateGateActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 桌面图标：12-31 起自动换成 2027 版，1-07 之后自动换回。放在最前面，
+        // 用户从桌面点进来时启动器已经拿到新组件，不会出现图标和内容对不上。
+        try {
+            com.mineways.newyear.IconSwitch.apply(this);
+            com.mineways.newyear.IconSwitch.ensureAlarm(this);
+        } catch (Throwable ignored) {}
         prefs = getSharedPreferences(CACHE_PREFS, MODE_PRIVATE);
         currentVersion = versionName();
         currentApi = Build.VERSION.SDK_INT;

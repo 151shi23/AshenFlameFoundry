@@ -86,7 +86,7 @@ public class WebToolActivity extends AppCompatActivity {
         homeUrl = getIntent() != null ? getIntent().getStringExtra(EXTRA_URL) : null;
         toolTitle = getIntent() != null ? getIntent().getStringExtra(EXTRA_TITLE) : null;
         if (homeUrl == null || homeUrl.length() == 0) {
-            finish();
+            com.mineways.ui.MwSharedView.finish(this);
             return;
         }
         setContentView(buildUi());

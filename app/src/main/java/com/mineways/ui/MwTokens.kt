@@ -1,11 +1,21 @@
 package com.mineways.ui
 
 import android.content.Context
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mineways.cloud.CloudCatalog
 import com.mineways.cloud.UiFlags
+import com.mineways.ui.skin.MwCloudTheme
+import com.mineways.ui.skin.MwSkin
+import com.mineways.ui.skin.MwTheme
 
 /**
  * 界面重构的唯一设计源：颜色、圆角、间距、字号、时长全部从这里出，界面代码里不许再写十六进制色。
@@ -70,51 +80,616 @@ object MwTokens {
     val bgTop = Color(0xFF000000)
 
     /** FLAT 档 / 关玻璃时的兜底面：透明白的深浅阶梯，不是灰色块。 */
-    val surface = Color(0x0DFFFFFF)
     val surfaceHigh = Color(0x14FFFFFF)
     val surfaceTop = Color(0x1FFFFFFF)
 
     /** 玻璃层：只留给「浮在内容之上」的合法用法（dock、页头、弹层），全透明。 */
     val glassFill = Color(0x0AFFFFFF)
     val glassFillStrong = Color(0x14FFFFFF)
-    val glassEdgeTop = Color(0x33FFFFFF)
+
+    /**
+     * 玻璃上边缘那道高光。原来是写死的 0x33FFFFFF —— 主题里给了「边缘亮度」却没有
+     * 落点，等于死参数。现在按 glass_edge（0–100）缩放 alpha，压低后玻璃更"薄"。
+     */
+    val glassEdgeTop: Color
+        get() = Color(0x33FFFFFF).let { it.copy(alpha = it.alpha * glassEdge) }
     val glassEdgeBottom = Color(0x08FFFFFF)
 
-    /** 分隔线：1px 细线，白 10%。 */
-    val hairline = Color(0x1AFFFFFF)
-
-    val textPrimary = Color(0xFFFFFFFF)
-    val textSecondary = Color(0x99FFFFFF)
-    val textTertiary = Color(0x5CFFFFFF)
     val textInverse = Color(0xFF000000)
+
+    // ---------------------------------------------------------------- 用户主题令牌桥
+    //
+    // 「界面与主题」里的 文字主色 / 文字次色 / 三级文字 / 卡片表面 / 分隔线 / 图标着色
+    // 都写到这里。这几支原来是写死的 `val`：界面上给了色板入口，滑了没反应 —— 死参数。
+    // 现在改成「私有可变 + 公开只读」，渲染层读到的就是主题值，一处改、全站跟随。
+    //
+    // 为什么不做成 Compose 的 mutableStateOf：写状态发生在组合期（spec() 里）会触发
+    // 「composition 期间写 state」的告警甚至递归重组。主题变更本来就走
+    // MwSkin.bump() → 页面重建这条路，重建时 spec() 再灌一次就够，不必抢组合期。
+    private var _surface = Color(0x0DFFFFFF)
+    private var _hairline = Color(0x1AFFFFFF)
+    private var _textPrimary = Color(0xFFFFFFFF)
+    private var _textSecondary = Color(0x99FFFFFF)
+    private var _textTertiary = Color(0x5CFFFFFF)
+    private var _accent = Color(0xFFFFFFFF)
+    private var _iconTint = "original"
+    private var _accent2 = Color(0xFFFFFFFF)
+    private var _gradAngle = 90
+    private var _glassTint = "neutral"
+    private var _okFree = Color(0xFF4FBF7B)
+    private var _paidBlue = Color(0xFF59A8FF)
+    private var _limitAmber = Color(0xFFE09551)
+    private var _spacing = 100
+    private var _gutter = 16
+    private var _panelPad = 14
+    private var _lineScale = 100
+    private var _letterScale = 0
+    private var _animEnter = "rise"
+    private var _iconRadius = 12
+    private var _iconAlpha = 10
+    private var _rowHeight = 64
+    private var _cardGap = 14
+    private var _titleSize = 145
+    private var _subSize = 120
+    // ---- 第三批（2026-11-28）----
+    private var _quickCols = 4
+    private var _gridCols = 2
+    private var _cornerStyle = "round"
+    private var _cardBorder = 1
+    private var _iconShape = "round"
+    private var _iconSize = 22
+    private var _topbarAlign = "left"
+    private var _pressScale = 28
+    private var _animDuration = 240
+    private var _animStagger = 45
+    private var _bgVignette = 0
+    private var _bgNoise = 0
+    private var _glassEdge = 100
+    private var _titleWeight = "inherit"
+    private var _showSub = true
+    private var _titleFamily: FontFamily? = null
+    private var _bodyFamily: FontFamily? = null
+    private var _iconColor = 0
+    private var _searchHeight = 48
+    private var _badgeFilled = "auto"
+    private var _cardRadius = 14
+    private var _searchStyle = "pill"
+    private var _dividerStyle = "line"
+    private var _sectionBarStyle = "bar"
+    private var _cardIconSide = "left"
+    private var _showArrow = true
+    private var _showDividers = true
+    private var _showPanelHeader = true
+    private var _quickLabelLines = 1
+    private var _cardTitleAlign = "left"
+    private var _panelGap = 10
+    private var _topbarFade = 45
+    private var _categoryCols = 2
+    private var _glassQuality = "auto"
+    private var _glassChroma = true
+    private var _glassShadow = 100
+    private var _panelTint = 0
+    private var _panelTintAlpha = 0
+    private var _flowPeak = 100
+    private var _gyroStrength = 100
+    private var _pressDim = 86
+    private var _animEasing = "standard"
+    private var _vignetteRadius = 100
+    private var _noiseScale = 1
+    private var _imageMaxPx = 2560
+    private var _snowDensity = 100
+    // ---- 第五批（2026-11-29）：卡片 / 导航 / 顶栏 / 布局 ----
+    private var _cardMinHeight = 116
+    private var _cardPress = 7
+    private var _dividerInset = 64
+    private var _cardSubLines = 1
+    private var _cardArrowSize = 11
+    private var _cardArrowAlpha = 28
+    private var _badgeScale = 100
+    private var _navIndicator = "glass"
+    private var _navDim = 36
+    private var _navHairline = false
+    private var _navGlassBlur = 6
+    private var _navGlassLens = 38
+    private var _topbarActions = "more"
+    private var _topbarBgAlpha = 74
+    private var _searchIcon = true
+    private var _searchHint = ""
+    private var _contentWidth = "full"
+    private var _listTopGap = 0
+    private var _bgZoom = 100
+    private var _animTransition = true
+    private var _animTransitionMs = 320
+    private var _tabAccent0 = 0
+    private var _tabAccent1 = 0
+    private var _tabAccent2 = 0
+    private var _tabAccent3 = 0
+    // ---- 第六批（2026-11-29）：首页动效深度优化 ----
+    private var _rollThreshold = 420
+    private var _rollDistance = 22
+    private var _rollScale = 25
+    private var _scrollParallax = 30
+    private var _pressHighlight = true
+    private var _enterOvershoot = 40
+    private var _ambientFps = 60
+    private var _categoryFloat = false
+    private var _enterRowStagger = 25
+    /** 全局动效幅度：所有弹簧刚度 / 插值时长共用（以前只作用于入场）。 */
+    private var _motionScale = 100
+
+    /**
+     * 主题代数。每 [applyTheme] 一次 +1。
+     *
+     * 给那些「把颜色烘进常量」的地方用（[MwType] 的 TextStyle 就是典型）：它们不能在
+     * object 初始化时把颜色定死，否则改主题后字色永远停在第一次读到的那一版。
+     */
+    private var _stamp = 0
+
+    val themeStamp: Int get() = _stamp
+
+    /** FLAT 档 / 关玻璃时的卡片表面。 */
+    val surface: Color get() = _surface
+
+    /** 分隔线：1px 细线，默认白 10%。 */
+    val hairline: Color get() = _hairline
+
+    val textPrimary: Color get() = _textPrimary
+    val textSecondary: Color get() = _textSecondary
+    val textTertiary: Color get() = _textTertiary
+
+    /**
+     * 图标着色策略（主题 icon_tint）：
+     *  · original —— 尊重调用点传进来的 tint（默认，各处的语义色不被打乱）
+     *  · text     —— 一律跟随文字主色，整屏图标变成一个色系
+     *  · accent   —— 一律跟随强调色（节日主题下会自动变成那支蓝）
+     */
+    fun tintFor(requested: Color): Color {
+        // 自选色优先级最高：设了就整站图标一个色，不管 icon_tint 选的什么。
+        if (_iconColor != 0) {
+            return Color(_iconColor)
+        }
+        return when (_iconTint) {
+            "text" -> _textPrimary
+            "accent" -> _accent
+            else -> requested
+        }
+    }
+
+    /** 把用户主题灌进令牌。每次 [spec] 建页调一次，幂等且极便宜。 */
+    @JvmStatic
+    fun applyTheme(t: MwTheme) {
+        _surface = Color(t.surface)
+        _hairline = Color(t.hairline)
+        _textPrimary = Color(t.textPrimary)
+        _textSecondary = Color(t.textSecondary)
+        _textTertiary = Color(t.textTertiary)
+        _accent = Color(t.accent)
+        _iconTint = t.iconTint
+        _accent2 = Color(t.accent2)
+        _gradAngle = t.gradAngle
+        _glassTint = t.glassTint
+        _okFree = Color(t.okFree)
+        _paidBlue = Color(t.paidBlue)
+        _limitAmber = Color(t.limitAmber)
+        _spacing = t.spacing.coerceIn(80, 120)
+        _gutter = t.gutter.coerceIn(12, 28)
+        _panelPad = t.panelPad.coerceIn(8, 20)
+        _lineScale = t.lineScale.coerceIn(90, 140)
+        _letterScale = t.letterScale.coerceIn(-2, 6)
+        _animEnter = t.animEnter
+        _iconRadius = t.iconRadius
+        _iconAlpha = t.iconAlpha
+        _rowHeight = t.rowHeight
+        _cardGap = t.cardGap
+        _titleSize = t.titleSize
+        _subSize = t.subSize
+        _quickCols = t.quickCols.coerceIn(3, 5)
+        _gridCols = t.gridCols.coerceIn(2, 3)
+        _cornerStyle = t.cornerStyle
+        _cardBorder = t.cardBorder.coerceIn(0, 3)
+        _iconShape = t.iconShape
+        _iconSize = t.iconSize.coerceIn(16, 30)
+        _topbarAlign = t.topbarAlign
+        _pressScale = t.pressScale.coerceIn(0, 80)
+        _animDuration = t.animDuration.coerceIn(100, 600)
+        _animStagger = t.animStagger.coerceIn(0, 90)
+        _bgVignette = t.bgVignette.coerceIn(0, 100)
+        _bgNoise = t.bgNoise.coerceIn(0, 30)
+        _glassEdge = t.glassEdge.coerceIn(0, 100)
+        _titleWeight = t.titleWeight
+        _showSub = t.showSub
+        _iconColor = t.iconColor
+        _searchHeight = t.searchHeight.coerceIn(40, 56)
+        _badgeFilled = t.badgeFilled
+        _cardRadius = t.cardRadius.coerceIn(0, 28)
+        _searchStyle = t.searchStyle
+        _dividerStyle = t.dividerStyle
+        _sectionBarStyle = t.sectionBarStyle
+        _cardIconSide = t.cardIconSide
+        _showArrow = t.showArrow
+        _showDividers = t.showDividers
+        _showPanelHeader = t.showPanelHeader
+        _quickLabelLines = t.quickLabelLines.coerceIn(1, 2)
+        _cardTitleAlign = t.cardTitleAlign
+        _panelGap = t.panelGap.coerceIn(4, 24)
+        _topbarFade = t.topbarFade.coerceIn(0, 100)
+        _categoryCols = t.categoryCols.coerceIn(1, 2)
+        _glassQuality = t.glassQuality
+        _glassChroma = t.glassChroma
+        _glassShadow = t.glassShadow.coerceIn(0, 100)
+        _panelTint = t.panelTint
+        _panelTintAlpha = t.panelTintAlpha.coerceIn(0, 30)
+        _flowPeak = t.flowPeak.coerceIn(0, 150)
+        _gyroStrength = t.gyroStrength.coerceIn(0, 150)
+        _pressDim = t.pressDim.coerceIn(50, 100)
+        _animEasing = t.animEasing
+        _vignetteRadius = t.vignetteRadius.coerceIn(60, 160)
+        _noiseScale = t.noiseScale.coerceIn(1, 4)
+        _imageMaxPx = t.imageMaxPx.coerceIn(1280, 2560)
+        _snowDensity = t.snowDensity.coerceIn(0, 200)
+        _cardMinHeight = t.cardMinHeight.coerceIn(88, 160)
+        _cardPress = t.cardPress.coerceIn(0, 20)
+        _dividerInset = t.dividerInset.coerceIn(0, 96)
+        _cardSubLines = t.cardSubLines.coerceIn(1, 2)
+        _cardArrowSize = t.cardArrowSize.coerceIn(8, 16)
+        _cardArrowAlpha = t.cardArrowAlpha.coerceIn(20, 60)
+        _badgeScale = t.badgeScale.coerceIn(80, 130)
+        _navIndicator = t.navIndicator
+        _navDim = t.navDim.coerceIn(30, 100)
+        _navHairline = t.navHairline
+        _navGlassBlur = t.navGlassBlur.coerceIn(0, 16)
+        _navGlassLens = t.navGlassLens.coerceIn(0, 48)
+        _topbarActions = t.topbarActions
+        _topbarBgAlpha = t.topbarBgAlpha.coerceIn(40, 100)
+        _searchIcon = t.searchIcon
+        _searchHint = t.searchHint.take(24)
+        _contentWidth = t.contentWidth
+        _listTopGap = t.listTopGap.coerceIn(0, 32)
+        _bgZoom = t.bgZoom.coerceIn(100, 150)
+        _animTransition = t.animTransition
+        _animTransitionMs = t.animTransitionMs.coerceIn(200, 600)
+        _tabAccent0 = t.tabAccent0
+        _tabAccent1 = t.tabAccent1
+        _tabAccent2 = t.tabAccent2
+        _tabAccent3 = t.tabAccent3
+        _rollThreshold = t.rollThreshold.coerceIn(200, 800)
+        _rollDistance = t.rollDistance.coerceIn(8, 40)
+        _rollScale = t.rollScale.coerceIn(0, 60)
+        _scrollParallax = t.scrollParallax.coerceIn(0, 100)
+        _pressHighlight = t.pressHighlight
+        _enterOvershoot = t.enterOvershoot.coerceIn(0, 100)
+        _ambientFps = t.ambientFps
+        _categoryFloat = t.categoryFloat
+        _enterRowStagger = t.enterRowStagger.coerceIn(0, 80)
+        _motionScale = t.motionScale.coerceIn(50, 150)
+        _stamp++
+    }
+
+    /**
+     * 标题字体（与正文分开）。
+     *
+     * <p>字体是 Compose 类型，主题层只存文件名，解析要 Context —— 由 [MwHost] 在
+     * 建 Compose 树时灌进来。传 null = 标题跟正文同一支（默认）。
+     * 改这一项要 bump 代数，否则 [MwType] 那六个缓存样式不会重建。
+     */
+    @JvmStatic
+    fun setTitleFamily(f: FontFamily?) {
+        if (_titleFamily == f) {
+            return
+        }
+        _titleFamily = f
+        _stamp++
+    }
+
+    val titleFamily: FontFamily? get() = _titleFamily
+
+    /**
+     * 正文字体。和标题分开两条，才能做到「标题一支、正文另一支」。
+     *
+     * <p>为什么不由 LocalTextStyle 统一给：界面里几乎所有文字都走 [MwType] 的
+     * TextStyle（BasicText 不吃 LocalTextStyle），只塞 CompositionLocal 等于没设。
+     */
+    @JvmStatic
+    fun setBodyFamily(f: FontFamily?) {
+        if (_bodyFamily == f) {
+            return
+        }
+        _bodyFamily = f
+        _stamp++
+    }
+
+    val bodyFamily: FontFamily? get() = _bodyFamily
+
+    // ---------------------------------------------------------------- 形状（主题 corner_style / icon_shape）
+
+    /**
+     * 面板 / 卡片形状。圆角数值仍由主题 radius 决定，风格只改"怎么圆"：
+     *  · round    —— 四角同半径（默认）
+     *  · pill     —— 胶囊，短边一半（按钮/搜索框以外的地方会显得很软）
+     *  · squircle —— 对角不等半径，接近 iOS 连续曲率的手感
+     *  · flat     —— 半径压到 35%，接近直角
+     */
+    fun shape(radius: Dp): RoundedCornerShape = when (_cornerStyle) {
+        "pill" -> RoundedCornerShape(percent = 50)
+        "flat" -> RoundedCornerShape((radius.value * 0.35f).dp)
+        "squircle" -> RoundedCornerShape(
+                topStart = (radius.value * 1.30f).dp,
+                topEnd = (radius.value * 0.70f).dp,
+                bottomEnd = (radius.value * 1.30f).dp,
+                bottomStart = (radius.value * 0.70f).dp)
+        else -> RoundedCornerShape(radius)
+    }
+
+    /** 图标底托形状：round 圆角方 / circle 正圆 / squircle 连续曲率。 */
+    fun iconShape(size: Dp): Shape = when (_iconShape) {
+        "circle" -> CircleShape
+        "squircle" -> RoundedCornerShape(size.value * 0.34f)
+        else -> RoundedCornerShape(_iconRadius.dp)
+    }
+
+    /** 描边宽度（dp）。0 = 不画描边。 */
+    val cardBorder: Dp get() = _cardBorder.dp
+
+    val quickCols: Int get() = _quickCols
+    val searchHeight: Dp get() = _searchHeight.dp
+    val cardRadius: Dp get() = _cardRadius.dp
+
+    // ---------------------------------------------------------------- 第四批令牌
+
+    /** 搜索框形状：pill 胶囊 / round 圆角方 / flat 近直角。 */
+    fun searchShape(radius: Dp = 16.dp): Shape = when (_searchStyle) {
+        "round" -> RoundedCornerShape(radius)
+        "flat" -> RoundedCornerShape(4.dp)
+        else -> CircleShape
+    }
+
+    val dividerStyle: String get() = _dividerStyle
+    val sectionBarStyle: String get() = _sectionBarStyle
+
+    /** 图标是否在右侧（工具行）。 */
+    val iconOnRight: Boolean get() = _cardIconSide == "right"
+    val showArrow: Boolean get() = _showArrow
+    val showDividers: Boolean get() = _showDividers && _dividerStyle != "none"
+    val showPanelHeader: Boolean get() = _showPanelHeader
+    val quickLabelLines: Int get() = _quickLabelLines
+    val titleCenter: Boolean get() = _cardTitleAlign == "center"
+    val panelGap: Dp get() = _panelGap.dp
+    val categoryCols: Int get() = _categoryCols
+
+    /** 顶栏滚动淡出的幅度系数（0 = 完全不动）。 */
+    val topbarFade: Float get() = _topbarFade / 100f
+
+    /** 玻璃质量覆盖：返回 "full" / "lite" / null（null = 按调用点/档位）。 */
+    val glassQualityOverride: String? get() = when (_glassQuality) {
+        "full" -> "full"
+        "lite" -> "lite"
+        else -> null
+    }
+
+    val glassChroma: Boolean get() = _glassChroma
+    val glassShadow: Float get() = _glassShadow / 100f
+
+    /** 玻璃染色：没设色或强度为 0 时返回 Unspecified，调用点照旧。 */
+    val panelTint: Color
+        get() = if (_panelTint == 0 || _panelTintAlpha == 0) {
+            Color.Unspecified
+        } else {
+            Color(_panelTint).copy(alpha = _panelTintAlpha / 100f)
+        }
+
+    val gyroScale: Float get() = _gyroStrength / 100f
+
+    /** 按压变暗下限（1 = 不暗）。 */
+    val pressDimTarget: Float get() = _pressDim / 100f
+
+    val animEasing: String get() = _animEasing
+
+    /** 暗角范围系数（越大压得越靠中间）。 */
+    val vignetteScale: Float get() = _vignetteRadius / 100f
+
+    /** 颗粒大小倍数。 */
+    val noiseScale: Float get() = _noiseScale.toFloat()
+
+    /** 背景图解码上限（px）。 */
+    val imageMaxPx: Int get() = _imageMaxPx
+
+    /** 落雪密度系数。 */
+    val snowScale: Float get() = _snowDensity / 100f
+
+    /** 徽标是否实心：null = 交给调用点（auto）。 */
+    val badgeFilled: Boolean? get() = when (_badgeFilled) {
+        "filled" -> true
+        "outline" -> false
+        else -> null
+    }
+    val gridCols: Int get() = _gridCols
+    val iconSize: Int get() = _iconSize
+    val topbarAlign: String get() = _topbarAlign
+    val showSub: Boolean get() = _showSub
+
+    /** 按压缩放：返回 1 - v/1000。0 = 不缩放（只保留变暗）。 */
+    val pressScaleTarget: Float get() = 1f - _pressScale / 1000f
+
+    val animDuration: Int get() = _animDuration
+    val animStagger: Int get() = _animStagger
+
+    /** 背景暗角 / 颗粒强度（0–1），给背景绘制层用。 */
+    val bgVignette: Float get() = _bgVignette / 100f
+    val bgNoise: Float get() = _bgNoise / 100f
+
+    /** 玻璃边缘亮度系数（0–1）。 */
+    val glassEdge: Float get() = _glassEdge / 100f
+
+    /** 标题字重：inherit 时返回 null，交给调用点继承。 */
+    val titleWeight: FontWeight? get() = when (_titleWeight) {
+        "normal" -> FontWeight.Normal
+        "medium" -> FontWeight.Medium
+        "bold" -> FontWeight.Bold
+        else -> null
+    }
 
     /** 强调色出厂值 = 白（光本身的颜色）；ui_accent 可覆盖成任意一支。 */
     val accentDefault = Color(0xFFFFFFFF)
     val accentSoft = Color(0x1AFFFFFF)
-    val onAccent = Color(0xFF000000)
 
-    /** 档位与状态：免费绿 / 白名单蓝 / 限制橙 / 停用红，全站只用这四个语义色，只出现在小徽标。 */
-    val okFree = Color(0xFF4FBF7B)
-    val paidBlue = Color(0xFF59A8FF)
-    val limitAmber = Color(0xFFE09551)
+    /** 强调色第二色（渐变末端）。 */
+    val accent2: Color get() = _accent2
+
+    /**
+     * 强调渐变画刷。角度按 0=右 / 45=右下 / 90=下 / 135=左下 解释。
+     *
+     * 为什么不用 `Brush.linearGradient(colors)` 的默认方向：Compose 默认从左上到右下，
+     * 而设计上"90=从上到下"是竖切，两者差 45°，所以这里显式算端点。
+     */
+    fun accentBrush(widthPx: Float = 320f, heightPx: Float = 120f): Brush {
+        val a = Math.toRadians(_gradAngle.toDouble())
+        val cx = widthPx / 2f
+        val cy = heightPx / 2f
+        val dx = (Math.cos(a) * widthPx / 2f).toFloat()
+        val dy = (Math.sin(a) * heightPx / 2f).toFloat()
+        return Brush.linearGradient(
+                colors = listOf(_accent, _accent2),
+                start = androidx.compose.ui.geometry.Offset(cx - dx, cy - dy),
+                end = androidx.compose.ui.geometry.Offset(cx + dx, cy + dy))
+    }
+
+    /**
+     * 玻璃色调：在纯白玻璃上叠一层极淡的色，冷偏蓝、暖偏琥珀。
+     * 幅度只有 4% —— 再高就不是"色调"而是"染色"，会跟背景照片打架。
+     */
+    fun glassTintColor(): Color = when (_glassTint) {
+        "cool" -> Color(0xFF9EC8FF)
+        "warm" -> Color(0xFFFFD9A8)
+        else -> Color.Transparent
+    }
+
+    /**
+     * 压在某个实心色块上的文字色：按相对亮度选黑或白。
+     *
+     * <p>不能写死黑或白 —— 强调色可能来自云控 `ui_accent`，也可能是 2027 主题的蓝，
+     * 任何一支都可能让「白字压白底」或「黑字压蓝底」变得看不清。
+     */
+    fun onColorFor(c: Color): Color {
+        val lum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+        return if (lum > 0.55f) Color(0xFF000000) else Color(0xFFFFFFFF)
+    }
+
+    /**
+     * 档位与状态：免费绿 / 白名单蓝 / 限制橙 / 停用红。
+     * 前三支现在可以在「界面与主题 → 语义色」里改；停用红保持写死（危险色不该被调浅）。
+     */
+    val okFree: Color get() = _okFree
+    val paidBlue: Color get() = _paidBlue
+    val limitAmber: Color get() = _limitAmber
     val danger = Color(0xFFE07B7B)
 
-    /** 页面底流光的峰值透明度（主带 / 副带）。玻璃里再叠一份，所以底上不能太亮。 */
-    const val flowPeak = 0.13f
-    const val flowPeak2 = 0.07f
+    /**
+     * 页面底流光的峰值透明度（主带 / 副带）。玻璃里再叠一份，所以底上不能太亮。
+     *
+     * <p>原来这两个是 const —— 主题里给了「流光强度」也没地方落。现在按
+     * `flow_peak`（0–150）缩放，0 就是完全没有流光。
+     */
+    val flowPeak: Float get() = 0.13f * (_flowPeak / 100f)
+    val flowPeak2: Float get() = 0.07f * (_flowPeak / 100f)
 
     // ---------------------------------------------------------------- 尺寸（8dp 栅格）
 
-    val gutter = 16.dp            // 页面左右留白
-    val gapXs = 4.dp
-    val gapSm = 8.dp
-    val gapMd = 12.dp
-    val gapLg = 16.dp
-    val gapXl = 24.dp
-    val gapXxl = 32.dp
+    /**
+     * 间距全部走「主题留白 × 间距密度」：
+     *  · gutter（12–28dp）决定左右留白的绝对值；
+     *  · spacing（80–120%）再统一缩放一遍，让紧凑/宽松能一把推。
+     * 用 getter 而不是常量，是因为它们在每次建页时都可能变。
+     */
+    private fun scaled(dp: Int): Dp = (dp * _spacing / 100f).dp
+
+    val gutter: Dp get() = scaled(_gutter)
+    val gapXs: Dp get() = scaled(4)
+    val gapSm: Dp get() = scaled(8)
+    val gapMd: Dp get() = scaled(12)
+    val gapLg: Dp get() = scaled(16)
+    val gapXl: Dp get() = scaled(24)
+    val gapXxl: Dp get() = scaled(32)
+
+    /** 玻璃面板内容内边距。 */
+    val panelPad: Dp get() = scaled(_panelPad)
+
+    /** 行高倍数（90–140）与字间距（0.1sp 为单位），给 [MwType] 用。 */
+    val lineScale: Int get() = _lineScale
+    val letterScale: Int get() = _letterScale
+
+    /** 入场形态：rise 上浮 / fade 纯淡入 / zoom 缩放淡入。 */
+    val animEnter: String get() = _animEnter
+
+    /** 卡片与图标细调，渲染层直接读这里，避免给每个调用点加参数。 */
+    val iconRadius: Int get() = _iconRadius
+    val iconAlpha: Int get() = _iconAlpha
+    val rowHeight: Int get() = _rowHeight
+    val cardGap: Int get() = _cardGap
+    val titleSize: Int get() = _titleSize
+    val subSize: Int get() = _subSize
+
+    // ---- 第五批（2026-11-29）：卡片 / 导航 / 顶栏 / 布局 ----
+    /** 卡片按下时叠的白底强度（0–0.2）。 */
+    val cardPress: Float get() = _cardPress / 100f
+    val dividerInset: Dp get() = _dividerInset.dp
+    val cardSubLines: Int get() = _cardSubLines
+    val cardArrowSize: Dp get() = _cardArrowSize.dp
+    val cardArrowAlpha: Float get() = _cardArrowAlpha / 100f
+    val badgeScale: Float get() = _badgeScale / 100f
+    val navIndicator: String get() = _navIndicator
+    val navDim: Float get() = _navDim / 100f
+    val navHairline: Boolean get() = _navHairline
+    val navGlassBlur: Dp get() = _navGlassBlur.dp
+    val navGlassLens: Dp get() = _navGlassLens.dp
+    val topbarActions: String get() = _topbarActions
+    val topbarBgAlpha: Float get() = _topbarBgAlpha / 100f
+    val searchIcon: Boolean get() = _searchIcon
+    val searchHint: String get() = _searchHint
+
+    /** 内容最大宽度；null = 全宽（手机默认）。 */
+    val contentWidth: Dp? get() = when (_contentWidth) {
+        "720" -> 720.dp
+        "840" -> 840.dp
+        else -> null
+    }
+    val listTopGap: Dp get() = _listTopGap.dp
+    val bgZoom: Float get() = _bgZoom / 100f
+    val animTransition: Boolean get() = _animTransition
+    val animTransitionMs: Int get() = _animTransitionMs
+
+    // ---- 第六批：首页动效 ----
+    val rollThresholdPx: Float get() = _rollThreshold.toFloat()
+    val rollDistancePx: Float get() = _rollDistance.toFloat()
+    /** 千分之一：25 = 每帧最多缩 2.5%。 */
+    val rollScaleTarget: Float get() = _rollScale / 1000f
+    /** 差速系数：0 = 同速；100 = 背景 12% / 卡片 4%。 */
+    val parallaxBg: Float get() = _scrollParallax / 100f * 0.12f
+    val parallaxCard: Float get() = _scrollParallax / 100f * 0.04f
+    val pressHighlight: Boolean get() = _pressHighlight
+    /** 入场弹簧阻尼：1.0 不过冲；0 → 0.5 明显回弹。 */
+    val enterDamping: Float get() = 1f - (_enterOvershoot.coerceIn(0, 100) / 200f)
+    val ambientFps: Int get() = if (_ambientFps == 30) 30 else 60
+    val categoryFloat: Boolean get() = _categoryFloat
+    /** 组内逐行入场错峰（ms）。 */
+    val enterRowStagger: Int get() = _enterRowStagger
+    /** 全局动效幅度系数（0.5–1.5）：弹簧刚度、插值时长、轮播间隔都乘它。 */
+    val motionScaleK: Float get() = _motionScale / 100f
+
+    /** 每个页签的独立强调色；未设（0）返回 null = 跟随全局强调色。 */
+    fun tabAccent(index: Int): Color? {
+        val v = when (index) {
+            0 -> _tabAccent0
+            1 -> _tabAccent1
+            2 -> _tabAccent2
+            3 -> _tabAccent3
+            else -> 0
+        }
+        return if (v == 0) null else Color(v)
+    }
 
     val rowMinHeight = 56.dp      // 列表行最小高（命中区一定 ≥48dp）
-    val cardMinHeight = 116.dp    // 网格卡最小高
+    /** 网格卡最小高：主题可调 88–160dp。 */
+    val cardMinHeight: Dp get() = _cardMinHeight.dp
     val iconTile = 40.dp          // 图标底托（squircle）
     val iconGlyph = 22.dp
     val heroHeight = 168.dp       // 首页沉浸头图区
@@ -137,7 +712,7 @@ object MwTokens {
      * 每次建页面读一次就够（门面是内存里的最终状态，不便宜到可以随便轮询）。
      * `legacy` 判定也在这里，界面宿主只问这一个对象。
      */
-    class Spec(
+    data class Spec(
             val accent: Color,
             val radius: Dp,
             val glass: Boolean,
@@ -151,6 +726,11 @@ object MwTokens {
             val legacyHome: Boolean,
             /** 云控里到底有没有动过这些值 —— 状态面板要说清是出厂还是下发。 */
             val fromCloud: Boolean,
+            /**
+             * 2027 新年主题是否生效（12-31 ~ 01-07 自动开，可调试强制）。
+             * 首页据此画落雪，[accent] 与流光色也已由它决定。
+             */
+            val festival: Boolean = false,
             // ---- 界面控件显隐（ui_show_* / ui_hide）与说明文字（ui_hide_desc / ui_desc_*）----
             val showTopBar: Boolean = true,
             val showSearch: Boolean = true,
@@ -166,6 +746,10 @@ object MwTokens {
             val descFooter: String = "",
             val descAbout: String = "",
             val descVisible: Boolean = true,
+            /** 合并后的用户主题。云端显式值已经在这里压过用户值。 */
+            val theme: MwTheme = MwSkin.factory(),
+            /** 云控/节日/出厂基线；主题不在某个页签生效时回落到它。 */
+            val baseTheme: MwTheme = MwSkin.factory(),
     )
 
     fun spec(context: Context): Spec {
@@ -186,8 +770,55 @@ object MwTokens {
          * 这里改的是**同一份 Spec**，所以 Compose 与 View 两条路自动一致 ——
          * 如果只在其中一处判断，就会出现"顶栏还是玻璃、面板已经变平"那种半截效果。
          */
-        var blur = parseDpRange(blurRaw, 2.dp, 0, 24)
-        var refract = parseDpRange(refractRaw, 32.dp, 0, 48)
+        // 用户主题先合并，云端显式值由 MwSkin.resolve 压在最上面。
+        val cloudTheme = MwCloudTheme(
+                accent = parseColor(accentRaw)?.toArgb(),
+                radius = parseDp(radiusRaw)?.value?.toInt(),
+                glass = if (glassRaw.isBlank()) null else !"0".equals(glassRaw),
+                motion = if (motionRaw.isBlank()) null else !"0".equals(motionRaw),
+                flow = if (flowRaw.isBlank()) null else !"0".equals(flowRaw),
+                blur = if (blurRaw.isBlank()) null else parseDpRange(blurRaw, 2.dp, 0, 24).value.toInt(),
+                refract = if (refractRaw.isBlank()) null else parseDpRange(refractRaw, 32.dp, 0, 48).value.toInt(),
+        )
+        var theme = MwSkin.resolve(context, cloudTheme)
+        val userAccentSet = try {
+            MwSkin.allowed(context) && !MwSkin.locked(context, "accent") &&
+                    MwSkin.raw(context).has("accent")
+        } catch (t: Throwable) {
+            false
+        }
+        // 2027 新年主题：云控显式 > 节日窗口 > 用户显式 > 出厂。
+        // 节日窗口内让新年主题接管强调色，但用户主题文件一行不改；窗口结束自动回用户色。
+        val festival = try {
+            // 走 MwFestival 而不是直接读 FestivalTheme：前者顺带订阅主题切换，切了会重组
+            MwFestival.active
+        } catch (t: Throwable) {
+            false
+        }
+        try {
+            // 自动保存用户主题快照；节日结束后只清理快照，不覆盖用户后来的修改。
+            MwSkin.onFestival(context, festival)
+        } catch (t: Throwable) {
+        }
+        val accentColor = parseColor(accentRaw)
+                ?: if (festival) Color(com.mineways.newyear.FestivalTheme.accent())
+                else if (userAccentSet) Color(theme.accent)
+                else Color(com.mineways.newyear.FestivalTheme.accent())
+        theme = theme.copy(accent = accentColor.toArgb())
+        /*
+         * 强调二色也要跟着节日走。之前只接管了 accent，accent2 还留着用户配的颜色，
+         * 节日窗口里主按钮/预览条就成了「新年蓝 → 用户白」这种缝合渐变。
+         * 优先级与 accent 一致：云控显式 > 节日 > 用户 > 出厂。
+         * 云控目前没有 ui_accent2 键，所以这里只需判断"节日接管了 accent"。
+         */
+        // 只在节日真正接管了 accent 时改 accent2；用户主题文件一行都不写，
+        // 所以窗口一结束，accent 与 accent2 会一起回到用户自己的配色。
+        if (festival && parseColor(accentRaw) == null) {
+            theme = theme.copy(accent2 = com.mineways.newyear.FestivalTheme.accent2())
+        }
+
+        var blur = theme.blur.dp
+        var refract = theme.refract.dp
         val capBlur = com.mineways.GlassPolicy.blurCapDp()
         if (capBlur >= 0 && blur > capBlur.dp) {
             blur = capBlur.dp
@@ -196,30 +827,55 @@ object MwTokens {
         if (capRefract >= 0 && refract > capRefract.dp) {
             refract = capRefract.dp
         }
+        theme = theme.copy(blur = blur.value.toInt(), refract = refract.value.toInt())
+        // 基线：只有云控显式值 + 节日强调色 + 出厂值，不含用户主题。
+        val factoryTheme = MwSkin.factory()
+        val baseTheme = factoryTheme.copy(
+                accent = accentColor.toArgb(),
+                radius = cloudTheme.radius ?: factoryTheme.radius,
+                glass = cloudTheme.glass ?: factoryTheme.glass,
+                motion = cloudTheme.motion ?: factoryTheme.motion,
+                flow = cloudTheme.flow ?: factoryTheme.flow,
+                blur = (cloudTheme.blur ?: factoryTheme.blur).coerceAtMost(blur.value.toInt()),
+                refract = (cloudTheme.refract ?: factoryTheme.refract)
+                        .coerceAtMost(refract.value.toInt()),
+        )
+        // 流光带与强调色同源。改这一处，Compose 背板 / 原生页底流光 / 玻璃折射一起跟随；
+        // 若只在调用点传参，漏一处就会「背景是蓝的、折射还是白的」。
+        try {
+            MwFlow.setTint(com.mineways.newyear.FestivalTheme.flowTint())
+        } catch (t: Throwable) {
+        }
+        // 用户主题的色板先落到令牌上，再建 Spec —— 页面里所有 MwTokens.xxx 都跟着变。
+        applyTheme(theme)
         return Spec(
-                accent = parseColor(accentRaw) ?: accentDefault,
-                radius = parseDp(radiusRaw) ?: 20.dp,
-                glass = com.mineways.GlassPolicy.glassOn(context, !"0".equals(glassRaw)),
-                motion = !"0".equals(motionRaw) && !com.mineways.GlassPolicy.dropMotion(),
-                flow = !"0".equals(flowRaw) && !com.mineways.GlassPolicy.dropFlow(),
+                accent = accentColor,
+                radius = theme.radius.dp,
+                glass = com.mineways.GlassPolicy.glassOn(context, theme.glass),
+                motion = theme.motion && !com.mineways.GlassPolicy.dropMotion(),
+                flow = theme.flow && !com.mineways.GlassPolicy.dropFlow(),
                 blurDp = blur,
                 refractDp = refract,
                 legacyHome = "legacy".equals(home, ignoreCase = true),
                 fromCloud = cloud,
-                showTopBar = UiFlags.show(UiFlags.TOPBAR),
-                showSearch = UiFlags.show(UiFlags.SEARCH),
-                showAi = UiFlags.show(UiFlags.AI),
-                showQuick = UiFlags.show(UiFlags.QUICK),
-                showCats = UiFlags.show(UiFlags.CATS),
-                showIntro = UiFlags.show(UiFlags.INTRO),
-                showFooter = UiFlags.show(UiFlags.FOOTER),
-                showStory = UiFlags.show(UiFlags.STORY),
-                showVideo = UiFlags.show(UiFlags.VIDEO),
+                festival = festival,
+                // 云控仍可强制隐藏；用户侧只能再关掉，不能越过云控打开。
+                showTopBar = UiFlags.show(UiFlags.TOPBAR) && theme.showTopBar,
+                showSearch = UiFlags.show(UiFlags.SEARCH) && theme.showSearch,
+                showAi = UiFlags.show(UiFlags.AI) && theme.showAi,
+                showQuick = UiFlags.show(UiFlags.QUICK) && theme.showQuick,
+                showCats = UiFlags.show(UiFlags.CATS) && theme.showCats,
+                showIntro = UiFlags.show(UiFlags.INTRO) && theme.showIntro,
+                showFooter = UiFlags.show(UiFlags.FOOTER) && theme.showFooter,
+                showStory = UiFlags.show(UiFlags.STORY) && theme.showStory,
+                showVideo = UiFlags.show(UiFlags.VIDEO) && theme.showVideo,
                 showEmpty = UiFlags.show(UiFlags.EMPTY),
                 descIntro = UiFlags.desc(UiFlags.INTRO, ""),
                 descFooter = UiFlags.desc(UiFlags.FOOTER, ""),
                 descAbout = UiFlags.desc("about", ""),
                 descVisible = UiFlags.descVisible(),
+                theme = theme,
+                baseTheme = baseTheme,
         )
     }
 

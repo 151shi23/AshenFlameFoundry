@@ -20,7 +20,7 @@ import java.util.List;
  * 统一的登录入口 —— 关于页只有<b>一行</b>「登录」，点开这里。
  *
  * <p>以前关于页并排两行（社区授权登录 / 白名单账号登录），两个按钮各说各的登录态，
- * 用户要自己猜「点哪个才算是登录成功了」。现在三档身份（论坛 / Google / 微软）在同一张面板里，
+ * 用户要自己猜「点哪个才算是登录成功了」。现在三档身份（论坛 / Google / 酷狗）在同一张面板里，
  * 每档一行：状态、登录、退出，一目了然；点登录之后才给这一档自己的方式。
  *
  * <p>面板不做判定 —— 谁是白名单、哪个功能要哪一档，全在 {@link LoginPolicy} 与云控里。
@@ -64,7 +64,7 @@ public final class LoginDialog {
                 + LoginAccess.debugLine(a));
         root.addView(sub);
 
-        for (String scope : LoginPolicy.SCOPES) {
+        for (String scope : LoginPolicy.PANEL) {
             root.addView(row(a, scope, cb));
         }
 
@@ -87,6 +87,13 @@ public final class LoginDialog {
     /** 一档一行：档名 + 现状 + 登录 / 退出。 */
     private static View row(Activity a, String scope, Changed cb) {
         Identities.Account acc = Identities.of(a, scope);
+        if (LoginPolicy.KUGOU.equals(scope) && !acc.live()) {
+            // 酷狗那一行同时代表网易云备用档
+            Identities.Account ne = Identities.of(a, LoginPolicy.NETEASE);
+            if (ne.live()) {
+                acc = ne;
+            }
+        }
         LinearLayout line = new LinearLayout(a);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
@@ -115,13 +122,20 @@ public final class LoginDialog {
         st.setPadding(0, dp(a, 3), 0, 0);
         st.setText(acc.live()
                 ? ("已登录：" + acc.display() + (hits(a, scope) ? " · 已在名单里" : " · 还没进名单"))
-                : SocialLogin.statusOf(a, scope));
+                : (LoginPolicy.KUGOU.equals(scope)
+                        ? "使用酷狗账号验证身份（短信验证码，酷狗不可用时自动切换备用通道）"
+                        : SocialLogin.statusOf(a, scope)));
         texts.addView(st);
         line.addView(texts);
 
         if (acc.live()) {
             line.addView(btn(a, "退出", false, v -> {
-                Identities.logout(a, scope);
+                if (LoginPolicy.KUGOU.equals(scope)) {
+                    Identities.logout(a, LoginPolicy.KUGOU);
+                    Identities.logout(a, LoginPolicy.NETEASE);
+                } else {
+                    Identities.logout(a, scope);
+                }
                 toast(a, "已退出" + LoginPolicy.scopeCn(scope));
                 close(cb, a);
             }));
@@ -135,6 +149,11 @@ public final class LoginDialog {
     private static void enter(Activity a, String scope, Changed cb) {
         if (LoginPolicy.FORUM.equals(scope)) {
             forumChooser(a, cb);
+            return;
+        }
+        if (LoginPolicy.KUGOU.equals(scope)) {
+            // 酷狗档：手机号 + 短信验证码，拿的是真实酷狗登录态（不走 OAuth）
+            PhoneLoginDialog.show(a, account -> close(cb, a));
             return;
         }
         if (!SocialLogin.available(scope)) {
@@ -151,7 +170,7 @@ public final class LoginDialog {
 
     /**
      * 论坛档的两种方式（都在同一个入口里，不再各占关于页一行）：
-     * ① 授权码 / 一键授权（论坛 OAuth，能同步社区身份）；② 账号密码或邮件验证码。
+     * ① 授权码 / 一键授权（论坛 OAuth，能同步社区身份）；② 邮箱验证码（账密那一路已下线）。
      *
      * <p>注意这里以前崩过一次：点按钮时先 {@code close(cb)} 再 {@code show(子对话框)}，
      * 而 {@code cb} 会 {@code recreate()} 掉整个 Activity —— 窗口 token 当场失效，表现就是「一点就闪退」。
@@ -171,7 +190,7 @@ public final class LoginDialog {
         s.setTextSize(12);
         s.setTextColor(DIM);
         s.setPadding(0, dp(a, 6), 0, dp(a, 12));
-        s.setText("授权码登录能带回头像与注册时间；只注册过、没设过密码的账号用「验证码登录」。");
+        s.setText("授权码登录能带回头像与注册时间；只注册过、没设过密码的账号用「邮箱验证码」。");
         box.addView(s);
 
         // 先拿住 holder：按钮的点击回调要在对话框创建之前写好，dismiss 只能延后引用
@@ -180,7 +199,7 @@ public final class LoginDialog {
             dismiss(self);
             OAuthDialog.show(a, account -> close(cb, a));
         }, true));
-        box.addView(btn(a, "账号密码 / 邮件验证码", true, v -> {
+        box.addView(btn(a, "邮箱验证码登录", true, v -> {
             dismiss(self);
             ProLoginDialog.show(a, record -> close(cb, a));
         }, true));

@@ -91,8 +91,7 @@ public class SocialWebActivity extends AppCompatActivity {
                 }
                 if (url.contains("disallowed_useragent")) {
                     status("Google 不允许在应用内网页里授权（disallowed_useragent）。\n"
-                            + "这家人家的硬规则：请装一个系统浏览器（Chrome / Edge / Firefox）后重试。\n"
-                            + "微软登录不受这条限制。");
+                            + "这家人家的硬规则：请装一个系统浏览器（Chrome / Edge / Firefox）后重试。");
                     return;
                 }
                 status("授权页已打开，完成" + LoginPolicy.scopeCn(scope) + "授权后会自动回来。");
@@ -133,7 +132,7 @@ public class SocialWebActivity extends AppCompatActivity {
             web.goBack();
             return;
         }
-        finish();
+        com.mineways.ui.MwSharedView.finish(this);
     }
 
     @Override

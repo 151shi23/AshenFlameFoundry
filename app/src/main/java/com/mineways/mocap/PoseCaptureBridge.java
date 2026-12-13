@@ -38,6 +38,8 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult;
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker;
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult;
 import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -130,7 +132,7 @@ public class PoseCaptureBridge {
                     continue;
                 }
                 try {
-                    PoseLandmarker lm = PoseLandmarker.createFromOptions(ctx, optionsFor(name));
+                    PoseLandmarker lm = PoseLandmarker.createFromOptions(ctx, optionsFor(ctx, name));
                     landmarker = lm;
                     modelAsset = name;
                     modelError = null;
@@ -163,7 +165,7 @@ public class PoseCaptureBridge {
             return;
         }
         if (!assetExists(ctx, HAND_MODEL)) {
-            handModelError = "assets 里没有 " + HAND_MODEL;
+            handModelError = "动捕模型包尚未下载（缺少 " + HAND_MODEL + "）";
             return;
         }
         if (!taskBundleComplete(ctx, HAND_MODEL)) {
@@ -174,7 +176,7 @@ public class PoseCaptureBridge {
             return;
         }
         try {
-            BaseOptions base = BaseOptions.builder().setModelAssetPath(HAND_MODEL).build();
+            BaseOptions base = baseFor(ctx, HAND_MODEL);
             HandLandmarker.HandLandmarkerOptions opt = HandLandmarker.HandLandmarkerOptions.builder()
                     .setBaseOptions(base)
                     .setRunningMode(RunningMode.LIVE_STREAM)
@@ -230,46 +232,55 @@ public class PoseCaptureBridge {
     }
 
     private static boolean assetExists(Context ctx, String name) {
-        try (java.io.InputStream in = ctx.getAssets().open(name)) {
-            return in != null;
-        } catch (IOException e) {
-            return false;
+        // 兼容两种形态：下载到 filesDir/assets/mocap-models/，或仍内置在 APK assets。
+        return com.mineways.assets.NativePacks.ready(ctx, "mocap-models", name);
+    }
+
+    private static File modelFile(Context ctx, String name) {
+        return com.mineways.assets.NativePacks.file(ctx, "mocap-models", name);
+    }
+
+    /** 用内存映射把下载的 .task 交给 MediaPipe，避免再复制一份 30MB。 */
+    private static BaseOptions baseFor(Context ctx, String name) throws IOException {
+        File f = modelFile(ctx, name);
+        if (!f.isFile()) {
+            // 内置版：模型还在 assets 根目录，走 MediaPipe 的 asset 路径。
+            return BaseOptions.builder().setModelAssetPath(name).build();
+        }
+        try (FileInputStream in = new FileInputStream(f);
+             FileChannel ch = in.getChannel()) {
+            ByteBuffer buf = ch.map(FileChannel.MapMode.READ_ONLY, 0, ch.size());
+            return BaseOptions.builder().setModelAssetBuffer(buf).build();
         }
     }
 
     /** MediaPipe 的 .task 是一个 zip：最后 22 字节必须是 EOCD（"PK\x05\x06"）。截断的包会缺它。 */
     private static boolean taskBundleComplete(Context ctx, String name) {
-        try (java.io.InputStream in = ctx.getAssets().open(name)) {
-            int size = in.available();
-            if (size < 1024) {
-                return false;
-            }
-            long skip = size - 22L;
-            while (skip > 0) {
-                long n = in.skip(skip);
-                if (n <= 0) {
-                    break;
-                }
-                skip -= n;
-            }
+        File f = modelFile(ctx, name);
+        if (!f.isFile()) {
+            // 内置 assets 的模型由打包流程校验过，这里直接放行。
+            return true;
+        }
+        if (f.length() < 1024) {
+            return false;
+        }
+        try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
+            raf.seek(f.length() - 22L);
             byte[] tail = new byte[22];
-            int read = 0;
-            while (read < tail.length) {
-                int n = in.read(tail, read, tail.length - read);
-                if (n <= 0) {
-                    break;
-                }
-                read += n;
-            }
-            return read == 22 && tail[0] == 'P' && tail[1] == 'K'
-                    && tail[2] == 5 && tail[3] == 6;
+            raf.readFully(tail);
+            return tail[0] == 'P' && tail[1] == 'K' && tail[2] == 5 && tail[3] == 6;
         } catch (Throwable e) {
             return false;
         }
     }
 
-    private PoseLandmarker.PoseLandmarkerOptions optionsFor(String asset) {
-        BaseOptions base = BaseOptions.builder().setModelAssetPath(asset).build();
+    private PoseLandmarker.PoseLandmarkerOptions optionsFor(Context ctx, String asset) {
+        BaseOptions base;
+        try {
+            base = baseFor(ctx, asset);
+        } catch (IOException e) {
+            throw new RuntimeException("读取动捕模型失败：" + asset, e);
+        }
         return PoseLandmarker.PoseLandmarkerOptions.builder()
                 .setBaseOptions(base)
                 .setRunningMode(RunningMode.LIVE_STREAM)
@@ -388,7 +399,7 @@ public class PoseCaptureBridge {
             PoseLandmarker lm = null;
             try {
                 PoseLandmarker.PoseLandmarkerOptions opt = PoseLandmarker.PoseLandmarkerOptions.builder()
-                        .setBaseOptions(BaseOptions.builder().setModelAssetPath(n).build())
+                        .setBaseOptions(baseFor(ctx, n))
                         .setRunningMode(RunningMode.IMAGE)
                         .build();
                 lm = PoseLandmarker.createFromOptions(ctx, opt);
@@ -421,7 +432,7 @@ public class PoseCaptureBridge {
         StringBuilder sb = new StringBuilder();
         sb.append(HAND_MODEL).append("：");
         if (!assetExists(ctx, HAND_MODEL)) {
-            return sb.append("✗ 不在 assets（手指细分不可用）\n").toString();
+            return sb.append("✗ 动捕模型包未下载（手指细分不可用）\n").toString();
         }
         if (!taskBundleComplete(ctx, HAND_MODEL)) {
             return sb.append("✗ 文件不完整（结尾缺 zip 目录，下载中断）\n").toString();
@@ -430,7 +441,7 @@ public class PoseCaptureBridge {
         try {
             long t0 = System.currentTimeMillis();
             HandLandmarker.HandLandmarkerOptions opt = HandLandmarker.HandLandmarkerOptions.builder()
-                    .setBaseOptions(BaseOptions.builder().setModelAssetPath(HAND_MODEL).build())
+                    .setBaseOptions(baseFor(ctx, HAND_MODEL))
                     .setRunningMode(RunningMode.IMAGE)
                     .setNumHands(2)
                     .build();

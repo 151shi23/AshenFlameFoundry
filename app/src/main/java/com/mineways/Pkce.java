@@ -7,7 +7,7 @@ import java.security.SecureRandom;
 /**
  * OAuth 2.0 PKCE（RFC 7636）的码值与状态串。
  *
- * <p>Google 与微软的移动/桌面公共客户端都要求授权码流程带 PKCE：授权时送
+ * <p>Google 的移动/桌面公共客户端要求授权码流程带 PKCE：授权时送
  * {@code code_challenge}，换票时送 {@code code_verifier}，服务端比 SHA-256。
  * 截获了回跳 URL 也换不到 token —— 这是这两家登录在客户端侧唯一的兜底，所以自己写、
  * 不用任何第三方 SDK（包里不引 Google Play Services，也不引 MSAL）。

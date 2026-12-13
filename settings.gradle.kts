@@ -14,6 +14,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Shiply（腾讯 RFix）热修复运行时 SDK
+        maven { url = uri("https://maven.cnb.cool/tencent-tds/shiply-public/-/packages//") }
     }
 }
 

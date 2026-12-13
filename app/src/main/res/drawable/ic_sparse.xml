@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 稀疏文件制作器：黑底文件框 + 白色「0」，一眼看出「有大小、没占用」 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FF000000"
+        android:pathData="M3,3h18a1,1 0 0 1 1,1v16a1,1 0 0 1 -1,1H3a1,1 0 0 1 -1,-1V4a1,1 0 0 1 1,-1z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,7.4a4.6,4.6 0 1 1 0,9.2a4.6,4.6 0 1 1 0,-9.2z" />
+    <path android:fillColor="#FF000000"
+        android:pathData="M12,9.2a2.8,2.8 0 1 1 0,5.6a2.8,2.8 0 1 1 0,-5.6z" />
+</vector>

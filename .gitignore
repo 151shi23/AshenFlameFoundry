@@ -35,6 +35,9 @@ keystore.properties
 signing.properties
 产物/
 
+# ---- Shiply 热修基线：每版归档的整包 APK / R.txt / 补丁产物，不入库 ----
+app/RFix/
+
 # ---- 本机/环境相关（路径、代理等）----
 local.properties
 android-env.sh

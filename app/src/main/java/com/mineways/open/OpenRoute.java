@@ -52,6 +52,7 @@ public final class OpenRoute {
     private static final String MOCAP = "com.mineways.mocap.MocapActivity";
     private static final String BLENDER = "com.mineways.blender.ProjectToolsActivity";
     private static final String GUARD = "com.mineways.guardlink.GuardLinkActivity";
+    private static final String LOCALPLAYER = "com.mineways.music.LocalPlayerActivity";
 
     private OpenRoute() {
     }
@@ -118,8 +119,14 @@ public final class OpenRoute {
             case "mp3": case "wav": case "flac": case "m4a": case "aac":
             case "ogg": case "opus": case "amr": case "wma": case "aiff":
             case "aif": case "mka": case "ape": case "mp2":
+                add(out, "本地播放器", "直接播放，带音效 / 母带-V", LOCALPLAYER);
                 add(out, "格式转换", "音频转码", CONV);
                 add(out, "视频剪辑", "OpenCut 音轨", OPENCUT);
+                break;
+            // 酷狗加密音频：先解密再播（内存流，不落盘）
+            case "kgm": case "kgma": case "vpr": case "kgm.flac": case "kgm.mp3":
+            case "vpr.flac": case "kgg":
+                add(out, "本地播放器", "解密后直接播放，不落盘", LOCALPLAYER);
                 break;
             case "log": case "txt":
                 add(out, "日志诊断", "自动识别来源出中文报告", LOGAN);

@@ -12,6 +12,9 @@ import com.mineways.ColorCodeActivity;
 import com.mineways.PackConvertActivity;
 import com.mineways.ExportActivity;
 import com.mineways.FileRepairActivity;
+import com.mineways.SparseFileActivity;
+import com.mineways.BlueprintActivity;
+import com.mineways.SkinStudioActivity;
 import com.mineways.GifActivity;
 import com.mineways.gjgjx.GjgjxActivity;
 import com.mineways.LandscapeEnhanceActivity;
@@ -474,6 +477,9 @@ public final class HomeIndex {
 	/** 图标键 → drawable。与登记表第三个字段同一套写法；云端可以用 {@code icon=} 换。 */
 	public static int iconFor(String key) {
 		String k = FeatureCatalog.norm(key);
+		if ("blueprint".equals(k)) {
+			return R.drawable.ic_blueprint;
+		}
 		if ("opencut".equals(k)) {
 			return R.drawable.ic_opencut;
 		}
@@ -499,6 +505,9 @@ public final class HomeIndex {
 			return R.drawable.ic_tools;
 		}
 		if ("preview".equals(k)) {
+			return R.drawable.ic_preview;
+		}
+		if ("arplace".equals(k)) {
 			return R.drawable.ic_preview;
 		}
 		if ("png2model".equals(k)) {
@@ -567,8 +576,20 @@ public final class HomeIndex {
 		if ("plaza".equals(k)) {
 			return R.drawable.ic_plaza;
 		}
+		if ("komi".equals(k)) {
+			return R.drawable.ic_komi;
+		}
 		if ("vault".equals(k)) {
 			return R.drawable.ic_vault;
+		}
+		if ("sparse".equals(k)) {
+			return R.drawable.ic_sparse;
+		}
+		if ("magicloader".equals(k)) {
+			return R.drawable.ic_magicloader;
+		}
+		if ("skinstudio".equals(k)) {
+			return R.drawable.ic_skinstudio;
 		}
 		return R.drawable.ic_tools;
 	}
@@ -588,8 +609,18 @@ public final class HomeIndex {
 		if ("preview".equals(k)) {
 			return new Intent(ctx, ObjPreviewActivity.class);
 		}
+		if ("arplace".equals(k)) {
+			// 独立功能：进入后自行 SAF 选 .obj，不依赖 3D 预览页
+			return new Intent(ctx, com.mineways.ar.ArPlaceActivity.class);
+		}
 		if ("bb2obj".equals(k)) {
 			return new Intent(ctx, BbToObjActivity.class);
+		}
+		if ("skinstudio".equals(k)) {
+			return new Intent(ctx, SkinStudioActivity.class);
+		}
+		if ("blueprint".equals(k)) {
+			return new Intent(ctx, BlueprintActivity.class);
 		}
 		if ("packconv".equals(k)) {
 			return new Intent(ctx, PackConvertActivity.class);
@@ -621,12 +652,20 @@ public final class HomeIndex {
 		if ("music".equals(k)) {
 			return new Intent(ctx, com.mineways.music.MusicActivity.class);
 		}
+		// 本地播放器：KGM/KGMA/VPR 解密流 + 普通音频，无损、不落盘，带 EQ/低音/环绕/响度，可选卤蛋臻享母带-V
+		if ("localplayer".equals(k)) {
+			return new Intent(ctx, com.mineways.music.LocalPlayerActivity.class);
+		}
 		if ("gif".equals(k)) {
 			return new Intent(ctx, GifActivity.class);
 		}
 		// 动捕：相机 → 33 关节 → 五骨骼 .animation.json（本地解算，纯 Java 零依赖）
 		if ("mocap".equals(k)) {
 			return new Intent(ctx, com.mineways.mocap.MocapActivity.class);
+		}
+		// 通用资源提取：容器扫描 → 清单 → 预览 → 选择性导出（纯本地）
+		if ("uniextract".equals(k)) {
+			return new Intent(ctx, com.mineways.uniextract.UniversalExtractActivity.class);
 		}
 		// 棱镜玩机：按 Build.MANUFACTURER + ROM 属性自动裁剪功能表
 		if ("prism".equals(k)) {
@@ -640,6 +679,9 @@ public final class HomeIndex {
 					? com.mineways.plaza.PlazaLegacyActivity.class
 					: com.mineways.plaza.PlazaActivity.class;
 			return new Intent(ctx, cls);
+		}
+		if ("komi".equals(k)) {
+			return new Intent(ctx, com.mineways.komi.KomiStoreActivity.class);
 		}
 		if ("landscape".equals(k)) {
 			return new Intent(ctx, LandscapeEnhanceActivity.class);
@@ -701,6 +743,12 @@ public final class HomeIndex {
 		if ("astrbot".equals(k)) {
 			return new Intent(ctx, com.mineways.astrbot.AstrBotActivity.class);
 		}
+		if ("sparse".equals(k)) {
+			return new Intent(ctx, SparseFileActivity.class);
+		}
+		if ("magicloader".equals(k)) {
+			return new Intent(ctx, com.mineways.magicloader.MagicLoaderActivity.class);
+		}
 		// export / world / tools / 空串：都进导出页，登记表的最后一列是页内定位
 		Intent it = new Intent(ctx, ExportActivity.class);
 		if (r.tail.length() > 0) {
@@ -734,6 +782,8 @@ public final class HomeIndex {
 				"BbToObjActivity", "ObjPreviewActivity", "FileRepairActivity", "P3DConvertActivity",
 				"RealWorldActivity", "ExportActivity", "FormatConvertActivity", "BlenderActivity",
 				"PackConvertActivity", "StoryWallActivity", "PanoActivity", "VaultActivity",
+				"SparseFileActivity", "MagicLoaderActivity", "SkinStudioActivity",
+				"BlueprintActivity",
 		};
 		boolean named = false;
 		for (String a : allowed) {
@@ -746,7 +796,8 @@ public final class HomeIndex {
 			return null;
 		}
 		String[] prefixes = {"com.mineways.", "com.mineways.conv.", "com.mineways.blender.",
-				"com.mineways.vr.", "com.mineways.vault.", "com.mineways.plaza."};
+				"com.mineways.vr.", "com.mineways.vault.", "com.mineways.plaza.",
+				"com.mineways.magicloader."};
 		for (String p : prefixes) {
 			try {
 				Class<?> c = Class.forName(p + simpleName);

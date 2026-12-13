@@ -104,6 +104,14 @@ public class ObjPreviewActivity extends AppCompatActivity {
         findViewById(R.id.btn_preview_reload).setOnClickListener(v -> reload());
         findViewById(R.id.btn_preview_close).setOnClickListener(v -> finish());
         findViewById(R.id.btn_preview_diag).setOnClickListener(v -> showDiagnostics());
+        findViewById(R.id.btn_preview_ar).setOnClickListener(v -> {
+            if (modelDir == null || objName == null) {
+                toast("请先加载一个模型再进入 AR 实景");
+                return;
+            }
+            com.mineways.ar.ArPlaceActivity.open(this, modelDir, objName,
+                    getIntent().getStringExtra(EXTRA_LABEL));
+        });
 
         webView = findViewById(R.id.preview_webview);
         setupWebView();
@@ -116,7 +124,7 @@ public class ObjPreviewActivity extends AppCompatActivity {
     private boolean resolveSource(Intent intent) {
         if (intent == null) {
             toast(getString(R.string.preview_no_model));
-            finish();
+            com.mineways.ui.MwSharedView.finish(this);
             return false;
         }
         String doc = intent.getStringExtra(EXTRA_DOC_URI);
@@ -141,7 +149,7 @@ public class ObjPreviewActivity extends AppCompatActivity {
         File obj = new File(modelDir, objName);
         if (!obj.isFile()) {
             toast(getString(R.string.preview_no_model) + "\n" + modelDir.getAbsolutePath());
-            finish();
+            com.mineways.ui.MwSharedView.finish(this);
             return false;
         }
         setTitleText(getString(R.string.preview_title) + " · " + objName, intent.getStringExtra(EXTRA_LABEL));
@@ -199,7 +207,7 @@ public class ObjPreviewActivity extends AppCompatActivity {
             webView.loadUrl(url);
         } catch (Throwable t) {
             toast("无法打开预览：" + t);
-            finish();
+            com.mineways.ui.MwSharedView.finish(this);
         }
     }
 

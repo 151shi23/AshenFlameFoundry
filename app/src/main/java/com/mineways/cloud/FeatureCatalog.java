@@ -1672,7 +1672,7 @@ public final class FeatureCatalog {
 			String lv = firstVal(f, "list", "档");
 			String lk = LoginPolicy.listKey(lv);
 			if (lv.length() > 0 && lk == null) {
-				return "WL list 的档名不认识：" + lv + "（可写 any / forum / google / ms，或 通用 / 论坛 / 谷歌 / 微软）";
+				return "WL list 的档名不认识：" + lv + "（可写 any / forum / google / kugou / netease，或 通用 / 论坛 / 谷歌 / 酷狗 / 网易云）";
 			}
 			rule.wlList = lk == null ? LoginPolicy.ANY : lk;
 			rule.id = key;

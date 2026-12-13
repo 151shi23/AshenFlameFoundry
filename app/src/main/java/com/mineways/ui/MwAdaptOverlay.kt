@@ -190,6 +190,12 @@ class MwAdaptOverlay private constructor(
          */
         @JvmStatic
         fun show(act: Activity, title: String, body: String, onAgree: Runnable, onDecline: Runnable): Boolean {
+            // 同 PlazaActivity 那次崩溃：ComposeView 必须有 ViewTreeLifecycleOwner，
+            // 普通 Activity 的 View 树上没有，addView 那一刻会在主线程炸掉。
+            // 这里是"告知层"，拿不到 owner 就让调用方走自己的降级路径，绝不能把网页页弄崩。
+            if (act !is androidx.activity.ComponentActivity) {
+                return false
+            }
             return try {
                 val content = act.findViewById<ViewGroup>(android.R.id.content) ?: return false
                 val src = if (content.childCount > 0) content.getChildAt(0) else null

@@ -23,6 +23,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -77,6 +80,8 @@ public class MocapActivity extends AppCompatActivity {
     private CheckBox cbRoot, cbFingers, cbUltra;
     /** 动画字段选项：平滑插值 / 覆盖前序动画 / 保持末帧。 */
     private CheckBox cbSmooth, cbOverride, cbHold;
+    /** Blender 用的 6 骨骼 BVH，和 Bedrock JSON 一起导出。 */
+    private CheckBox cbBvh;
     /** 单设备传感器动捕：绑在四肢之一，全部传感器采集 → JSON。 */
     private SensorCapture sensorCapture;
     private TextView sensorStatus;
@@ -84,6 +89,12 @@ public class MocapActivity extends AppCompatActivity {
     private CheckBox sensorReverse;
     private boolean sensorRunning;
     private SensorMocap.Limb sensorLimb = SensorMocap.Limb.LEFT_ARM;
+    /** 针对性玩法模式（出剑 / 攻击 / 持枪 / 换弹 / 物品…）。 */
+    private final List<CaptureMode> modeList = CaptureMode.all();
+    private CaptureMode captureMode = CaptureMode.free();
+    private Spinner modeSpin;
+    private TextView modeHint;
+    private RadioGroup sensorLimbs;
 
     private PoseCaptureBridge bridge;
     private PreviewView preview;
@@ -112,6 +123,7 @@ public class MocapActivity extends AppCompatActivity {
     };
     /** 导出后那颗「分享」按钮：重复导出时先摘掉旧的，避免越叠越多。 */
     private View shareBtn;
+    private View bvhShareBtn;
     /** 生成后那颗「编辑这个动画」按钮，同样只保留一个。 */
     private View genEditBtn;
 
@@ -193,27 +205,58 @@ public class MocapActivity extends AppCompatActivity {
         // 2. 单设备传感器：默认收起，避免一进页面就是一整屏说明。
         LinearLayout sensorCard = panel();
         sensorCard.addView(title("单设备传感器"));
-        sensorCard.addView(note("把手机绑在肢体上，选一根骨采集；进入后先静止 2 秒校准。"));
+        sensorCard.addView(note("手机模拟角色手里的武器 / 物品：像握着它一样做动作，先静止 2 秒校准。"));
         LinearLayout sensorBox = new LinearLayout(this);
         sensorBox.setOrientation(LinearLayout.VERTICAL);
         sensorBox.setVisibility(View.GONE);
-        RadioGroup limbs = new RadioGroup(this);
-        limbs.setOrientation(LinearLayout.HORIZONTAL);
+
+        modeSpin = new Spinner(this);
+        String[] modeLabels = new String[modeList.size()];
+        for (int i = 0; i < modeList.size(); i++) modeLabels[i] = modeList.get(i).title();
+        ArrayAdapter<String> modeAdapter = new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_item, modeLabels);
+        modeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        modeSpin.setAdapter(modeAdapter);
+        modeHint = note(modeList.get(0).hint);
+        modeSpin.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                if (pos < 0 || pos >= modeList.size()) return;
+                captureMode = modeList.get(pos);
+                modeHint.setText(captureMode.hint);
+                if (sensorLimbs != null) {
+                    sensorLimbs.setVisibility(captureMode.map == CaptureMode.Map.LIMB
+                            ? View.VISIBLE : View.GONE);
+                }
+                if (animName != null) animName.setText(captureMode.animName);
+                if (loop != null) loop.setChecked(captureMode.loop);
+                if (cbHold != null) cbHold.setChecked(captureMode.hold);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+        sensorBox.addView(modeSpin);
+        sensorBox.addView(modeHint);
+
+        sensorLimbs = new RadioGroup(this);
+        sensorLimbs.setOrientation(RadioGroup.HORIZONTAL);
         for (SensorMocap.Limb l : SensorMocap.Limb.values()) {
             RadioButton rb = new RadioButton(this);
             rb.setText(l.label);
             rb.setTag(l);
             rb.setId(View.generateViewId());
-            limbs.addView(rb);
+            sensorLimbs.addView(rb);
         }
-        if (limbs.getChildCount() > 0) limbs.check(limbs.getChildAt(0).getId());
-        limbs.setOnCheckedChangeListener((g, id) -> {
+        if (sensorLimbs.getChildCount() > 0) sensorLimbs.check(sensorLimbs.getChildAt(0).getId());
+        sensorLimbs.setOnCheckedChangeListener((g, id) -> {
             View v = g.findViewById(id);
             if (v != null && v.getTag() instanceof SensorMocap.Limb) {
                 sensorLimb = (SensorMocap.Limb) v.getTag();
             }
         });
-        sensorBox.addView(limbs);
+        sensorBox.addView(sensorLimbs);
         sensorReverse = check("手机倒装（顶端朝肩 / 髋）", false);
         sensorBox.addView(sensorReverse);
         sensorStatus = note("传感器：未开始");
@@ -255,9 +298,11 @@ public class MocapActivity extends AppCompatActivity {
         cbSmooth.setOnCheckedChangeListener((b, on) -> savePref(K_SMOOTH, on));
         cbOverride.setOnCheckedChangeListener((b, on) -> savePref(K_OVERRIDE, on));
         cbHold.setOnCheckedChangeListener((b, on) -> savePref(K_HOLD, on));
+        cbBvh = check("同时导出 Blender BVH（6 骨骼）", true);
         settingsBox.addView(cbSmooth);
         settingsBox.addView(cbOverride);
         settingsBox.addView(cbHold);
+        settingsBox.addView(cbBvh);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -367,34 +412,25 @@ public class MocapActivity extends AppCompatActivity {
             return;
         }
         final SensorMocap.Limb limb = sensorLimb;
+        final CaptureMode mode = captureMode;
         final boolean reversed = sensorReverse != null && sensorReverse.isChecked();
         final boolean ultra = cbUltra != null && cbUltra.isChecked();
-        sensorStatus.setText("解算中（" + c.rv.size() + " 帧）…");
+        sensorStatus.setText("解算中（" + c.rv.size() + " 帧 · " + mode.label + "）…");
         new Thread(() -> {
             String msg;
             File out = null;
+            File bvh = null;
             try {
-                SensorMocap.Result r = SensorMocap.build(limb, reversed, c.q0, c.rv, c.gyro,
-                        ultra ? 0.02 : TOL_DEG, 50);
-                RigConfig rig = RigDefaults.vanilla();
-                Map<String, List<KeyframeDecimator.Sample>> curves =
-                        new LinkedHashMap<String, List<KeyframeDecimator.Sample>>();
-                for (RigConfig.Bone b : rig.bones) {
-                    if (!b.animated) continue;
-                    if (b.name.equals(limb.bone)) {
-                        curves.put(b.name, r.curve);
-                    } else {
-                        List<KeyframeDecimator.Sample> zero = new ArrayList<KeyframeDecimator.Sample>();
-                        zero.add(new KeyframeDecimator.Sample(0, new double[]{0, 0, 0}));
-                        zero.add(new KeyframeDecimator.Sample(r.durationSec, new double[]{0, 0, 0}));
-                        curves.put(b.name, zero);
-                    }
-                }
+                TargetedMocap.Result r = TargetedMocap.build(mode, limb, reversed, c.q0,
+                        c.rv, c.gyro, ultra ? 0.02 : TOL_DEG, 50);
                 File dir = outDir();
                 String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
                 String name = TextUtils.isEmpty(animName.getText())
-                        ? "sensor" : animName.getText().toString().trim();
-                out = new File(dir, "mocap_sensor_" + limb.bone + "_" + stamp + ".animation.json");
+                        ? mode.animName : animName.getText().toString().trim();
+                String base = mode.map == CaptureMode.Map.LIMB
+                        ? "mocap_sensor_" + limb.bone + "_" + stamp
+                        : "mocap_" + mode.key + "_" + stamp;
+                out = new File(dir, base + ".animation.json");
 
                 AnimationWriter.Settings st = new AnimationWriter.Settings();
                 st.loop = loop.isChecked();
@@ -402,19 +438,28 @@ public class MocapActivity extends AppCompatActivity {
                 st.overridePreviousAnimation = cbOverride == null || cbOverride.isChecked();
                 st.smooth = cbSmooth == null || cbSmooth.isChecked();
                 st.decimals = ultra ? 3 : 2;
-                st.rotations = curves;
-                st.positions = null;
+                st.rotations = r.curves;
+                st.positions = r.positions;
+                st.scales = r.scales;
                 AnimationWriter.write(out.getAbsolutePath(), name, st, r.durationSec);
+                if (cbBvh != null && cbBvh.isChecked()) {
+                    bvh = new File(dir, base + ".bvh");
+                    BvhWriter.write(bvh, r.curves, r.positions, r.durationSec);
+                }
 
                 AnimCheck.Result chk = AnimCheck.check(out.getAbsolutePath(), name);
                 int kf = 0;
-                for (List<KeyframeDecimator.Sample> l : curves.values()) kf += l.size();
-                msg = "完成（单设备传感器 · " + limb.label + (reversed ? " · 倒装" : "") + "）\n"
+                for (List<KeyframeDecimator.Sample> l : r.curves.values()) kf += l.size();
+                if (r.positions != null) for (List<KeyframeDecimator.Sample> l : r.positions.values()) kf += l.size();
+                if (r.scales != null) for (List<KeyframeDecimator.Sample> l : r.scales.values()) kf += l.size();
+                msg = "完成（" + mode.title() + " · " + r.bone
+                        + (reversed ? " · 倒装" : "") + "）\n"
                         + "关键帧 " + kf + " · 时长 " + String.format(Locale.US, "%.2f", r.durationSec)
                         + " 秒 · " + String.format(Locale.US, "%.0f", r.hz) + "Hz 重采样\n"
                         + "最大角速度 " + Math.round(r.maxRateDegPerSec) + "°/s · 断档 " + r.gaps + " 次\n"
                         + c.health.text() + "\n"
                         + "标定样本 " + c.calibSamples + "\n"
+                        + (bvh == null ? "" : "Blender BVH：" + bvh.getAbsolutePath() + "\n")
                         + chk.message + "\n" + out.getAbsolutePath();
                 if (!chk.ok) {
                     msg = "⚠ 生成成功但规范自检未通过：\n" + chk.message + "\n" + out.getAbsolutePath();
@@ -425,10 +470,14 @@ public class MocapActivity extends AppCompatActivity {
             }
             final String fm = msg;
             final File fo = out;
+            final File fbvh = bvh;
             ui.post(() -> {
                 sensorStatus.setText(fm);
                 if (fo != null) {
                     showShare(fo);
+                }
+                if (fbvh != null) {
+                    showBvhShare(fbvh);
                 }
             });
         }, "sensor-solve").start();
@@ -457,6 +506,12 @@ public class MocapActivity extends AppCompatActivity {
     }
 
     private void showCapture() {
+        // 模型不随 APK 分发：首次进入先下载到 filesDir/assets/mocap-models/。
+        com.mineways.assets.NativePacks.ensure(this, "mocap-models",
+                "pose_landmarker_heavy.task", "动捕模型", this::showCaptureNow);
+    }
+
+    private void showCaptureNow() {
         LinearLayout box = column();
         box.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -958,6 +1013,7 @@ public class MocapActivity extends AppCompatActivity {
         new Thread(() -> {
             String msg;
             File out = null;
+            File bvh = null;
             try {
                 MocapIO.Clip clip = new MocapIO.Clip();
                 clip.frames.addAll(normalized(frames));
@@ -983,6 +1039,10 @@ public class MocapActivity extends AppCompatActivity {
                 Main.PipelineOut po = Main.pipeline(clip, rig, name,
                         loop.isChecked(), out.getAbsolutePath(), null,
                         opt.ultra ? 0.02 : TOL_DEG, opt);
+                if (cbBvh != null && cbBvh.isChecked()) {
+                    bvh = new File(dir, "mocap_" + name + "_" + stamp + ".bvh");
+                    BvhWriter.write(bvh, po.rawFrames, po.positions, po.durSec);
+                }
                 int kf = 0;
                 for (Map.Entry<String, List<KeyframeDecimator.Sample>> e : po.keyframes.entrySet()) {
                     kf += e.getValue().size();
@@ -1013,6 +1073,7 @@ public class MocapActivity extends AppCompatActivity {
                         + " · 时长 " + String.format(Locale.US, "%.2f", po.durSec) + " 秒\n"
                         + form + "\n"
                         + extra
+                        + (bvh == null ? "" : "Blender BVH：" + bvh.getAbsolutePath() + "\n")
                         + (q == null ? "" : q + "\n")
                         + (o == null ? "" : o + "\n")
                         + chk.message + "\n" + out.getAbsolutePath();
@@ -1027,11 +1088,15 @@ public class MocapActivity extends AppCompatActivity {
             }
             final String fmsg = msg;
             final File fout = out;
+            final File fbvh = bvh;
             ui.post(() -> {
                 status.setText(fmsg);
                 resetRecordBtn();
                 if (fout != null) {
                     showShare(fout);
+                }
+                if (fbvh != null) {
+                    showBvhShare(fbvh);
                 }
             });
         }, "mocap-solve").start();
@@ -1042,6 +1107,32 @@ public class MocapActivity extends AppCompatActivity {
             recordBtn.setEnabled(true);
             recordBtn.setText("开始录制");
         }
+    }
+
+    /** Blender BVH 单独一颗按钮，避免和 Blockbench JSON 的分享按钮混在一起。 */
+    private void showBvhShare(File f) {
+        View anchor = status != null && status.getParent() instanceof ViewGroup
+                ? status : sensorStatus;
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
+        ViewGroup parent = (ViewGroup) anchor.getParent();
+        if (bvhShareBtn != null && bvhShareBtn.getParent() instanceof ViewGroup) {
+            ((ViewGroup) bvhShareBtn.getParent()).removeView(bvhShareBtn);
+        }
+        Button share = button("分享 Blender BVH");
+        bvhShareBtn = share;
+        share.setOnClickListener(v -> {
+            try {
+                Uri u = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", f);
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_STREAM, u);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(i, "导出 Blender BVH"));
+            } catch (Throwable e) {
+                toast("分享失败：" + e.getMessage());
+            }
+        });
+        parent.addView(share);
     }
 
     private void showShare(File f) {

@@ -13,27 +13,32 @@ import java.util.Set;
  *
  * <p>两件事分开：
  * <ul>
- *   <li><b>身份</b>：这台机器现在拿着哪几张登录牌 —— 论坛 / Google / 微软（{@link #FORUM}
- *       / {@link #GOOGLE} / {@link #MS}），可以同时持有；</li>
+ *   <li><b>身份</b>：这台机器现在拿着哪几张登录牌 —— 论坛 / Google / 酷狗（{@link #FORUM}
+ *       / {@link #GOOGLE} / {@link #KUGOU}），可以同时持有；</li>
  *   <li><b>门禁</b>：某个功能要求哪一种身份，以及要不要查名单。</li>
  * </ul>
  *
  * <p>门禁只有两个家族，云控在 {@code FEAT … gate=} 上写：
  * <pre>
  * gate=free                明确不要登录（用来盖掉旧的 tier=whitelist）
- * gate=login               登录就解锁：论坛 / Google / 微软 任一种都行
+ * gate=login               登录就解锁：论坛 / Google / 酷狗 任一种都行
  * gate=login:forum         只有论坛登录算
- * gate=login:ms            只有微软登录算
+ * gate=login:kugou         只有酷狗登录算
  * gate=login:google        只有 Google 登录算
- * gate=login:google+ms     任一种（并集就是这里的「特殊参数」）
+ * gate=login:google+kugou  任一种（并集就是这里的「特殊参数」）
  * gate=wl                  白名单：登录了 <b>并且</b> 命中对应档名单
  * gate=wl:forum            论坛登录 + 论坛名单
  * </pre>
- * 中文写法同样认：{@code 登录} / {@code 白名单} / {@code 免费} / {@code 论坛} / {@code 微软} / {@code 谷歌} / {@code 通用}。
+ * 中文写法同样认：{@code 登录} / {@code 白名单} / {@code 免费} / {@code 论坛} / {@code 酷狗} / {@code 谷歌} / {@code 通用}。
+ *
+ * <p><b>3.9.31 起不再有微软登录</b>：微软那一档连同账密登录一起摘掉了，身份牌只剩论坛 / Google / 酷狗。
+ * {@link #MS} 这个常量保留着，只为让老的云控行（{@code gate=login:ms}、{@code WL … list=ms}）
+ * 还能被解析出来 —— 它永远不可能被满足（没有人能再拿到这张牌），也就等价于「这行规则不放行任何人」，
+ * 比让整行报错、把配置作者的意图吞掉要好。
  *
  * <p>三条口径，都是「宁可少放行，不能多解锁」：
  * <ol>
- *   <li><b>Google / 微软是最基础的登录</b>：它们只发身份牌，天生进不了 {@code :forum} 那一档 ——
+ *   <li><b>Google / 酷狗是最基础的登录</b>：它们只发身份牌，天生进不了 {@code :forum} 那一档 ——
  *       想放进来只能在具体那条规则上写并集（{@code gate=wl:forum+ms}），没有全局后门；</li>
  *   <li><b>论坛登录权限最高</b>：默认（{@code login_forum_scope=full}）论坛身份连 {@code :google}
  *       / {@code :ms} 的功能也认，因为论坛账号是这套体系里唯一有服务端复验的身份；</li>
@@ -49,13 +54,35 @@ public final class LoginPolicy {
 
     /** 三种登录身份 + 一个「任一种」。 */
     public static final String FORUM = "forum";
+    /**
+     * 已下线的微软档。<b>不在 {@link #SCOPES} 里</b>，所以既不会出现在登录面板上，
+     * 也不可能被 {@code Identities.activeScopes} 判成有效牌。留着只为兼容老云控配置的解析。
+     */
     public static final String MS = "ms";
     public static final String GOOGLE = "google";
+    /** 酷狗手机号验证码登录（真实酷狗登录态，见 {@code KugouAuth}）。 */
+    public static final String KUGOU = "kugou";
+    /**
+     * 网易云手机号验证码登录（{@code NeteaseAuth}）—— 酷狗那条路的<b>备用通道</b>。
+     * 它是真实身份（能过 {@code gate=login} / {@code wl:netease}），但<b>不单独占面板一行</b>：
+     * 入口在酷狗那一档的弹窗里，见 {@link #PANEL}。
+     */
+    public static final String NETEASE = "netease";
     public static final String ANY = "any";
 
-    /** 真实身份（{@link #ANY} 不是身份，是选择器）。 */
+    /** 真实身份（{@link #ANY} 不是身份，是选择器）。微软已下线，不在此列。 */
     public static final List<String> SCOPES = Collections.unmodifiableList(
-            Arrays.asList(FORUM, GOOGLE, MS));
+            Arrays.asList(FORUM, GOOGLE, KUGOU, NETEASE));
+
+    /**
+     * 登录面板上显示的身份档。
+     *
+     * <p>{@link #NETEASE} 不在里面：它是酷狗的备用通道，同一张弹窗里切一下就能用，
+     * 单独再摆一行只会让用户以为要登录两次。{@link #SCOPES} 仍然包含它 ——
+     * 「谁登录了」「能不能过门禁」「全部退出」都按 SCOPES 算，两件事不混。
+     */
+    public static final List<String> PANEL = Collections.unmodifiableList(
+            Arrays.asList(FORUM, GOOGLE, KUGOU));
 
     /** 门禁家族。 */
     public static final String FREE = "free";
@@ -178,7 +205,7 @@ public final class LoginPolicy {
             }
             String sc = scopeOf(p);
             if (sc == null) {
-                g.bad = "gate 的档位不认识：" + p + "（可写 any / forum / google / ms，或 通用 / 论坛 / 谷歌 / 微软）";
+                g.bad = "gate 的档位不认识：" + p + "（可写 any / forum / google / kugou / netease，或 通用 / 论坛 / 谷歌 / 酷狗 / 网易云）";
                 return g;
             }
             seen.add(sc);
@@ -224,6 +251,15 @@ public final class LoginPolicy {
                 || t.equals("社区") || t.equals("社区登录") || t.equals("bbs")) {
             return FORUM;
         }
+        if (t.equals(KUGOU) || t.equals("kugoumusic") || t.equals("kg") || t.equals("酷狗")
+                || t.equals("酷狗登录") || t.equals("酷狗音乐") || t.equals("kugou_login")) {
+            return KUGOU;
+        }
+        if (t.equals(NETEASE) || t.startsWith("netease") || t.equals("网易") || t.equals("网易云")
+                || t.equals("网易云音乐") || t.equals("163") || t.equals("wangyi")) {
+            return NETEASE;
+        }
+        // 已下线的档位仍然认得（老云控行不报错），但永远没人能满足它
         if (t.equals(MS) || t.equals("microsoft") || t.equals("微软")
                 || t.equals("微软登录") || t.equals("windows") || t.equals("win")) {
             return MS;
@@ -379,7 +415,7 @@ public final class LoginPolicy {
         sb.append(active == null || active.isEmpty() ? "未登录" : "身份：" + scopeNames(active));
         sb.append(" · 论坛权限档：").append(forumCn(forumScope(env)));
         List<String> hits = new ArrayList<>();
-        String[] lists = {ANY, FORUM, GOOGLE, MS};
+        String[] lists = {ANY, FORUM, GOOGLE, KUGOU, NETEASE};
         for (String l : lists) {
             if (env.listed(l)) {
                 hits.add(listName(l));
@@ -411,8 +447,16 @@ public final class LoginPolicy {
         if (GOOGLE.equals(scope)) {
             return "Google 登录";
         }
+        if (KUGOU.equals(scope)) {
+            // 这一档面板上是「手机号登录」：里面同时有酷狗（主）与网易云（备），
+            // 叫「酷狗登录」会让从网易云通道进来的用户以为登错了地方
+            return "手机号登录";
+        }
+        if (NETEASE.equals(scope)) {
+            return "网易云登录（备用）";
+        }
         if (MS.equals(scope)) {
-            return "微软登录";
+            return "微软登录（已下线）";
         }
         if (ANY.equals(scope)) {
             return "任一种登录";
@@ -448,7 +492,7 @@ public final class LoginPolicy {
 
     /** 云控写档位的规范拼法（给 Lint 与文档用的白名单）。 */
     public static Set<String> scopeKeys() {
-        return new LinkedHashSet<>(Arrays.asList(ANY, FORUM, GOOGLE, MS));
+        return new LinkedHashSet<>(Arrays.asList(ANY, FORUM, GOOGLE, KUGOU, NETEASE));
     }
 
     /**

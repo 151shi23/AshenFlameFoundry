@@ -1,0 +1,3232 @@
+{
+  "schema": 2,
+  "catalog_version": "2026-11-19.7",
+  "items": [
+    {
+      "id": "bone-dragon",
+      "source": "official",
+      "type": "model",
+      "category": "cat-bedrock-model",
+      "subcategory": "cat-bedrock-model-creature",
+      "creator_id": "dzy",
+      "title": "骨龙",
+      "summary": "骨龙 · Blockbench 基岩版模型，含骨骼、贴图与飞行动画。",
+      "author": "dzy",
+      "license": "CC-BY-4.0",
+      "license_name": "CC BY 4.0 署名",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/deed.zh",
+      "attribution": "骨龙 · 作者 dzy · 第三方传输 · CC BY 4.0 署名",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-18",
+      "tags": [
+        "骨龙",
+        "龙",
+        "Blockbench",
+        "基岩版",
+        "生物模型"
+      ],
+      "model": {
+        "protocol": "CC-BY-4.0",
+        "protocol_name": "CC BY 4.0 署名",
+        "protocol_url": "https://creativecommons.org/licenses/by/4.0/deed.zh",
+        "allow_commercial": true,
+        "allow_modify": true,
+        "require_credit": true,
+        "third_party": true,
+        "credit": "dzy",
+        "usage": "本资源为第三方传输（非原作者上传），依据 CC BY 4.0 分发；转载、二创、商用请署名「骨龙 · dzy」并保留本协议声明。",
+        "format": "bbmodel",
+        "software": "Blockbench"
+      },
+      "release_tag": "res-model-bone-dragon-v1.0",
+      "file": {
+        "asset_name": "bone-dragon.bbmodel",
+        "size": 1322778,
+        "sha256": "14941f79cc442723fd133450044bc7599a3db2f58740f4be14fb2a15bbc15d42",
+        "mime": "application/json"
+      },
+      "preview": {
+        "cover": "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-bone-dragon-v1.0/bone-dragon-preview.png",
+        "gallery": [
+          "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-bone-dragon-v1.0/bone-dragon-preview.png"
+        ],
+        "kind": "images"
+      },
+      "reviewed_at": "2026-11-18"
+    },
+    {
+      "id": "giant-zombie",
+      "source": "official",
+      "type": "model",
+      "category": "cat-bedrock-model",
+      "subcategory": "cat-bedrock-model-creature",
+      "creator_id": "dzy",
+      "title": "巨人僵尸",
+      "summary": "巨人僵尸 · Blockbench 基岩版模型，33 个立方体、13 组骨骼，含 idle / walk / attack / death 四组动画。",
+      "author": "dzy",
+      "license": "CC-BY-4.0",
+      "license_name": "CC BY 4.0 署名",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/deed.zh",
+      "attribution": "巨人僵尸 · 作者 dzy · 第三方传输 · CC BY 4.0 署名",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-18",
+      "tags": [
+        "巨人僵尸",
+        "僵尸",
+        "Blockbench",
+        "基岩版",
+        "生物模型"
+      ],
+      "model": {
+        "protocol": "CC-BY-4.0",
+        "protocol_name": "CC BY 4.0 署名",
+        "protocol_url": "https://creativecommons.org/licenses/by/4.0/deed.zh",
+        "allow_commercial": true,
+        "allow_modify": true,
+        "require_credit": true,
+        "third_party": true,
+        "credit": "dzy",
+        "usage": "本资源为第三方传输（非原作者上传），依据 CC BY 4.0 分发；转载、二创、商用请署名「巨人僵尸 · dzy」并保留本协议声明。",
+        "format": "bbmodel",
+        "software": "Blockbench",
+        "polygons": 198,
+        "bones": 13,
+        "animations": 4
+      },
+      "release_tag": "res-model-giant-zombie-v1.0",
+      "file": {
+        "asset_name": "giant-zombie.bbmodel",
+        "size": 95016,
+        "sha256": "5fc31d37499234ccc2082cca8bcb7be40014595e966ecd8ac24a2a63e031d84b",
+        "mime": "application/json"
+      },
+      "preview": {
+        "cover": "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-giant-zombie-v1.0/giant-zombie-preview.png",
+        "gallery": [
+          "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-giant-zombie-v1.0/giant-zombie-preview.png"
+        ],
+        "kind": "images"
+      },
+      "reviewed_at": "2026-11-18"
+    },
+    {
+      "id": "naiwa",
+      "source": "official",
+      "type": "model",
+      "category": "cat-bedrock-model",
+      "subcategory": "cat-bedrock-model-creature",
+      "creator_id": "chatgpt",
+      "title": "奶蛙",
+      "summary": "奶蛙 · Blockbench 基岩版模型，78 个立方体、71 组骨骼，128×128 贴图，无内置动画。",
+      "author": "chatGPT生成",
+      "license": "CC0-1.0",
+      "license_name": "CC0 1.0 公共领域贡献",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.zh",
+      "attribution": "奶蛙 · 由 ChatGPT 生成 · CC0 1.0 公共领域贡献",
+      "third_party": false,
+      "version": "1.0",
+      "updated_at": "2026-11-18",
+      "tags": [
+        "奶蛙",
+        "青蛙",
+        "Blockbench",
+        "基岩版",
+        "生物模型",
+        "AI生成"
+      ],
+      "model": {
+        "protocol": "CC0-1.0",
+        "protocol_name": "CC0 1.0 公共领域贡献",
+        "protocol_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.zh",
+        "allow_commercial": true,
+        "allow_modify": true,
+        "require_credit": false,
+        "third_party": false,
+        "credit": "chatGPT生成",
+        "usage": "本资源为 AI 生成（ChatGPT），作者放弃全部权利，依据 CC0 1.0 进入公共领域，可自由使用、修改与商用，无需署名。",
+        "format": "bbmodel",
+        "software": "Blockbench",
+        "polygons": 468,
+        "bones": 71,
+        "animations": 0
+      },
+      "release_tag": "res-model-naiwa-v1.0",
+      "file": {
+        "asset_name": "naiwa.bbmodel",
+        "size": 87476,
+        "sha256": "c271c35b9e0444c86e2cd9fc6f9727c13734366f9cb044d6ed015f4b1915f8d0",
+        "mime": "application/json"
+      },
+      "preview": {
+        "cover": "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-naiwa-v1.0/naiwa-preview.png",
+        "gallery": [
+          "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-naiwa-v1.0/naiwa-preview.png"
+        ],
+        "kind": "images"
+      },
+      "reviewed_at": "2026-11-18"
+    },
+    {
+      "id": "curse-wing-spirit",
+      "source": "official",
+      "type": "model",
+      "category": "cat-bedrock-model",
+      "subcategory": "cat-bedrock-model-creature",
+      "creator_id": "dzy",
+      "title": "咒翼灵骸",
+      "summary": "咒翼灵骸 · 金色骸骨配青绿巨型羽翼，256×256 贴图，78 立方体 / 468 面，无内置动画。",
+      "author": "dzy",
+      "license": "CC-BY-4.0",
+      "license_name": "CC BY 4.0 署名",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/deed.zh",
+      "attribution": "咒翼灵骸 · 作者 dzy · 第三方传输 · CC BY 4.0 署名",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-18",
+      "tags": [
+        "咒翼灵骸",
+        "幽灵",
+        "翅膀",
+        "Blockbench",
+        "生物模型"
+      ],
+      "model": {
+        "protocol": "CC-BY-4.0",
+        "protocol_name": "CC BY 4.0 署名",
+        "protocol_url": "https://creativecommons.org/licenses/by/4.0/deed.zh",
+        "allow_commercial": true,
+        "allow_modify": true,
+        "require_credit": true,
+        "third_party": true,
+        "credit": "dzy",
+        "usage": "本资源为第三方传输（非原作者上传），依据 CC BY 4.0 分发；转载、二创、商用请署名「咒翼灵骸 · dzy」并保留本协议声明。",
+        "format": "bbmodel",
+        "software": "Blockbench",
+        "polygons": 468,
+        "animations": 0
+      },
+      "release_tag": "res-model-curse-wing-spirit-v1.0",
+      "file": {
+        "asset_name": "curse-wing-spirit.bbmodel",
+        "size": 82360,
+        "sha256": "5cf57f83ba0af114d4c709889c6ba86c507003572e3838eb6dd87a5bf3f0c844",
+        "mime": "application/json"
+      },
+      "preview": {
+        "cover": "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-curse-wing-spirit-v1.0/curse-wing-spirit-preview.png",
+        "gallery": [
+          "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-curse-wing-spirit-v1.0/curse-wing-spirit-preview.png"
+        ],
+        "kind": "images"
+      },
+      "reviewed_at": "2026-11-18"
+    },
+    {
+      "id": "mountain-giant",
+      "source": "official",
+      "type": "model",
+      "category": "cat-bedrock-model",
+      "subcategory": "cat-bedrock-model-creature",
+      "creator_id": "dzy",
+      "title": "山岭巨人",
+      "summary": "山岭巨人 · 巨型岩石躯体，2048×2048 贴图，167 立方体 / 1002 面，含 idle、move、run、attack、fly、hurt、death 等 10 组动画。",
+      "author": "dzy",
+      "license": "CC-BY-4.0",
+      "license_name": "CC BY 4.0 署名",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/deed.zh",
+      "attribution": "山岭巨人 · 作者 dzy · 第三方传输 · CC BY 4.0 署名",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-18",
+      "tags": [
+        "山岭巨人",
+        "巨人",
+        "岩石",
+        "Blockbench",
+        "生物模型"
+      ],
+      "model": {
+        "protocol": "CC-BY-4.0",
+        "protocol_name": "CC BY 4.0 署名",
+        "protocol_url": "https://creativecommons.org/licenses/by/4.0/deed.zh",
+        "allow_commercial": true,
+        "allow_modify": true,
+        "require_credit": true,
+        "third_party": true,
+        "credit": "dzy",
+        "usage": "本资源为第三方传输（非原作者上传），依据 CC BY 4.0 分发；转载、二创、商用请署名「山岭巨人 · dzy」并保留本协议声明。",
+        "format": "bbmodel",
+        "software": "Blockbench",
+        "polygons": 1002,
+        "bones": 189,
+        "animations": 10
+      },
+      "release_tag": "res-model-mountain-giant-v1.0",
+      "file": {
+        "asset_name": "mountain-giant.bbmodel",
+        "size": 2768261,
+        "sha256": "1e3839e2f5bec40251179a4d1f6e95de9cc774e720001502c3f9aa8192c524d4",
+        "mime": "application/json"
+      },
+      "preview": {
+        "cover": "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-mountain-giant-v1.0/mountain-giant-preview.png",
+        "gallery": [
+          "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-mountain-giant-v1.0/mountain-giant-preview.png"
+        ],
+        "kind": "images"
+      },
+      "reviewed_at": "2026-11-18"
+    },
+    {
+      "id": "fire-dragon-king",
+      "source": "official",
+      "type": "model",
+      "category": "cat-bedrock-model",
+      "subcategory": "cat-bedrock-model-creature",
+      "creator_id": "dzy",
+      "title": "火龙王",
+      "summary": "火龙王 · 赤红巨龙，246 立方体 / 1476 面 / 276 骨骼组，512×512 贴图，含 walk、idle、fly、fireball、fireflame、attack、grab、death 等 14 组动画。",
+      "author": "dzy",
+      "license": "CC-BY-4.0",
+      "license_name": "CC BY 4.0 署名",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/deed.zh",
+      "attribution": "火龙王 · 作者 dzy · 第三方传输 · CC BY 4.0 署名",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-18",
+      "tags": [
+        "火龙王",
+        "火龙",
+        "巨龙",
+        "Blockbench",
+        "生物模型"
+      ],
+      "model": {
+        "protocol": "CC-BY-4.0",
+        "protocol_name": "CC BY 4.0 署名",
+        "protocol_url": "https://creativecommons.org/licenses/by/4.0/deed.zh",
+        "allow_commercial": true,
+        "allow_modify": true,
+        "require_credit": true,
+        "third_party": true,
+        "credit": "dzy",
+        "usage": "本资源为第三方传输（非原作者上传），依据 CC BY 4.0 分发；转载、二创、商用请署名「火龙王 · dzy」并保留本协议声明。",
+        "format": "bbmodel",
+        "software": "Blockbench",
+        "polygons": 1476,
+        "bones": 276,
+        "animations": 14
+      },
+      "release_tag": "res-model-fire-dragon-king-v1.0",
+      "file": {
+        "asset_name": "fire-dragon-king.bbmodel",
+        "size": 563396,
+        "sha256": "1984dfa6fd64c9cb40547e005046741058c189521f43b1f599dfe94f50814c3c",
+        "mime": "application/json"
+      },
+      "preview": {
+        "cover": "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-fire-dragon-king-v1.0/fire-dragon-king-preview.png",
+        "gallery": [
+          "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-model-fire-dragon-king-v1.0/fire-dragon-king-preview.png"
+        ],
+        "kind": "images"
+      },
+      "reviewed_at": "2026-11-18"
+    },
+    {
+      "id": "qinglv-annual-gala",
+      "source": "official",
+      "type": "map",
+      "category": "cat-java-map",
+      "subcategory": "cat-java-map-build",
+      "creator_id": "chatgpt",
+      "title": "青绿山水·年度盛典",
+      "summary": "青绿山水·年度盛典 · Java 版超平坦国风建筑地图：七开间双层主殿、挑空观礼环廊、六间功能房、大戏台与两翼灯廊，约 4.7 万方块；含地图存档、投影、结构文件、数据包与一键建造命令（1.21.1 存档格式，26.3 可用）。",
+      "author": "chatGPT生成",
+      "license": "MIT",
+      "license_name": "MIT 许可证",
+      "license_url": "https://opensource.org/license/mit",
+      "attribution": "青绿山水·年度盛典 · 由 ChatGPT 生成 · MIT 许可证",
+      "third_party": false,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "青绿山水",
+        "年度盛典",
+        "国风",
+        "建筑",
+        "地图",
+        "Java 版",
+        "超平坦",
+        "AI生成"
+      ],
+      "model": {
+        "protocol_url": "https://opensource.org/license/mit",
+        "allow_commercial": true,
+        "allow_modify": true,
+        "require_credit": true,
+        "third_party": false,
+        "credit": "chatGPT生成",
+        "usage": "本资源由 ChatGPT 生成，依据 MIT 许可证发布；可自由使用、修改与再分发，请保留版权声明与本许可声明。"
+      },
+      "release_tag": "res-map-qinglv-annual-gala-v1.0",
+      "file": {
+        "asset_name": "qinglv-annual-gala.zip",
+        "size": 510098,
+        "sha256": "214105827a87be9eb7daded3ac249ee6ca8b176a3faa0d52457b565bb63fb725",
+        "mime": "application/zip"
+      },
+      "preview": {
+        "cover": "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-map-qinglv-annual-gala-v1.0/qinglv-annual-gala-preview.jpg",
+        "gallery": [
+          "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-map-qinglv-annual-gala-v1.0/qinglv-annual-gala-preview.jpg"
+        ],
+        "kind": "images"
+      },
+      "reviewed_at": "2026-11-19"
+    },
+    {
+      "id": "taishan",
+      "source": "official",
+      "type": "map",
+      "category": "cat-java-map",
+      "subcategory": "cat-java-map-build",
+      "creator_id": "chatgpt",
+      "title": "泰山",
+      "summary": "泰山 · Java 版超平坦山岳景观，约 95×95 格：连续可登石阶、南天门、玉皇顶院落、崖壁「泰山」题刻与苍松，约 14.9 万方块；含地图存档、投影、结构文件、数据包与一键建造命令（1.21.1 存档格式，26.3 可用）。",
+      "author": "chatGPT生成",
+      "license": "MIT",
+      "license_name": "MIT 许可证",
+      "license_url": "https://opensource.org/license/mit",
+      "attribution": "泰山 · 由 ChatGPT 生成 · MIT 许可证",
+      "third_party": false,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "泰山",
+        "南天门",
+        "玉皇顶",
+        "山岳",
+        "国风",
+        "建筑",
+        "地图",
+        "Java 版",
+        "AI生成"
+      ],
+      "model": {
+        "protocol_url": "https://opensource.org/license/mit",
+        "allow_commercial": true,
+        "allow_modify": true,
+        "require_credit": true,
+        "third_party": false,
+        "credit": "chatGPT生成",
+        "usage": "本资源由 ChatGPT 生成，依据 MIT 许可证发布；可自由使用、修改与再分发，请保留版权声明与本许可声明。"
+      },
+      "release_tag": "res-map-taishan-v1.0",
+      "file": {
+        "asset_name": "taishan.zip",
+        "size": 773368,
+        "sha256": "a9f66e4a9eb0886cf14d5fc3ee81653ce46b4d5e95cc84a1798511d2bf917e11",
+        "mime": "application/zip"
+      },
+      "preview": {
+        "cover": "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-map-taishan-v1.0/taishan-preview.jpg",
+        "gallery": [
+          "https://github.com/151shi23/MinewaysMobile-Resources/releases/download/res-map-taishan-v1.0/taishan-preview.jpg"
+        ],
+        "kind": "images"
+      },
+      "reviewed_at": "2026-11-19"
+    },
+    {
+      "id": "tc-map-01",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "三条公路分叉口",
+      "summary": "《三条公路分叉口》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "三条公路分叉口",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-01-v1.0",
+      "file": {
+        "asset_name": "tc-map-01.zip",
+        "size": 3126827,
+        "sha256": "d0371ea662a6522ce7a833dc712658837358fa4b1d2cdef551fcdd961acf786e",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-02",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "体育03",
+      "summary": "《体育03》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "体育03",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-02-v1.0",
+      "file": {
+        "asset_name": "tc-map-02.zip",
+        "size": 1128259,
+        "sha256": "9e03538d3a65bdfdca902edc33712ab2611b8a8804a022d1b517efa6f7d291eb",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-03",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "体育04 游泳比赛",
+      "summary": "《体育04 游泳比赛》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "体育04 游泳比赛",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-03-v1.0",
+      "file": {
+        "asset_name": "tc-map-03.zip",
+        "size": 1671887,
+        "sha256": "f56f14ad19c28a241b191fcb2471179ba2c86b80a7a112299e862c3fc8bc8d17",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-04",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "体育场01",
+      "summary": "《体育场01》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 WRL 模型与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "体育场01",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-04-v1.0",
+      "file": {
+        "asset_name": "tc-map-04.zip",
+        "size": 1017260,
+        "sha256": "8e470d9d314d33b63a63b65a31b52dff88ab9706b1379b5aed675c82160b5abd",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-05",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "体育场02",
+      "summary": "《体育场02》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "体育场02",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-05-v1.0",
+      "file": {
+        "asset_name": "tc-map-05.zip",
+        "size": 1766412,
+        "sha256": "76355b8a33cb80dc44a33d8052731b4096759b8b9927bccef9599c6079556fed",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-06",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "停车场",
+      "summary": "《停车场》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "停车场",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-06-v1.0",
+      "file": {
+        "asset_name": "tc-map-06.zip",
+        "size": 3357278,
+        "sha256": "69eef951115c5848edae6bce0d23163a22a1f964a0890c82fcc56cc2e4a571cf",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-07",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "公园&房子",
+      "summary": "《公园&房子》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "公园&房子",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-07-v1.0",
+      "file": {
+        "asset_name": "tc-map-07.zip",
+        "size": 1919716,
+        "sha256": "16c6eb74dcd0a47b57e9142b8ab264b0ec28feaa4d21a38dd689615d504824fb",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-08",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "别墅区01",
+      "summary": "《别墅区01》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "别墅区01",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-08-v1.0",
+      "file": {
+        "asset_name": "tc-map-08.zip",
+        "size": 3622408,
+        "sha256": "451a53973f5b782062731de3f12cc67017a45843aec58c95bb199e2f1a1a1f53",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-09",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "别墅区02",
+      "summary": "《别墅区02》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "别墅区02",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-09-v1.0",
+      "file": {
+        "asset_name": "tc-map-09.zip",
+        "size": 6258306,
+        "sha256": "791c05697d98cac5264472bebe183a62aff43c878078a146860352ce75047bc1",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-10",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "别墅区03",
+      "summary": "《别墅区03》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "别墅区03",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-10-v1.0",
+      "file": {
+        "asset_name": "tc-map-10.zip",
+        "size": 3866567,
+        "sha256": "b6170d256f51f707942c4d37b7270773a7cf23aeecb06732d2bc8f6cb2f53215",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-11",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "别墅区04",
+      "summary": "《别墅区04》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "别墅区04",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-11-v1.0",
+      "file": {
+        "asset_name": "tc-map-11.zip",
+        "size": 1629510,
+        "sha256": "18f56bd61f38b60c475676f67fae7d08e7396cb0cd771b4e6c4a73c22845d7bd",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-12",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "办公楼&公园",
+      "summary": "《办公楼&公园》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "办公楼&公园",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-12-v1.0",
+      "file": {
+        "asset_name": "tc-map-12.zip",
+        "size": 3010697,
+        "sha256": "c5201757707f13a413d63dafec040335a537b06f6f7cf163856bab20dabda818",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-13",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "包围建筑01",
+      "summary": "《包围建筑01》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "包围建筑01",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-13-v1.0",
+      "file": {
+        "asset_name": "tc-map-13.zip",
+        "size": 2020013,
+        "sha256": "ff0aa5780d577294ca83f6d09541746544e50d3e697098ddeac762dcfefc14d2",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-14",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "大型建筑01",
+      "summary": "《大型建筑01》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "大型建筑01",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-14-v1.0",
+      "file": {
+        "asset_name": "tc-map-14.zip",
+        "size": 3621830,
+        "sha256": "4ff7cfe142759ec9ed9d2ada798df79a8b8d1f79f5c64f31a3bc5929a8a158e4",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-15",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "小独栋社区01",
+      "summary": "《小独栋社区01》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "小独栋社区01",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-15-v1.0",
+      "file": {
+        "asset_name": "tc-map-15.zip",
+        "size": 2108429,
+        "sha256": "aab333aa29e777e920de03240cb3261b3a04793fecfbadcc14cda7dff43f9a74",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-16",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "小独栋社区02",
+      "summary": "《小独栋社区02》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "小独栋社区02",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-16-v1.0",
+      "file": {
+        "asset_name": "tc-map-16.zip",
+        "size": 1777246,
+        "sha256": "dca0b4c92f522ba36add4d08f81a25dcfeacf7b66870a95e5be6d0c3f41bc351",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-17",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "小独栋社区03",
+      "summary": "《小独栋社区03》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "小独栋社区03",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-17-v1.0",
+      "file": {
+        "asset_name": "tc-map-17.zip",
+        "size": 1683056,
+        "sha256": "6fd834aa5288e618e9c16753c7d7d466476a7602533ca383b8cba6f7ccd4ebda",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-18",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "小独栋社区04",
+      "summary": "《小独栋社区04》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "小独栋社区04",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-18-v1.0",
+      "file": {
+        "asset_name": "tc-map-18.zip",
+        "size": 2650013,
+        "sha256": "9a88ef8cd18a008afe7a35c6dc389c1f77f5c5663d370319b4e9b2ce7eee8964",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-19",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "小独栋社区05",
+      "summary": "《小独栋社区05》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "小独栋社区05",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-19-v1.0",
+      "file": {
+        "asset_name": "tc-map-19.zip",
+        "size": 2514703,
+        "sha256": "31fc50f712f1409a1879e877100f8467c4ca1738de0d5f209dc95b5cb5335a14",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-20",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "小独栋社区06",
+      "summary": "《小独栋社区06》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "小独栋社区06",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-20-v1.0",
+      "file": {
+        "asset_name": "tc-map-20.zip",
+        "size": 2003733,
+        "sha256": "5155158ca3174a5b993a16462a3f7c520242117bbc423c569c3851091ae79568",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-21",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "小独栋社区07",
+      "summary": "《小独栋社区07》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "小独栋社区07",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-21-v1.0",
+      "file": {
+        "asset_name": "tc-map-21.zip",
+        "size": 1989783,
+        "sha256": "dd07c7e5235010e5092510ef9f5ab9af605b5a06f9dceffd3be5d71d37849125",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-22",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "小独栋社区08",
+      "summary": "《小独栋社区08》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "小独栋社区08",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-22-v1.0",
+      "file": {
+        "asset_name": "tc-map-22.zip",
+        "size": 2483701,
+        "sha256": "86a14bda1e9db8c6d9db0d1f6a766bebd41f8819bfa4a2d979d723d5d7b968db",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-23",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "工厂",
+      "summary": "《工厂》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "工厂",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-23-v1.0",
+      "file": {
+        "asset_name": "tc-map-23.zip",
+        "size": 1647138,
+        "sha256": "4c622cb9349276c364b62094b68c79e6a2aef1c34186ff4ce7e415fbd85cc90b",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-24",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "工厂2",
+      "summary": "《工厂2》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "工厂2",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-24-v1.0",
+      "file": {
+        "asset_name": "tc-map-24.zip",
+        "size": 2528303,
+        "sha256": "d1ff3618df63b59a88258bff863450bb4f0bf76a4454ea84ad7c561bebb5de05",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-25",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "工地01",
+      "summary": "《工地01》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "工地01",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-25-v1.0",
+      "file": {
+        "asset_name": "tc-map-25.zip",
+        "size": 10616900,
+        "sha256": "8759c981a26f060fc0deb84be39952321cba896e9d8e28eb15c48c643da0cc83",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-26",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "工地02（EC小游戏同款）",
+      "summary": "《工地02（EC小游戏同款）》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "工地02（EC小游戏同款）",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-26-v1.0",
+      "file": {
+        "asset_name": "tc-map-26.zip",
+        "size": 5551678,
+        "sha256": "cc7687db47269c4c02f22faa40a0aafbca1cb6ef194c838b0c220c63fea15453",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-27",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "度假酒店",
+      "summary": "《度假酒店》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "度假酒店",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-27-v1.0",
+      "file": {
+        "asset_name": "tc-map-27.zip",
+        "size": 2708484,
+        "sha256": "e804b98a49204cfec690c511045de6916aa07076f7b5eebbdb50b9dbbdfde90b",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-28",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "房子群 （矿物材质全改为铁块）",
+      "summary": "《房子群 （矿物材质全改为铁块）》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "房子群 （矿物材质全改为铁块）",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-28-v1.0",
+      "file": {
+        "asset_name": "tc-map-28.zip",
+        "size": 3974618,
+        "sha256": "17b8de6ff067ef8611212a062ca6d4ad0e599a179ab31bd1ed80d0af3c85ef98",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-29",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "机场1 停车场部分",
+      "summary": "《机场1 停车场部分》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "机场1 停车场部分",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-29-v1.0",
+      "file": {
+        "asset_name": "tc-map-29.zip",
+        "size": 2347461,
+        "sha256": "6f91e0011c6cafee47c67675a669b3d33cc049503434b980bccda89848d48b08",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-30",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "机场1 建筑部分",
+      "summary": "《机场1 建筑部分》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "机场1 建筑部分",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-30-v1.0",
+      "file": {
+        "asset_name": "tc-map-30.zip",
+        "size": 2146005,
+        "sha256": "0721f885f20d0c7b46d2afdec5562b42346e96e6e883a6714f79c644d45eb457",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-31",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "某私人基地",
+      "summary": "《某私人基地》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "某私人基地",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-31-v1.0",
+      "file": {
+        "asset_name": "tc-map-31.zip",
+        "size": 2221523,
+        "sha256": "ea1ed5c304f972d90ecb13e3415abda096e7b9653512df632e11331069e9ba0d",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-32",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "泳池",
+      "summary": "《泳池》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "泳池",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-32-v1.0",
+      "file": {
+        "asset_name": "tc-map-32.zip",
+        "size": 1650495,
+        "sha256": "da91e59486e218b5b80acff6a6c48f5dd81da9da8409f20cefa969e3b0b517f2",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-33",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "泳池2",
+      "summary": "《泳池2》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "泳池2",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-33-v1.0",
+      "file": {
+        "asset_name": "tc-map-33.zip",
+        "size": 1277438,
+        "sha256": "f331c71424c07368050d57502e7cddcfcaf6393cc081c88078a2e47a1247fac0",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-34",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "海上嘉年华",
+      "summary": "《海上嘉年华》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "海上嘉年华",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-34-v1.0",
+      "file": {
+        "asset_name": "tc-map-34.zip",
+        "size": 8713444,
+        "sha256": "3ebb87a961e4407252d93c8a2347f5bc20cc11fa33cdc31ebf706f9dc3751067",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-35",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "海上嘉年华2 游乐场部分",
+      "summary": "《海上嘉年华2 游乐场部分》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "海上嘉年华2 游乐场部分",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-35-v1.0",
+      "file": {
+        "asset_name": "tc-map-35.zip",
+        "size": 2200377,
+        "sha256": "caf746efe20269178b0d822a5aa242d5b29e6bb0e0f0ed649c06da9dff339f17",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-36",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "海上嘉年华2 马戏团基地部分",
+      "summary": "《海上嘉年华2 马戏团基地部分》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "海上嘉年华2 马戏团基地部分",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-36-v1.0",
+      "file": {
+        "asset_name": "tc-map-36.zip",
+        "size": 3541331,
+        "sha256": "c71ce2bc2430ed0a701c98b5f6841a767cc156edf996dbdcab43c2e0c35a8e16",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-37",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "演唱会",
+      "summary": "《演唱会》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "演唱会",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-37-v1.0",
+      "file": {
+        "asset_name": "tc-map-37.zip",
+        "size": 2116142,
+        "sha256": "0c420102f562e847eacbe8c2476c31a356c0809dc02e0a4c89a2424d64c13b4f",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-38",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "演讲台",
+      "summary": "《演讲台》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "演讲台",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-38-v1.0",
+      "file": {
+        "asset_name": "tc-map-38.zip",
+        "size": 1262647,
+        "sha256": "3b64ed18a568c09bf64d59f76eba537998dea0e9c89d1c28a6da16f9d729f219",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-39",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "跑场",
+      "summary": "《跑场》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "跑场",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-39-v1.0",
+      "file": {
+        "asset_name": "tc-map-39.zip",
+        "size": 2338819,
+        "sha256": "aece42dd285957b1961cd331196e7d7cd98b30ffe9720d17b61c36d79ac7312f",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-40",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "海港",
+      "summary": "《海港》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "海港",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-40-v1.0",
+      "file": {
+        "asset_name": "tc-map-40.zip",
+        "size": 1679024,
+        "sha256": "f0e102124b446e0f873f1b3581b2f76aa5e3f89f136fdbb5d77870fc1edb0af8",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-41",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "城市郊区草坪&公路",
+      "summary": "《城市郊区草坪&公路》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "城市郊区草坪&公路",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-41-v1.0",
+      "file": {
+        "asset_name": "tc-map-41.zip",
+        "size": 4085668,
+        "sha256": "0e041bb15f44ddc3fc8db288c82536f69c29b6c124ab060161a7a3f67151ef72",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-42",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "飞机模型",
+      "summary": "《飞机模型》通用 OBJ 地图模型，建筑场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "飞机模型",
+        "地图模型",
+        "建筑场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-42-v1.0",
+      "file": {
+        "asset_name": "tc-map-42.zip",
+        "size": 921050,
+        "sha256": "ec6dba8ac9d33af897d9acee6369beaa0a6641229418ef564bc5895b32dcc06d",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        },
+        {
+          "category": "cat-bedrock-map",
+          "subcategory": "cat-bedrock-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-43",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "恐怖地图 001",
+      "summary": "《恐怖地图 001》通用 OBJ 地图模型，废墟/恐怖场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "恐怖地图 001",
+        "地图模型",
+        "废墟/恐怖场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-43-v1.0",
+      "file": {
+        "asset_name": "tc-map-43.zip",
+        "size": 2077898,
+        "sha256": "2943e26be86fe49d4a78929a0b135037b6a5703782eba02612f5a04bf592804f",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-adventure"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-44",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "恐怖地图 002",
+      "summary": "《恐怖地图 002》通用 OBJ 地图模型，废墟/恐怖场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "恐怖地图 002",
+        "地图模型",
+        "废墟/恐怖场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-44-v1.0",
+      "file": {
+        "asset_name": "tc-map-44.zip",
+        "size": 7255445,
+        "sha256": "65ccbad85c59c70ea11136a2b2cae2a4ffb208685be645d1b156cae9078169c7",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-adventure"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-45",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "恐怖地图 003",
+      "summary": "《恐怖地图 003》通用 OBJ 地图模型，废墟/恐怖场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "恐怖地图 003",
+        "地图模型",
+        "废墟/恐怖场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-45-v1.0",
+      "file": {
+        "asset_name": "tc-map-45.zip",
+        "size": 3802248,
+        "sha256": "a23adb39630584e39840e05273e5cdd43dd70b8d84d9d6d941717f1c8278f2bd",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-adventure"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-46",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "海洋沉船",
+      "summary": "《海洋沉船》通用 OBJ 地图模型，废墟/恐怖场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "海洋沉船",
+        "地图模型",
+        "废墟/恐怖场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-46-v1.0",
+      "file": {
+        "asset_name": "tc-map-46.zip",
+        "size": 5385282,
+        "sha256": "b2ac17a0625db5cd08f8ac13ee42b4fbca6a9e597129d8471d66e06552970789",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-adventure"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-47",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "废墟岸边",
+      "summary": "《废墟岸边》通用 OBJ 地图模型，废墟/恐怖场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "废墟岸边",
+        "地图模型",
+        "废墟/恐怖场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-47-v1.0",
+      "file": {
+        "asset_name": "tc-map-47.zip",
+        "size": 2286378,
+        "sha256": "f6dccee8e1fee3b4b6321c915227425cb7ba4caaa145057ef6b6e9ebd589f2e4",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-adventure"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-48",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "废弃房屋群",
+      "summary": "《废弃房屋群》通用 OBJ 地图模型，废墟/恐怖场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "废弃房屋群",
+        "地图模型",
+        "废墟/恐怖场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-48-v1.0",
+      "file": {
+        "asset_name": "tc-map-48.zip",
+        "size": 2094269,
+        "sha256": "4422aa84b51b7bf2e4df0e49ad90664cf9f392ab2df041a18ee4b24469a5f892",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-adventure"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-49",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "废弃平地 停车场&河",
+      "summary": "《废弃平地 停车场&河》通用 OBJ 地图模型，废墟/恐怖场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "废弃平地 停车场&河",
+        "地图模型",
+        "废墟/恐怖场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-49-v1.0",
+      "file": {
+        "asset_name": "tc-map-49.zip",
+        "size": 2852228,
+        "sha256": "b490f84489c07d0e805a290e5b17c2cb87a59fbf1d051179e2e224e1493bd38f",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-adventure"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-50",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "废弃平地2 40000平方米的",
+      "summary": "《废弃平地2 40000平方米的》通用 OBJ 地图模型，废墟/恐怖场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "废弃平地2 40000平方米的",
+        "地图模型",
+        "废墟/恐怖场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-50-v1.0",
+      "file": {
+        "asset_name": "tc-map-50.zip",
+        "size": 4450913,
+        "sha256": "a5cf542e9ef0e299da9628695d9a0703da12905178c1fb0ca6a5fdca3c8b4ca4",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-adventure"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-51",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "入海口",
+      "summary": "《入海口》通用 OBJ 地图模型，自然风景场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "入海口",
+        "地图模型",
+        "自然风景场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-51-v1.0",
+      "file": {
+        "asset_name": "tc-map-51.zip",
+        "size": 4303243,
+        "sha256": "2f39b90bc77090cf747c14071771a038c09d1033480f6b92099f95e6ddcc22ef",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-scenery"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-52",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "森林01",
+      "summary": "《森林01》通用 OBJ 地图模型，自然风景场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "森林01",
+        "地图模型",
+        "自然风景场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-52-v1.0",
+      "file": {
+        "asset_name": "tc-map-52.zip",
+        "size": 5241730,
+        "sha256": "bf046b7b1aae9dcb8a7037d2a45bbee71e81cf4c16a83934d589f501b8006cfc",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-scenery"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-53",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "森林02",
+      "summary": "《森林02》通用 OBJ 地图模型，自然风景场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "森林02",
+        "地图模型",
+        "自然风景场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-53-v1.0",
+      "file": {
+        "asset_name": "tc-map-53.zip",
+        "size": 2248816,
+        "sha256": "c6b8e1b96dc758f46d01b5750c7f1c90332c6954b6f93ec26eafe5bec947ec68",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-scenery"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-54",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "沙滩2",
+      "summary": "《沙滩2》通用 OBJ 地图模型，自然风景场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "沙滩2",
+        "地图模型",
+        "自然风景场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-54-v1.0",
+      "file": {
+        "asset_name": "tc-map-54.zip",
+        "size": 6644889,
+        "sha256": "ef917f1249e51aa58f3e7a1aa96a1b78c7e78b41a5b35785d530751fcbd9785b",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-scenery"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-55",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "海岸边",
+      "summary": "《海岸边》通用 OBJ 地图模型，自然风景场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "海岸边",
+        "地图模型",
+        "自然风景场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-55-v1.0",
+      "file": {
+        "asset_name": "tc-map-55.zip",
+        "size": 3312578,
+        "sha256": "82a0694957b71adf9ce0f9ba4c4f1bcb00646fc0671bdb92ccf4b7b3335f33d6",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-scenery"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-56",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "田野",
+      "summary": "《田野》通用 OBJ 地图模型，自然风景场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "田野",
+        "地图模型",
+        "自然风景场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-56-v1.0",
+      "file": {
+        "asset_name": "tc-map-56.zip",
+        "size": 7589288,
+        "sha256": "6165c3af445680fe5f7f42e05aaf27fc4200f698e982dc8ce8fdbeced0a610d7",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-scenery"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-57",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "草坪+两个长椅",
+      "summary": "《草坪+两个长椅》通用 OBJ 地图模型，自然风景场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "草坪+两个长椅",
+        "地图模型",
+        "自然风景场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-57-v1.0",
+      "file": {
+        "asset_name": "tc-map-57.zip",
+        "size": 1448791,
+        "sha256": "12b445cfbb43200e34c75891e05c944fa24f275e1f0a4abd6cc441223145acc3",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-scenery"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-58",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "田野公路段",
+      "summary": "《田野公路段》通用 OBJ 地图模型，自然风景场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "田野公路段",
+        "地图模型",
+        "自然风景场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-58-v1.0",
+      "file": {
+        "asset_name": "tc-map-58.zip",
+        "size": 11784483,
+        "sha256": "9488e49c26ed50733ae547ed699ec3a593c5960be20969d2ef5da1ec24024975",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-scenery"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-59",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "郊区公路桥湖水风景",
+      "summary": "《郊区公路桥湖水风景》通用 OBJ 地图模型，自然风景场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "郊区公路桥湖水风景",
+        "地图模型",
+        "自然风景场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-59-v1.0",
+      "file": {
+        "asset_name": "tc-map-59.zip",
+        "size": 17595571,
+        "sha256": "e58261c78ea91e9d6749f3affe751dad2913a55877cb996e2e0bb007435ae38f",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-scenery"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-build"
+        }
+      ]
+    },
+    {
+      "id": "tc-map-60",
+      "source": "official",
+      "type": "model",
+      "category": "cat-cross",
+      "subcategory": "cat-cross-model-map",
+      "creator_id": "triangle-cat",
+      "title": "钓鱼的好地方",
+      "summary": "《钓鱼的好地方》通用 OBJ 地图模型，自然风景场景，由 Triangle cat（三角猫）制作；压缩包内含 OBJ 模型、MTL 材质与贴图，解压后可用 Mineways 或三维软件打开。经作者授权上架，禁止转载、禁止商用。",
+      "author": "Triangle cat（三角猫）",
+      "license": "禁止转载 / 禁止商用（已授权）",
+      "license_name": "保留所有权利 · 禁止转载 · 禁止商用（本次已获授权发布）",
+      "attribution": "作者：Triangle cat（三角猫）· 本次已获授权发布 · 禁止转载 · 禁止商用",
+      "third_party": true,
+      "version": "1.0",
+      "updated_at": "2026-11-19",
+      "tags": [
+        "钓鱼的好地方",
+        "地图模型",
+        "自然风景场景",
+        "OBJ",
+        "通用",
+        "Triangle cat"
+      ],
+      "release_tag": "res-map-tc-60-v1.0",
+      "file": {
+        "asset_name": "tc-map-60.zip",
+        "size": 4303273,
+        "sha256": "93783623453fe39b7c0d8c2474bc9fb61ecba5fa9c2ad0feb352c9b7e9b72c71",
+        "mime": "application/zip"
+      },
+      "reviewed_at": "2026-11-19",
+      "categories": [
+        {
+          "category": "cat-cross",
+          "subcategory": "cat-cross-model-map"
+        },
+        {
+          "category": "cat-java-map",
+          "subcategory": "cat-java-map-scenery"
+        }
+      ]
+    }
+  ]
+}

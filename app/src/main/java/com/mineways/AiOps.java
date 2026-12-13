@@ -405,6 +405,8 @@ public final class AiOps {
             }
             String where = writeDownload(ctx, DIR_PACK, dest);
             AiMemory.remember(ctx, "产物", where == null ? dest.getAbsolutePath() : where);
+            com.mineways.stats.CreationLedger.record(ctx,
+                    com.mineways.stats.CreationLedger.K_AI_GEN, "AI 产物落盘");
             JSONObject o = new JSONObject();
             o.put("ok", true);
             o.put("tool", "pack");
@@ -483,6 +485,8 @@ public final class AiOps {
             }
             String where = writeDownload(ctx, DIR_GIF, dest);
             AiMemory.remember(ctx, "产物", where == null ? dest.getAbsolutePath() : where);
+            com.mineways.stats.CreationLedger.record(ctx,
+                    com.mineways.stats.CreationLedger.K_AI_GEN, "AI 产物落盘");
             JSONObject o = new JSONObject();
             o.put("ok", true);
             o.put("tool", "gif");

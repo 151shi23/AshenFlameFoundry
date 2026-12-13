@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AR 实景摆放</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:transparent;color:#fff;
+            font-family:-apple-system,"Noto Sans CJK SC",sans-serif;-webkit-user-select:none;user-select:none;}
+  canvas{display:block;touch-action:none;}
+  .hud{position:fixed;left:10px;right:10px;font-size:12px;line-height:1.5;pointer-events:none;}
+  #tip{top:10px;background:rgba(0,0,0,.55);padding:7px 10px;border-radius:8px;text-align:center;}
+  #err{top:50%;transform:translateY(-50%);background:rgba(130,25,25,.94);padding:12px 14px;
+       border-radius:10px;display:none;white-space:pre-wrap;font-size:13px;pointer-events:auto;z-index:9;}
+  #bar{bottom:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:auto;}
+  button{font-size:12px;padding:9px 11px;border-radius:8px;border:1px solid rgba(255,255,255,.35);
+         background:rgba(20,22,26,.62);color:#fff;backdrop-filter:blur(6px);}
+  button.on{background:rgba(59,110,168,.85);border-color:#5b8ec8;}
+  #hint{bottom:58px;text-align:center;color:rgba(255,255,255,.85);text-shadow:0 1px 3px #000;}
+</style>
+</head>
+<body>
+<div id="tip" class="hud">AR 实景摆放 · 移动手机找位置，单指拖动 / 双指缩放旋转</div>
+<div id="hint" class="hud"></div>
+<div id="err" class="hud"></div>
+<div id="bar" class="hud">
+  <button id="bGrid" class="on">地面网格</button>
+  <button id="bSensor">跟随视角</button>
+  <button id="bReset">重置位置</button>
+  <button id="bShot">截图</button>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OBJLoader.js"></script>
+<script src="lib/MTLLoader.js"></script>
+<script>
+"use strict";
+/*
+ * AR 实景摆放查看器 —— 摄像头由原生 CameraX 铺在底层，本页 WebGL 画布透明叠在上层，
+ * three.js 只渲染模型 + 地面锚点，于是模型看起来就"摆在现实桌面上"。
+ * 全部离线：three.js 与加载器内置在 assets/arviewer/lib，模型走宿主拦截的 /model/*。
+ * 原生通过 JS 桥调用：ArPlace.loadModel(name) / ArPlace.setPose(a,g,b) / ArPlace.snapshot()。
+ */
+(function () {
+  var tip = document.getElementById('tip');
+  var errBox = document.getElementById('err');
+  var hint = document.getElementById('hint');
+
+  function setTip(t) { tip.textContent = t; }
+  function showErr(title, detail) {
+    errBox.style.display = 'block';
+    errBox.textContent = title + (detail ? '\n\n' + detail : '');
+    setTip('加载失败 —— 详情见红框');
+  }
+  window.onerror = function (msg, src, line, col) {
+    showErr('脚本错误：' + msg, (src || '') + ':' + line + ':' + col);
+    return true;
+  };
+  if (typeof THREE === 'undefined' || !THREE.OBJLoader || !THREE.MTLLoader) {
+    showErr('渲染库缺失', 'assets/arviewer/lib 不完整，请重装安装包。');
+    return;
+  }
+
+  var HOST = 'https://appassets.androidplatform.net';
+  var BASE = HOST + '/model/';            // 模型目录（原生拦截，只读）
+  var renderer, scene, camera, model, meshes = [], mats = [];
+  var anchor, grid, modelRadius = 1, textureCount = 0;
+  var modelBaseY = 0;
+  var sensorOn = false, gridOn = true;
+  var pendingFrame = false;
+
+  // 摆放状态：模型相对锚点的位置 / 绕Y旋转 / 缩放
+  var place = { x: 0, y: 0, z: 0, rot: 0, scale: 1 };
+  var defaultFactor = 1;   // 云控默认倍率，原生在加载前通过 setDefaultFactor 注入
+
+  function initGL() {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x000000, 0);            // ★ 关键：透明，露出底层摄像头
+    if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+    document.body.appendChild(renderer.domElement);
+    attachGestures(renderer.domElement);
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.01, 1e7);
+
+    // 固定相机在原点前上方，"跟随视角"时用传感器旋转模型（等价于转手机看模型）
+    camera.position.set(0, 1.35, 3.2);
+    camera.lookAt(0, 0.9, 0);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5058, 1.15));
+    var d = new THREE.DirectionalLight(0xffffff, 0.85);
+    d.position.set(2, 5, 3);
+    scene.add(d);
+
+    // 地面锚点：一个圆盘 + 网格，给"放在桌面上"的视觉参照
+    anchor = new THREE.Group();
+    grid = new THREE.GridHelper(6, 12, 0x6ec8a0, 0x9aa6b2);
+    grid.material.transparent = true;
+    grid.material.opacity = 0.5;
+    anchor.add(grid);
+    var disc = new THREE.Mesh(
+      new THREE.CircleGeometry(3, 48),
+      new THREE.MeshBasicMaterial({ color: 0x3b6ea8, transparent: true, opacity: 0.10, side: THREE.DoubleSide })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = -0.002;
+    anchor.add(disc);
+    scene.add(anchor);
+
+    requestRender();
+  }
+
+  // ---------- 手势：单指拖动摆放，双指缩放 + 绕Y旋转 ----------
+  var pointers = {}, lastPinch = null;
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function angle(a, b) { return Math.atan2(b.y - a.y, b.x - a.x); }
+  function attachGestures(el) {
+    el.addEventListener('pointerdown', function (e) {
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      el.setPointerCapture(e.pointerId);
+      var ps = Object.keys(pointers);
+      if (ps.length === 2) lastPinch = pinchState();
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (!pointers[e.pointerId]) return;
+      var prev = pointers[e.pointerId];
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ps = Object.keys(pointers);
+      if (ps.length === 1 && !lastPinch) {
+        // 单指拖动：在相机视平面内平移模型
+        place.x += (e.clientX - prev.x) / window.innerWidth * 3 * place.scale;
+        place.y -= (e.clientY - prev.y) / window.innerHeight * 2.5 * place.scale;
+        applyPlace();
+      } else if (ps.length === 2) {
+        var now = pinchState();
+        if (lastPinch) {
+          var k = now.d / Math.max(1, lastPinch.d);
+          place.scale = Math.max(0.05, Math.min(20, place.scale * k));
+          place.rot += now.a - lastPinch.a;
+          applyPlace();
+        }
+        lastPinch = now;
+      }
+    });
+    function end(e) {
+      delete pointers[e.pointerId];
+      if (Object.keys(pointers).length < 2) lastPinch = null;
+    }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  function pinchState() {
+    var ps = Object.keys(pointers);
+    if (ps.length < 2) return null;
+    var a = pointers[ps[0]], b = pointers[ps[1]];
+    return { d: dist(a, b), a: angle(a, b) };
+  }
+  function applyPlace() {
+    if (!model) return;
+    model.position.set(place.x, modelBaseY + place.y, place.z);
+    model.rotation.y = place.rot;
+    model.scale.setScalar(place.scale);
+    requestRender();
+  }
+
+  function requestRender() {
+    if (pendingFrame || !renderer) return;
+    pendingFrame = true;
+    requestAnimationFrame(function () {
+      pendingFrame = false;
+      renderer.render(scene, camera);
+    });
+  }
+
+  function encodePath(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+  function fetchText(url, onProgress) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status + ' @ ' + url);
+      var len = +r.headers.get('content-length') || 0;
+      if (!r.body || !onProgress) return r.text();
+      var reader = r.body.getReader(), chunks = [], got = 0;
+      var pump = function () {
+        return reader.read().then(function (res) {
+          if (res.done) return new TextDecoder().decode(concat(chunks, got));
+          chunks.push(res.value); got += res.value.length;
+          onProgress(len ? got / len : 0, got);
+          return pump();
+        });
+      };
+      return pump();
+    });
+  }
+  function concat(chunks, total) {
+    var out = new Uint8Array(total), off = 0;
+    for (var i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+    return out;
+  }
+  function collectMaterials(obj) {
+    obj.traverse(function (n) {
+      if (!n.isMesh || !n.geometry) return;
+      if (!n.geometry.attributes.normal) n.geometry.computeVertexNormals();
+      meshes.push(n);
+      var m = n.material;
+      if (!m) return;
+      if (m.map && THREE.sRGBEncoding) m.map.encoding = THREE.sRGBEncoding;
+      if (m.aoMap) { m.aoMap = null; m.needsUpdate = true; }
+      m.side = THREE.DoubleSide;
+      m.needsUpdate = true;
+      mats.push(m);
+      if (m.map) textureCount++;
+    });
+  }
+
+  function fitView() {
+    if (!model) return;
+    var box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) { showErr('模型是空的', 'OBJ 里没有可显示的几何体。'); return; }
+    var size = box.getSize(new THREE.Vector3());
+    var center = box.getCenter(new THREE.Vector3());
+    model.position.set(-center.x, -box.min.y, -center.z);   // 底面贴锚点平面
+    modelBaseY = -box.min.y;
+    modelRadius = Math.max(size.x, size.y, size.z) * 0.5 || 1;
+    // 归一到一个合适的桌面尺寸：最长边约 1.6 个世界单位。这个基准存进 fitScale，
+    // 原生尺寸滑块用「相对基准的倍数」控制，reset 也回到这个基准。
+    fitScale = 1.6 / Math.max(size.x, size.y, size.z, 0.001);
+    place.scale = fitScale * defaultFactor;
+    place.x = 0; place.y = 0; place.rot = sensorOn ? place.rot : 0;
+    applyPlace();
+    hint.textContent = '模型已就位 · 拖动调整位置，双指缩放旋转';
+  }
+
+  function loadModel(objName) {
+    meshes = []; mats = []; textureCount = 0;
+    if (model) { scene.remove(model); model = null; }
+    setTip('正在读取模型… ' + objName);
+    var objUrl = BASE + encodePath(objName);
+    fetchText(objUrl, function (p, got) {
+      if (p > 0 && p < 1) setTip('读取模型… ' + Math.round(p * 100) + '%');
+    }).then(function (objText) {
+      var mtlName = objName.replace(/\.obj$/i, '.mtl');
+      var mtlUrl = BASE + encodePath(mtlName);
+      return fetchText(mtlUrl).then(function (mtlText) {
+        mtlText = mtlText.replace(/\\/g, '/');
+        mtlText = mtlText.replace(/^\s*map_Ka\s+.*$/gim, '');
+        var finishMtl = function (text) {
+          try {
+            var loader = new THREE.MTLLoader();
+            loader.setPath(BASE);
+            var mtl = loader.parse(text);
+            if (mtl && mtl.preload) mtl.preload();
+            var ol = new THREE.OBJLoader();
+            ol.setMaterials(mtl || undefined);
+            return ol.parse(objText);
+          } catch (e) { return new THREE.OBJLoader().parse(objText); }
+        };
+        var vals = [];
+        mtlText.replace(/^\s*(?:map_\w+|bump|norm|disp|decal)\s+(.+)$/gm, function (all, v) {
+          v = v.trim();
+          if (v && vals.indexOf(v) < 0 && vals.length < 4) vals.push(v);
+          return all;
+        });
+        if (!vals.length) return finishMtl(mtlText);
+        var first = vals[0], name = first.split('/').pop();
+        var cands = [
+          BASE + first.split('/').map(encodeURIComponent).join('/'),
+          BASE + encodeURIComponent(name),
+          BASE + 'tex/' + encodeURIComponent(name)
+        ];
+        var ci = 0;
+        var rewrite = function (text, strat) {
+          return text.replace(/^(\s*(?:map_\w+|bump|norm|disp|decal)\s+)(.+)$/gm, function (all, pre, v) {
+            v = v.trim();
+            if (!v || /^(?:https?:)?\/\//i.test(v) || v.charAt(0) === '/') return all;
+            var n = v.split('/').pop();
+            return pre + (strat === 0 ? BASE + v.split('/').map(encodeURIComponent).join('/')
+                        : strat === 1 ? BASE + encodeURIComponent(n)
+                                      : BASE + 'tex/' + encodeURIComponent(n));
+          });
+        };
+        var probe = function () {
+          if (ci >= cands.length) return Promise.resolve(finishMtl(mtlText));
+          return fetch(cands[ci], { cache: 'no-store' }).then(function (r) {
+            if (!r.ok) { ci++; return probe(); }
+            var strat = ci; mtlText = rewrite(mtlText, strat);
+            return finishMtl(mtlText);
+          }).catch(function () { ci++; return probe(); });
+        };
+        return probe();
+      }).catch(function () {
+        return new THREE.OBJLoader().parse(objText);
+      });
+    }).then(function (parsed) {
+      if (!parsed || !parsed.isObject3D) { showErr('读取模型失败', 'OBJ 解析结果为空。'); return; }
+      model = parsed;
+      collectMaterials(model);
+      if (!meshes.length) { showErr('OBJ 里没有面', '请确认导出时勾选了模型内容。'); return; }
+      scene.add(model);
+      fitView();
+      setTip('AR 实景就绪 · 单指拖动 / 双指缩放旋转');
+      window.ArPlace && window.ArPlace.onReady && window.ArPlace.onReady();
+    }).catch(function (e) {
+      showErr('模型加载失败', String(e && e.message || e));
+    });
+  }
+
+  // ---------- 原生桥 ----------
+  var fitScale = 1;   // fitView 算出的基准倍率，setScale 以它为 100%
+  window.ArPlace = {
+    onReady: null,
+    loadModel: function (name) { try { loadModel(name); } catch (e) { showErr('加载异常', String(e)); } },
+    // 设备姿态：alpha 指南针角、beta 前后倾、gamma 左右倾（度），转成模型的水平旋转
+    setPose: function (alpha, beta, gamma) {
+      if (!sensorOn || !model) return;
+      place.rot = (alpha || 0) * Math.PI / 180;
+      applyPlace();
+    },
+    setSensor: function (on) { sensorOn = !!on; },
+    // 云控默认倍率，须在 loadModel 之前调用
+    setDefaultFactor: function (f) { if (isFinite(f) && f > 0) defaultFactor = f; },
+    // 倍率控制：factor 是相对 fitView 基准的倍数（1 = 适配尺寸）
+    setScale: function (factor) {
+      if (!model || !isFinite(factor)) return;
+      place.scale = fitScale * factor;
+      applyPlace();
+    },
+    reset: function () { fitView(); },
+    snapshot: function () {
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL('image/png');
+    },
+    ready: function () { return !!model; }
+  };
+
+  // ---------- 按钮 ----------
+  document.getElementById('bGrid').onclick = function () {
+    gridOn = !gridOn; anchor.visible = gridOn;
+    this.classList.toggle('on', gridOn); requestRender();
+  };
+  document.getElementById('bSensor').onclick = function () {
+    sensorOn = !sensorOn;
+    this.classList.toggle('on', sensorOn);
+    if (window.ArNative) window.ArNative.enableSensor(sensorOn);
+    setTip(sensorOn ? '跟随视角已开 · 转动手机改变模型朝向' : '跟随视角已关');
+  };
+  document.getElementById('bReset').onclick = function () { fitView(); };
+  document.getElementById('bShot').onclick = function () {
+    if (window.ArNative) window.ArNative.saveShot(window.ArPlace.snapshot());
+    else setTip('截图需原生支持');
+  };
+
+  window.addEventListener('resize', function () {
+    if (!renderer) return;
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    requestRender();
+  });
+
+  initGL();
+})();
+</script>
+</body>
+</html>
