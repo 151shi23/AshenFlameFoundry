@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/images/banner.jpg" width="420" alt="Mineways Mobile">
+<img src="docs/images/banner.jpg" width="420" alt="AshenFlame Foundry · 烬火工具箱">
 
-# Mineways Mobile · AshenFlame Foundry
+# AshenFlame Foundry · 烬火工具箱
 
-**在手机上把 Minecraft 存档变成可用的 3D 模型**
+**我的世界安卓工具箱：存档导出 OBJ、3D 预览、贴图/材质导出。支持网易版 / Java 版 / 基岩版，全程离线，不上传存档。**
 
 [![License](https://img.shields.io/badge/License-GPL--3.0-3DA639?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
@@ -12,17 +12,33 @@
 [![Stars](https://img.shields.io/github/stars/151shi23/AshenFlameFoundry?style=for-the-badge&logo=github)](https://github.com/151shi23/AshenFlameFoundry/stargazers)
 [![PRs](https://img.shields.io/badge/PRs-welcome-FF6F61?style=for-the-badge)](CONTRIBUTING.md)
 
-Java / 基岩 / 网易存档 → **OBJ**（含贴图与材质），全程离线，不联网、不上传。
-
 </div>
+
+> 一个 App，多个工具；按需使用，不捆绑群聊。
+>
+> 当前包含：Mineways Mobile（存档 → OBJ）、three.js 3D 预览、贴图/材质导出。
 
 <br>
 
 <div align="center">
 
-[它能做什么](#它能做什么) · [快速开始](#快速开始) · [相关仓库](#相关仓库) · [文档](#文档) · [参与贡献](#参与贡献) · [鸣谢](#鸣谢) · [开发者](#开发者) · [English](#english)
+[工具箱里有什么](#工具箱里有什么) · [它能做什么](#它能做什么) · [快速开始](#快速开始) · [相关仓库](#相关仓库) · [文档](#文档) · [参与贡献](#参与贡献) · [鸣谢](#鸣谢) · [开发者](#开发者) · [English](#english)
 
 </div>
+
+---
+
+## 工具箱里有什么
+
+| 模块 | 状态 | 说明 |
+|---|---|---|
+| **Mineways Mobile** | 已上线 | 网易版 / Java / 基岩版存档 → OBJ，含贴图 |
+| **3D 预览** | 已上线 | three.js 离线预览，导出前先看效果 |
+| **贴图/材质导出** | 已上线 | OBJ + MTL + 贴图，直接进 Blender |
+| **NBT 浏览** | 规划中 | 查看存档内的方块/实体数据 |
+| **资源包管理** | 已上线 | 材质包基岩 ⇄ Java 双向转换、贴图替换（导入/导出/替换） |
+
+> 状态口径：**已上线** = 装好就能用；**规划中** = 还没做，不当作现有功能宣传。
 
 ---
 
@@ -157,7 +173,7 @@ Java / 基岩 / 网易存档 → **OBJ**（含贴图与材质），全程离线�
 
 ## English
 
-Mineways Mobile converts Minecraft **Java / Bedrock / NetEase** saves into **OBJ** (with textures and materials) entirely on-device — no upload, no telemetry.
+AshenFlame Foundry is a **Minecraft Android toolbox**. The flagship module, Mineways Mobile, converts **Java / Bedrock / NetEase** saves into **OBJ** (with textures and materials) entirely on-device — no upload, no telemetry. A three.js 3D preview and texture/material export ship with it.
 
 Pick a region, export, preview in 3D, get a ZIP in your Downloads folder.
 
