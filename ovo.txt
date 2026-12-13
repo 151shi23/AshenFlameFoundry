@@ -1,22 +1,27 @@
-# 公告：启动器在线功能说明（全员 · 每次打开都弹）
+# 公告：更新渠道迁移到 GitHub（全员 · 每次打开都弹）
 # 发布方式：直接覆盖仓库根目录 ovo.txt，无需签名 / 无需改 index
-# 2026-10-21：内容与标题沿用上一版，只改两处 ——
-#   ① id 换成 -10b（已读标记按 id 记，换 id = 老用户立刻重新弹一次）
-#   ② once 从 day 改成 always：每次打开软件都弹，不再一天只弹一次。
-#      always 的"每次"是一次进程启动一条：同一进程内 Activity 重建不会重复弹，不会轰炸。
-id: aff-toolbox-stop-2026-10b
+# 2026-12-13：替换上一版「停止更新」公告 ——
+#   ① id 换成 github-2026-12，换 id = 老用户立刻重新弹一次
+#   ② 保留 once: always：这条需要让所有人看到，稳定后再改成 day
+id: aff-toolbox-github-2026-12
 level: info
 once: always
-title: 公告：关于停止更新 AFF 工具箱的说明
+title: 公告：后续更新统一在 GitHub 发布
 body: 各位好：
 body:
-body: 由于 AFF 工具箱的使用用户较少，且可用于后续迭代更新的反馈几乎没有，经评估，我们决定停止对 AFF 工具箱进行更新与维护。
-body: 已发布的相关内容将不再继续调整；后续如有版本变化，相关功能可能失效或不再兼容，恕不再另行通知。
-body: 感谢大家此前使用与反馈。如有疑问，可在群内提出。
+body: 此前「停止更新」的公告作废。后续所有版本、修复与功能更新，统一在本项目的 GitHub 发布。
+body:
+body: 获取更新
+body: 打开下方链接，在 Releases 里下载最新版安装包即可覆盖安装，不会丢失数据。
+body: https://github.com/151shi23/AshenFlameFoundry/releases
 body:
 body: 几点说明
-body: 停止更新不代表删除现有内容，但不再保证可用性。
-body: 与 AFF 工具箱相关的更新建议与问题反馈将不再处理。
-body: 后续如有变化，将另行公告。
-body: 感谢理解。
+body: 1. 这里不再单独发布更新公告，一切以 GitHub Releases 为准。
+body: 2. 旧版本仍可继续使用，但不再保证功能完整；建议更新到最新版。
+body: 3. 问题反馈与功能建议请走 GitHub Issues，能附上截图和导出报告最好。
+body: 4. 本项目为个人主导开发，不隶属任何团队或组织，响应时间请放宽预期。
+body:
+body: 感谢支持。
+url: https://github.com/151shi23/AshenFlameFoundry/releases
+button: 前往 GitHub|url|https://github.com/151shi23/AshenFlameFoundry/releases
 button: 知道了|close
