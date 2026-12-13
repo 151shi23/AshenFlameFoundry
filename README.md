@@ -90,8 +90,8 @@ Java / 基岩 / 网易存档 → **OBJ**（含贴图与材质），全程离线�
 
 ## 鸣谢
 
-**[蚩尤](docs/credits.md)** —— 测试：找出多个重大 bug（导出选项失效、3D 预览、导出 0 方块、玻璃等方块漏导、维度错误、选择器三态…），每次都给出可复现的现象与可靠日志
-**[ZERO寂灵](https://github.com/ZEROJILING)** —— 策划与移植主导（功能取舍、与桌面版行为对齐、安卓端交互），并参与测试
+**[AshenFlame·赤犹](docs/credits.md)** —— 测试：找出多个重大 bug（导出选项失效、3D 预览、导出 0 方块、玻璃等方块漏导、维度错误、选择器三态…），每次都给出可复现的现象与可靠日志
+**[AshenFlame·ZERO寂零](https://github.com/ZEROJILING)** —— 策划与移植主导（功能取舍、与桌面版行为对齐、安卓端交互），并参与测试
 **[WINDQI](https://github.com/WINDQI2380570091)** —— 界面与主题：浅色主题、Google Sans 字体、设计令牌与连续曲率圆角（PR #1）
 
 完整名单与上游依赖见 [docs/credits.md](docs/credits.md)。
