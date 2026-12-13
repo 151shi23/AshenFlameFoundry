@@ -2,12 +2,12 @@
   "_comment": "启动闸门的备用策略源（raw 静态，规避 GitHub API 限流/被墙）。格式与 GitHub Releases API 一致：{\"releases\":[…]}；正文里的关键词规则与最新版 Release 正文保持同步。",
   "releases": [
     {
-      "tag": "v5.12",
-      "name": "AshenFlame Foundry 5.12",
-      "published_at": "2026-10-06T07:50:00Z",
+      "tag": "v5.60",
+      "name": "AshenFlame Foundry 5.60",
+      "published_at": "2026-12-13T12:00:42Z",
       "draft": false,
-      "url": "https://github.com/151shi23/AshenFlameFoundry/releases/tag/v5.12",
-      "body": "更新 全部\n日志 全部\n离线 放行\n缓存 7\n重试 3\n超时 12\n镜像: https://raw.githubusercontent.com/151shi23/AshenFlameFoundry/main/policy.json\n标题: 公告：AshenFlame Foundry 5.12 现已发布\n说明: 现将 5.12 更新内容公布如下：一、新增「剪辑标识清除」（限制功能，1 个激活码用一次）；二、修复「白名单功能」页整页空白、视频剪辑入口不显示；三、格式转换新增 .blend 转 GLB / OBJ / STL。\n公告: 本版为提示更新，不强制更新；覆盖安装不丢失数据，继续使用旧版本不受影响。\n按钮: 前往下载 5.12\n链接: https://github.com/151shi23/AshenFlameFoundry/releases/download/v5.12/AshenFlameFoundry-5.12.apk\n备用链接: https://github.com/151shi23/AshenFlameFoundry/releases\nSHA256: 6d92c174e3538c2992f2daa1e04344299c5463627e2b0418fd19fa964ed46c44\n大小: 186MB\n\n## AshenFlame Foundry 5.12（versionCode 522）\n\n- 新增「剪辑标识清除」：不转码抹掉剪映 / 快影 / 必剪 写进视频元数据的标识，限制功能（1 个激活码用一次），白名单账号免码。\n- 修复「白名单功能」页整页空白（视频剪辑入口看不见）。\n- 提示更新，不强制；每次启动都显示。\n"
+      "url": "https://github.com/151shi23/AshenFlameFoundry/releases/tag/v5.60",
+      "body": "更新 全部\n日志 全部\n离线 放行\n缓存 7\n重试 3\n超时 12\n镜像: https://raw.githubusercontent.com/151shi23/AshenFlameFoundry/main/policy.json\n标题: 公告：AshenFlame Foundry 5.60 现已发布\n说明: 现将 5.60 更新内容公布如下：一、内置 Blockbench 离线模型工作室（插件、作品库、标签页自动保存、超大模型流畅）；二、母带-V 高解析无损音频（96kHz / 24bit 直通，并修复静音与爆响）；三、P3D 工程工具与主题二维码；四、新增稀疏文件制作器与开源商店；五、多处稳定性修复。\n公告: 本版为提示更新，不强制更新；覆盖安装不丢失数据，继续使用旧版本不受影响。\n按钮: 前往下载 5.60\n链接: https://github.com/151shi23/AshenFlameFoundry/releases/download/v5.60/AshenFlameFoundry-5.60.apk\n备用链接: https://github.com/151shi23/AshenFlameFoundry/releases\nSHA256: 24e4bfb75efaf8c9770808e22e1f5b7cf854cfeecb6b4a5f31982ce0ead1763a\n大小: 209MB\n\n---\n\n## AshenFlame Foundry 5.60（versionCode 570）\n\n本版是自 5.12 以来累积改动的汇总。提示更新，不强制。\n\n### 一、内置 Blockbench 模型工作室\n\n- 内置完整 Blockbench，全程离线，默认简体中文。\n- 触屏适配：单指旋转，双指缩放与平移。\n- 插件系统：可装官方插件，内置离线镜像；在应用内启停与更新。\n- 作品库：工程存在本机，随时打开继续编辑。\n- 标签页自动保存：退出应用再进来，标签页与编辑内容都还在。\n- 超大模型：网格批量合并后绘制调用从数千降到数十，十万方块级工程也能流畅拖动。\n\n### 二、母带-V 高解析音频\n\n- 支持 96kHz / 24bit FLAC 无损，重采样与均衡链输出 48kHz。\n- 修复整链静音：解码器输出被按错误位宽读取，电平溢出后污染滤波器状态，导致永久无声。\n- 修复间断与爆响：音频写入发生短写时没有补齐剩余部分。\n- 修复拖动进度条后的落点偏移。\n\n### 三、P3D 工程工具\n\n- 导出 OBJ、BB、BB 骨骼三种格式。\n- 支持蒙皮网格与 bindpose，超大型工程的位置与骨骼已完成修复。\n- 贴图、UV、材质槽修复。\n\n### 四、新增工具\n\n- 稀疏文件制作器：声明大小与实际占用分离，不真实占用磁盘。\n- 主题二维码：主题码可生成二维码分享，也能从图片识别导入。\n- 开源商店：应用内浏览与安装。\n- 云控功能目录：上架、下架、档位、灰度由云端下发，无需发版。\n\n### 五、稳定性\n\n- 启动闸门公告渲染不再越界崩溃。\n- 云端配置全部签名校验，配置写坏时自动回退默认，不影响启动。\n\n以上内容均在本机完成，不上传存档。"
     }
   ]
 }
