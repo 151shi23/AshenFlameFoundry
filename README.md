@@ -6,6 +6,7 @@
 
 **我的世界安卓工具箱：存档导出 OBJ、3D 预览、贴图/材质导出。支持网易版 / Java 版 / 基岩版，全程离线，不上传存档。**
 
+[![Android CI](https://github.com/151shi23/AshenFlameFoundry/actions/workflows/android.yml/badge.svg?branch=main&style=for-the-badge)](https://github.com/151shi23/AshenFlameFoundry/actions/workflows/android.yml)
 [![License](https://img.shields.io/badge/License-GPL--3.0-3DA639?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
 [![Release](https://img.shields.io/github/v/release/151shi23/AshenFlameFoundry?style=for-the-badge&label=latest)](https://github.com/151shi23/AshenFlameFoundry/releases)
