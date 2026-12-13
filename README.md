@@ -113,14 +113,14 @@
 
 ## 文档
 
-| 我想用 | 我想改 | 我想参与 |
-|---|---|---|
-| [功能总览](docs/features.md) | [构建](docs/build.md) | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| [导出选项的三态](docs/export-options.md) | [目录结构](docs/layout.md) | [CONTRIBUTORS.md](CONTRIBUTORS.md) |
-| [常见问题](docs/faq.md) | [模组转换](docs/mod-conversion.md) | [SECURITY.md](SECURITY.md) |
-| [鸣谢](docs/credits.md) | [云控与云端配置](docs/cloud.md) | [Discussions](https://github.com/151shi23/AshenFlameFoundry/discussions) |
+**唯一的完整索引在 [docs/README.md](docs/README.md)** —— 明细只在那里维护（这里只放门牌，避免两边各写一份然后各自漂移）。
 
-完整索引见 [docs/README.md](docs/README.md)。
+| 你要做的事 | 从这几份开始 |
+|---|---|
+| **用** · 装好、导出、某个方块没出来 | [功能总览](docs/features.md) · [常见问题](docs/faq.md) · [导出选项的三态](docs/export-options.md) · [模组转换](docs/mod-conversion.md) |
+| **选** · 它和 Mineways（PC）/ 其他手机工具比怎么样 | [对比表](docs/compare.md) |
+| **建** · 编译、改代码、搞懂内部机制 | [构建](docs/build.md) · [目录结构](docs/layout.md) · [云控与云端配置](docs/cloud.md) · [微软账号登录](docs/magicloader-ms-login.md) |
+| **参与** · Issue / PR / 漏洞 / 挂名 | [CONTRIBUTING](CONTRIBUTING.md) · [CONTRIBUTORS](CONTRIBUTORS.md) · [SECURITY](SECURITY.md) · [鸣谢](docs/credits.md) · [Discussions](https://github.com/151shi23/AshenFlameFoundry/discussions) |
 
 ---
 

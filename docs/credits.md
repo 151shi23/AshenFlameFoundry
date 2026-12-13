@@ -11,7 +11,7 @@
 这些 bug 大多只在手机上出现，没有可靠的日志与现象描述就定位不了；没有功能取舍，做出来的东西也对不上真实需求。
 **移植（桌面版 → 安卓）与全部实现由开发者本人全权主导。**
 
-同时感谢上游开源项目：**Mineways**（Eric Haines）、**Chunker**（hivemc）、**three.js**、**Blockbench**、**lodepng** 等（许可见 [`THIRD_PARTY.md`](THIRD_PARTY.md)）；以及每一位提交反馈、帮忙测试的朋友。
+同时感谢上游开源项目：**Mineways**（Eric Haines）、**Chunker**（hivemc）、**three.js**、**Blockbench**、**lodepng** 等（许可见 [`THIRD_PARTY.md`](../THIRD_PARTY.md)）；以及每一位提交反馈、帮忙测试的朋友。
 
 ---
 
@@ -35,7 +35,6 @@
 | **Google Sans** | 默认拉丁字体 | OFL-1.1 |
 
 逐条许可与使用位置见 [THIRD_PARTY.md](../THIRD_PARTY.md)。
-
 
 ## 关于开发者
 
