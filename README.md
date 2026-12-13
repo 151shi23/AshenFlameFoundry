@@ -2,16 +2,25 @@
 
 <img src="docs/images/banner.jpg" width="420" alt="Mineways Mobile">
 
-# Mineways Mobile
+# Mineways Mobile · AshenFlame Foundry
 
 **在手机上把 Minecraft 存档变成可用的 3D 模型**
 
-[![License](https://img.shields.io/badge/License-GPLv3-3DA639?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
-[![Release](https://img.shields.io/github/v/release/151shi23/AshenFlameFoundry?style=flat-square&label=release)](https://github.com/151shi23/AshenFlameFoundry/releases)
-[![PRs](https://img.shields.io/badge/PRs-welcome-FF6F61?style=flat-square)](CONTRIBUTING.md)
+[![License](https://img.shields.io/badge/License-GPL--3.0-3DA639?style=for-the-badge)](LICENSE)
+[![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
+[![Release](https://img.shields.io/github/v/release/151shi23/AshenFlameFoundry?style=for-the-badge&label=latest)](https://github.com/151shi23/AshenFlameFoundry/releases)
+[![Stars](https://img.shields.io/github/stars/151shi23/AshenFlameFoundry?style=for-the-badge&logo=github)](https://github.com/151shi23/AshenFlameFoundry/stargazers)
+[![PRs](https://img.shields.io/badge/PRs-welcome-FF6F61?style=for-the-badge)](CONTRIBUTING.md)
 
 Java / 基岩 / 网易存档 → **OBJ**（含贴图与材质），全程离线，不联网、不上传。
+
+</div>
+
+<br>
+
+<div align="center">
+
+[它能做什么](#它能做什么) · [快速开始](#快速开始) · [相关仓库](#相关仓库) · [文档](#文档) · [参与贡献](#参与贡献) · [鸣谢](#鸣谢) · [开发者](#开发者) · [English](#english)
 
 </div>
 
@@ -45,6 +54,37 @@ Java / 基岩 / 网易存档 → **OBJ**（含贴图与材质），全程离线�
 2. 选存档文件夹（支持 Shizuku 直读 `Android/data`）
 3. 填 `X Y Z` 框选，选对**维度**
 4. 点「开始导出」→ 出 OBJ + MTL + 贴图，可打包 ZIP 到「下载」
+
+---
+
+## 相关仓库
+
+项目不止一个仓库：主程序、资源包、官网、云控闸门、资源广场各有分工。
+
+| 仓库 | 作用 |
+|---|---|
+| [AshenFlameFoundry](https://github.com/151shi23/AshenFlameFoundry) | **主仓库** —— 安卓端源码（你在这里） |
+| [AshenFlameAssets](https://github.com/151shi23/AshenFlameAssets) | 按需下载资源包，不随主 APK 分发 |
+| [AshenFlameFoundry-site](https://github.com/151shi23/AshenFlameFoundry-site) | 官网 —— PC 一镜到底 3D 版 + 手机翻页版 |
+| [Mineways-Gate](https://github.com/151shi23/Mineways-Gate) | 云控标记仓库：根目录 1 个文件 = 放行，出现第 2 个 = 拦截停服 |
+| [MinewaysMobile-Resources](https://github.com/151shi23/MinewaysMobile-Resources) | 资源广场目录 |
+| [opencut-classic](https://github.com/151shi23/opencut-classic) | 剪辑器安卓移植（离线字幕识别、在线字体包、花字与关键帧动画） |
+
+**社区衍生**
+
+| 仓库 | 作用 |
+|---|---|
+| [AshenFlameFoundry-Remix](https://github.com/WINDQI2380570091/AshenFlameFoundry-Remix) | 浅色主题 / Google Sans 字体，改动已通过 PR #1 合入主仓库 |
+
+**上游项目**
+
+| 项目 | 作用 |
+|---|---|
+| [Mineways](https://github.com/erich666/Mineways) | 读档 / 网格 / OBJ 导出内核 |
+| [OpenCut](https://github.com/OpenCut-app/OpenCut) | 剪辑器前端 |
+| [Chunker](https://github.com/hivemc/chunker) | 基岩版 → Java 版世界转换 |
+
+完整依赖与许可见 [THIRD_PARTY.md](THIRD_PARTY.md)。
 
 ---
 
@@ -90,28 +130,13 @@ Java / 基岩 / 网易存档 → **OBJ**（含贴图与材质），全程离线�
 
 ## 鸣谢
 
-**[AshenFlame·赤犹](docs/credits.md)** —— 测试：找出多个重大 bug（导出选项失效、3D 预览、导出 0 方块、玻璃等方块漏导、维度错误、选择器三态…），每次都给出可复现的现象与可靠日志
+**[AshenFlame·赤犹](docs/credits.md)** —— 测试：找出多个重大 bug（导出选项失效、3D 预览、0 方块、玻璃漏导、维度错误、选择器三态…），每次都给出可复现的现象与可靠日志
+
 **[AshenFlame·ZERO寂零](https://github.com/ZEROJILING)** —— 策划与新功能建议（功能取舍与优先级、方向提案）
+
 **[WINDQI](https://github.com/WINDQI2380570091)** —— 界面与主题：浅色主题、Google Sans 字体、设计令牌与连续曲率圆角（PR #1）
 
 完整名单与上游依赖见 [docs/credits.md](docs/credits.md)。
-
----
-
----
-
-## English
-
-Mineways Mobile converts Minecraft **Java / Bedrock / NetEase** saves into **OBJ** (with textures and materials) entirely on-device — no upload, no telemetry.
-
-Pick a region, export, preview in 3D, get a ZIP in your Downloads folder.
-
-- **Docs are maintained in Chinese** (single source, no drift): start at [docs/README.md](docs/README.md)
-- **Build**: JDK 17 · NDK 26.3.11579264 · compileSdk 34 — see [docs/build.md](docs/build.md)
-- **Not in repo**: APKs (use [Releases](https://github.com/151shi23/AshenFlameFoundry/releases)), `assets/`, `jniLibs/`
-- **Never move** `policy.json` / `ovo.txt` / `story.txt` — the app fetches them from this repo's raw URLs at runtime
-
-License: GPL-3.0. Third-party notices in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ---
 
@@ -128,10 +153,24 @@ License: GPL-3.0. Third-party notices in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 **移植（桌面版 Mineways → 安卓）与全部实现由开发者本人全权主导**，不委托他人。
 
+---
+
+## English
+
+Mineways Mobile converts Minecraft **Java / Bedrock / NetEase** saves into **OBJ** (with textures and materials) entirely on-device — no upload, no telemetry.
+
+Pick a region, export, preview in 3D, get a ZIP in your Downloads folder.
+
+- **Docs are maintained in Chinese** (single source, no drift): start at [docs/README.md](docs/README.md)
+- **Related repos**: assets, website, cloud gate, resource plaza — see [Related repositories](#相关仓库)
+- **Build**: JDK 17 · NDK 26.3.11579264 — see [docs/build.md](docs/build.md)
+- **Not in repo**: APKs (use [Releases](https://github.com/151shi23/AshenFlameFoundry/releases)), `assets/`, `jniLibs/`
+- **Never move** `policy.json` / `ovo.txt` / `story.txt` — the app fetches them from this repo's raw URLs at runtime
+
+---
+
 ## 许可 / License
 
 [GPL-3.0](LICENSE)。第三方组件与逐条许可见 [THIRD_PARTY.md](THIRD_PARTY.md)。
-
-## 免责声明
 
 本项目与 Mojang、Microsoft、网易无关。请仅用于自己拥有或获授权的存档。
