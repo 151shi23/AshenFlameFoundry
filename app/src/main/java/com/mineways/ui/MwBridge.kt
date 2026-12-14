@@ -94,6 +94,15 @@ object MwInsets {
     val bottomNavDp = androidx.compose.runtime.mutableIntStateOf(0)
 }
 
+/** 后台更新检查结果：有可用新版本时在工具箱顶栏显示蓝色「更新」按钮。 */
+object MwUpdateBus {
+    @JvmField
+    val available = androidx.compose.runtime.mutableStateOf(false)
+
+    @JvmField
+    val targetTag = androidx.compose.runtime.mutableStateOf("")
+}
+
 interface MwUiHost {
 
     companion object {
@@ -133,6 +142,9 @@ interface MwUiHost {
 
         /** 关于页「诊断与日志」：AppLog.bundle 全量日志，可复制/分享。 */
         const val ACTION_LOG = 21
+
+        /** 顶栏蓝色「更新」按钮：打开原版更新页面（保留完整更新提示与下载逻辑）。 */
+        const val ACTION_UPDATE = 22
     }
 
     /** 界面参数（云控可覆盖）。 */

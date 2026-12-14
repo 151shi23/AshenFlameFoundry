@@ -56,13 +56,13 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
 
     // ---------------------------------------------------------------- 色板（唯一强调色：熔炉橙）
 
-    private static final int BG = 0xFF000000;
-    private static final int PANEL = 0x14FFFFFF;
-    private static final int LINE = 0x14FFFFFF;
-    private static final int TEXT = 0xFFFFFFFF;
-    private static final int DIM = 0x99FFFFFF;
-    private static final int DIM2 = 0x5CFFFFFF;
-    private static final int ACCENT = 0xFFFFFFFF;
+    private int BG = 0xFF000000;
+    private int PANEL = 0x14FFFFFF;
+    private int LINE = 0x14FFFFFF;
+    private int TEXT = 0xFFFFFFFF;
+    private int DIM = 0x99FFFFFF;
+    private int DIM2 = 0x5CFFFFFF;
+    private int ACCENT = 0xFFFFFFFF;
 
     /**
      * 档位常量只有 {@code FeatureGate} 那一份。这里以前另写了一套 {@code 1=白名单、2=限制}，
@@ -349,6 +349,18 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 桌面图标：12-31 起自动换成 2027 版，1-07 之后自动换回（原在启动闸门最前执行，现迁至主入口）
+        try {
+            com.mineways.newyear.IconSwitch.apply(this);
+            com.mineways.newyear.IconSwitch.ensureAlarm(this);
+        } catch (Throwable ignored) {}
+        BG = com.mineways.ui.MwViews.bg(this);
+        PANEL = com.mineways.ui.MwViews.surface(this);
+        LINE = com.mineways.ui.MwViews.hairline(this);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
+        DIM2 = com.mineways.ui.MwViews.text3(this);
+        ACCENT = com.mineways.ui.MwViews.style(this).accent;
         setContentView(buildRoot());
         sHome = new java.lang.ref.WeakReference<>(this);
         // 首次启动：未同意服务条款/用户协议/隐私声明之前，权限申请、公告、定时任务一律不执行
@@ -376,6 +388,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         AvatarLoader.init(getCacheDir());     // 社区头像的磁盘缓存目录（cacheDir/avatar）
         // 云端功能目录：先用上次有效缓存立刻生效，再后台拉 features.txt 刷新
         com.mineways.cloud.CloudCatalog.init(this);
+        // 后台静默检查更新：不阻塞进主界面，有新版本时在顶栏显示蓝色「更新」按钮
+        UpdateGateActivity.checkInBackground(this);
         // 守护的自动值守要排在云控之后：guard_on 没下发就不起，本地记住的意愿不能绕过闸门
         com.mineways.guardlink.GuardLinkActivity.autostartIfWanted(this);
         // 公告必须排在云控之后：notice_off / notice_ids 这些开关要读得到配置，
@@ -1228,7 +1242,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         TextView shareTitle = new TextView(this);
         shareTitle.setText("设置分享码");
         shareTitle.setTextSize(18);
-        shareTitle.setTextColor(0xFFFFFFFF);
+        shareTitle.setTextColor(TEXT);
         shareTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         shareCard.addView(shareTitle);
         TextView shareSub = new TextView(this);
@@ -1277,7 +1291,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         loginRow.setBackground(round(PANEL, 14));
         TextView loginState = new TextView(this);
         loginState.setTextSize(14);
-        loginState.setTextColor(Identities.hasAny(this) ? ACCENT : 0xE6FFFFFF);
+        loginState.setTextColor(Identities.hasAny(this) ? ACCENT : TEXT);
         loginState.setText(loginSummary());
         loginRow.addView(loginState, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1309,7 +1323,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         TextView body = new TextView(this);
         body.setText(getString(R.string.about_body));
         body.setTextSize(13);
-        body.setTextColor(0xE6FFFFFF);
+        body.setTextColor(TEXT);
         body.setLineSpacing(dp(6), 1f);
         panel.addView(body);
 
@@ -1368,7 +1382,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
         t.setText(text);
         t.setTextSize(12);
-        t.setTextColor(0xFFE8E8E8);
+        t.setTextColor(TEXT);
         t.setLineSpacing(dp(4), 1f);
         t.setTextIsSelectable(true);
         panel.addView(t);
@@ -1467,7 +1481,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         TextView body = new TextView(this);
         body.setText(sb);
         body.setTextSize(12);
-        body.setTextColor(0xE6FFFFFF);
+        body.setTextColor(TEXT);
         body.setLineSpacing(dp(4), 1f);
         body.setTextIsSelectable(true);
         panel.addView(body);
@@ -1690,7 +1704,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         panel.setPadding(dp(16), dp(16), dp(16), dp(16));
         TextView t = new TextView(this);
         t.setTextSize(12);
-        t.setTextColor(0xE6FFFFFF);
+        t.setTextColor(TEXT);
         t.setLineSpacing(dp(5), 1f);
         t.setText("· 地图数据：© OpenStreetMap contributors（Overpass / OSM 瓦片）、Overture Maps、AWS Terrain Tiles"
                 + " —— 「真实世界」生成的底图全部来自它们。\n"
@@ -3142,6 +3156,10 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                     debugNewYearTap();
                 }
                 com.mineways.cloud.CloudCatalog.refresh(this);
+                UpdateGateActivity.checkInBackground(this);
+                break;
+            case com.mineways.ui.MwUiHost.ACTION_UPDATE:
+                UpdateGateActivity.openManual(this);
                 break;
             case com.mineways.ui.MwUiHost.ACTION_LOGIN:
                 openLoginPanel();

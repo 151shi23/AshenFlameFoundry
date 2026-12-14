@@ -120,7 +120,7 @@ public class UniversalExtractActivity extends AppCompatActivity {
         String notice = UeFlags.notice();
         if (!notice.isEmpty()) {
             TextView n = note("公告：" + notice);
-            n.setTextColor(0xFFFFD479);
+            n.setTextColor(com.mineways.ui.MwViews.warn(this));
             root.addView(n);
         }
 
@@ -138,8 +138,8 @@ public class UniversalExtractActivity extends AppCompatActivity {
 
         EditText path = new EditText(this);
         path.setHint("或直接填本机路径（/storage/emulated/0/Download/xxx.zip）");
-        path.setTextColor(Color.WHITE);
-        path.setHintTextColor(0xFF808080);
+        path.setTextColor(com.mineways.ui.MwViews.text(this));
+        path.setHintTextColor(com.mineways.ui.MwViews.text3(this));
         path.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         pick.addView(path);
         Button open = button("打开这个路径");
@@ -178,7 +178,7 @@ public class UniversalExtractActivity extends AppCompatActivity {
         if (UeFlags.search()) {
             searchBox = new EditText(this);
             searchBox.setHint("搜索条目：名称 / 分类 / 格式");
-            searchBox.setTextColor(Color.WHITE);
+            searchBox.setTextColor(com.mineways.ui.MwViews.text(this));
             searchBox.setHintTextColor(0xFF808080);
             searchBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             searchBox.addTextChangedListener(new TextWatcher() {
@@ -390,7 +390,7 @@ public class UniversalExtractActivity extends AppCompatActivity {
     private void addCatChip(String label, String cat) {
         Button b = button(label);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        b.setTextColor(cat.equals(filterCat) ? 0xFFFFD479 : 0xFFD8D8D8);
+        b.setTextColor(cat.equals(filterCat) ? com.mineways.ui.MwViews.warn(this) : com.mineways.ui.MwViews.text(this));
         b.setOnClickListener(v -> {
             filterCat = cat;
             renderCatBar();
@@ -427,7 +427,7 @@ public class UniversalExtractActivity extends AppCompatActivity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             CheckBox c = new CheckBox(this);
             c.setText(itemLabel(it));
-            c.setTextColor(0xFFD8D8D8);
+            c.setTextColor(com.mineways.ui.MwViews.text(this));
             c.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             c.setChecked(selected.contains(it.id));
             c.setOnCheckedChangeListener((v, on) -> {
@@ -789,7 +789,7 @@ public class UniversalExtractActivity extends AppCompatActivity {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        t.setTextColor(Color.WHITE);
+        t.setTextColor(com.mineways.ui.MwViews.text(this));
         t.setPadding(0, 0, 0, dp(6));
         return t;
     }
@@ -798,7 +798,7 @@ public class UniversalExtractActivity extends AppCompatActivity {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        t.setTextColor(Color.WHITE);
+        t.setTextColor(com.mineways.ui.MwViews.text(this));
         t.setPadding(0, 0, 0, dp(6));
         return t;
     }
@@ -807,7 +807,7 @@ public class UniversalExtractActivity extends AppCompatActivity {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        t.setTextColor(0xFFB0B0B0);
+        t.setTextColor(com.mineways.ui.MwViews.text2(this));
         t.setPadding(0, dp(4), 0, dp(4));
         t.setTextIsSelectable(true);
         return t;

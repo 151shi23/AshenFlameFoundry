@@ -692,7 +692,7 @@ public final class MwViews {
         return t;
     }
 
-    /** 把调用方传入的传统深色常量（TEXT / TEXT_2 / TEXT_3 / 语义色）映射到当前深浅色。 */
+    /** 把调用方传入的传统深色常量（TEXT / TEXT_2 / TEXT_3 / 泛白中性色 / 语义色）映射到当前深浅色。 */
     public static int resolveTextColor(Context c, int color) {
         if (isDark(c)) {
             return color;
@@ -708,6 +708,23 @@ public final class MwViews {
         }
         if (isSemantic(color)) {
             return adaptSemantic(c, color);
+        }
+        // 兜底：任意浅灰/半透明白等深色模式中性字色，在浅色模式下映射为对应层级深墨色
+        int a = color >>> 24;
+        if (a >= 0x30) {
+            int r = Color.red(color), g = Color.green(color), b = Color.blue(color);
+            int mx = Math.max(r, Math.max(g, b));
+            int mn = Math.min(r, Math.min(g, b));
+            int lum = (r * 299 + g * 587 + b * 114) / 1000;
+            if (mx - mn <= 38 && lum >= 165) {
+                if (a >= 0xD0) {
+                    return TEXT_LIGHT;
+                }
+                if (a >= 0x70) {
+                    return TEXT_2_LIGHT;
+                }
+                return TEXT_3_LIGHT;
+            }
         }
         return color;
     }
@@ -1053,6 +1070,9 @@ public final class MwViews {
                 View decor = w.getDecorView();
                 if (decor != null) {
                     MwDefaultFonts.applyTree(decor);
+                    if (!st.dark && decor instanceof ViewGroup) {
+                        adaptDialogTexts((ViewGroup) decor, c);
+                    }
                 }
             }
             if (d instanceof android.app.AlertDialog) {
@@ -1067,6 +1087,28 @@ public final class MwViews {
                 styleDialogBtn(ad.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL), st, false);
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static void adaptDialogTexts(ViewGroup group, Context c) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View v = group.getChildAt(i);
+            if (v instanceof Button) {
+                continue;
+            }
+            if (v instanceof TextView) {
+                TextView tv = (TextView) v;
+                if (solidFill(tv) == 0) {
+                    int cur = tv.getCurrentTextColor();
+                    int mapped = resolveTextColor(c, cur);
+                    if (mapped != cur) {
+                        tv.setTextColor(mapped);
+                    }
+                }
+            }
+            if (v instanceof ViewGroup) {
+                adaptDialogTexts((ViewGroup) v, c);
+            }
         }
     }
 

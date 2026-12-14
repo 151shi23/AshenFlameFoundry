@@ -55,7 +55,7 @@ final class KomiUi {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
+        t.setTextColor(MwViews.resolveTextColor(c, color));
         if (bold) {
             t.setTypeface(Typeface.DEFAULT_BOLD);
         }
@@ -84,12 +84,12 @@ final class KomiUi {
 
     /** 筛选胶囊：选中走强调渐变，未选中走 1px 描边。 */
     static TextView tab(Context c, String label, boolean active, View.OnClickListener go) {
-        TextView t = text(c, label, 12.5f, active ? MwViews.onAccent() : MwViews.TEXT_2, true);
+        TextView t = text(c, label, 12.5f, active ? MwViews.onAccent(c) : MwViews.text2(c), true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(c, 16), dp(c, 9), dp(c, 16), dp(c, 9));
         t.setBackground(active
                 ? MwViews.accentFill(c, 100, true)
-                : MwViews.outline(c, 100, MwViews.HAIRLINE));
+                : MwViews.outline(c, 100, MwViews.hairline(c)));
         t.setOnClickListener(go);
         return t;
     }

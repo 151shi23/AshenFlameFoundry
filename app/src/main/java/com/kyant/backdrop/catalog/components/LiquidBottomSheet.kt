@@ -264,8 +264,10 @@ fun BottomSheetItem(
     icon: @Composable () -> Unit,
     title: String,
     subtitle: String? = null,
+    isDark: Boolean = com.mineways.ui.MwTokens.isDark,
     onClick: () -> Unit
 ) {
+    val ink = if (isDark) Color.White else Color(0xFF0F172A)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -280,7 +282,7 @@ fun BottomSheetItem(
             Modifier
                 .size(40f.dp)
                 .clip(RoundedRectangle(10f.dp))
-                .background(Color.White.copy(alpha = 0.1f)),
+                .background(ink.copy(alpha = 0.1f)),
             contentAlignment = Alignment.Center
         ) {
             icon()
@@ -290,13 +292,13 @@ fun BottomSheetItem(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.White
+                color = ink
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.6f)
+                    color = ink.copy(alpha = 0.6f)
                 )
             }
         }

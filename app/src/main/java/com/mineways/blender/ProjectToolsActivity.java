@@ -47,8 +47,8 @@ public class ProjectToolsActivity extends ComponentActivity {
     private static final int BG = 0xFF15171A;
     private static final int CARD = 0xFF1E2126;
     private static final int INPUT = 0xFF262A31;
-    private static final int TEXT = 0xFFECECEC;
-    private static final int DIM = 0xFF9AA0A6;
+    private int TEXT = 0xFFECECEC;
+    private int DIM = 0xFF9AA0A6;
     private static final int ACCENT = 0xFFD9603A;
     private static final int OK = 0xFF8FE3B0;
 
@@ -109,6 +109,8 @@ public class ProjectToolsActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         final String path = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_PROJECT);
         if (path != null) {
             final File f = new File(path);

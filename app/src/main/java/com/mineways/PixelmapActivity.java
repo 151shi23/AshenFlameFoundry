@@ -62,7 +62,8 @@ import java.util.concurrent.Executors;
 public class PixelmapActivity extends Activity {
 
     private static final int BG = 0xFF15171A, CARD = 0xFF1E2126, FIELD = 0xFF262A31,
-            TEXT = 0xFFECECEC, DIM = 0xFF9AA0A6, DIM2 = 0xFF5C6268, ACCENT = 0xFFD9603A;
+            DIM2 = 0xFF5C6268, ACCENT = 0xFFD9603A;
+    private int TEXT = 0xFFECECEC, DIM = 0xFF9AA0A6;
 
     private static final String API = "https://goto.pixelmap.cc/api/open/v1/maps";
     /** 下载落盘目录：公共「下载」下的一级文件夹。 */
@@ -107,6 +108,8 @@ public class PixelmapActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         ua = "MinewaysMobile/" + BuildConfig.VERSION_NAME + " (Android; 离线工具箱)";
         setContentView(buildRoot());
         search(false);

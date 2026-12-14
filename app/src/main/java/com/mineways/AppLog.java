@@ -252,12 +252,12 @@ public final class AppLog {
                 tv.setTextSize(11f);
                 tv.setTextIsSelectable(true);
                 tv.setTypeface(Typeface.MONOSPACE);
-                tv.setTextColor(0xFFE6E6E6);
+                tv.setTextColor(com.mineways.ui.MwViews.text(act));
                 int pad = (int) (12 * act.getResources().getDisplayMetrics().density);
                 tv.setPadding(pad, pad, pad, pad);
                 scroll = new ScrollView(act);
                 scroll.addView(tv);
-                scroll.setBackgroundColor(0xFF15171A);
+                scroll.setBackgroundColor(com.mineways.ui.MwViews.isDark(act) ? 0xFF15171A : 0xFFF4F6FA);
             } catch (Throwable styled) {
                 // Material3 主题色资源缺失 → 素 TextView 兜底（不走主题 textAppearance）
                 tv = new TextView(act, null, android.R.attr.textViewStyle);
@@ -283,6 +283,7 @@ public final class AppLog {
                     .setNegativeButton("关闭", null)
                     .create();
             dlg.show();
+            com.mineways.ui.MwViews.styleDialog(dlg);
 
             // 弹窗出现后再补复制（部分 ROM 只在有焦点时接受写入）
             final Handler h = new Handler(Looper.getMainLooper());
