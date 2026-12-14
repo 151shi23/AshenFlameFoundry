@@ -42,8 +42,8 @@ public class PlazaLegacyActivity extends Activity {
     private static final int BG = 0xFF15171A;
     private static final int CARD = 0xFF1E2126;
     private static final int FIELD = 0xFF262A31;
-    private static final int TEXT = 0xFFECECEC;
-    private static final int DIM = 0xFF9AA0A6;
+    private int TEXT = 0xFFECECEC;
+    private int DIM = 0xFF9AA0A6;
     private static final int ACCENT = 0xFFD9603A;
     private static final int GOLD = 0xFFF2B13A;
 
@@ -60,6 +60,8 @@ public class PlazaLegacyActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         if (!PlazaFlags.on()) {
             Toast.makeText(this, "资源广场已被云端关闭", Toast.LENGTH_SHORT).show();
             finish();

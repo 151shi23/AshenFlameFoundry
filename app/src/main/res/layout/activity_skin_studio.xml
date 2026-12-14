@@ -14,9 +14,9 @@
         android:id="@+id/skin_toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="#FF202225"
-        app:titleTextColor="#FFE8EBF2"
-        app:subtitleTextColor="#FF9AA4B5" />
+        android:background="?attr/colorSurface"
+        app:titleTextColor="?attr/colorOnSurface"
+        app:subtitleTextColor="?attr/colorOnSurfaceVariant" />
 
     <FrameLayout
         android:layout_width="match_parent"

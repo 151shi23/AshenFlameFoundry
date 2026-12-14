@@ -119,18 +119,19 @@ fun MwReportScreen(context: Context, spec: MwTokens.Spec) {
 
 @Composable
 private fun ReportAction(text: String, primary: Boolean, accent: Color, onClick: () -> Unit) {
+    val secondaryBg = if (MwTokens.isDark) Color(0x26FFFFFF) else Color(0x140F172A)
     Box(
         Modifier
             .width(150.dp)
             .height(46.dp)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(23.dp))
-            .background(if (primary) accent else Color(0x26FFFFFF))
+            .background(if (primary) accent else secondaryBg)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text,
-            color = if (primary) MwTokens.onColorFor(accent) else Color.White,
+            color = if (primary) MwTokens.onColorFor(accent) else MwTokens.textPrimary,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium
         )
@@ -247,7 +248,7 @@ private fun ScreenOne(d: ReportData, spec: MwTokens.Spec) {
             ReportLightRise(spec.accent, spec.motion, Modifier.fillMaxSize())
         }
         Spacer(Modifier.height(18.dp))
-        Text("创作足迹", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+        Text("创作足迹", color = MwTokens.textPrimary, fontSize = 30.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         Text(
             "从你打开 AFF 的第一天起",
@@ -323,7 +324,7 @@ private fun StatCard(
         AssetImage(icon, Modifier.size(26.dp), colorFilter = ColorFilter.tint(accent))
         Spacer(Modifier.width(10.dp))
         Column {
-            CountUpText(value, Color.White, motion, fontSize = 22.sp)
+            CountUpText(value, MwTokens.textPrimary, motion, fontSize = 22.sp)
             Text(label, color = MwTokens.textSecondary, fontSize = 11.sp)
         }
     }
@@ -352,7 +353,7 @@ private fun ScreenActivity(d: ReportData, spec: MwTokens.Spec) {
     // 图例：创作活跃（accent）/ 停留时长（白）
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         LegendDot("创作活跃", spec.accent)
-        LegendDot("停留时长", Color.White.copy(alpha = 0.55f))
+        LegendDot("停留时长", MwTokens.ink.copy(alpha = 0.55f))
     }
     Spacer(Modifier.height(10.dp))
     Box(Modifier
@@ -498,7 +499,7 @@ private fun BadgeCell(
             colorFilter = ColorFilter.tint(if (unlocked) accent else MwTokens.textTertiary)
         )
         Spacer(Modifier.width(8.dp))
-        Text(name, color = if (unlocked) Color.White else MwTokens.textTertiary, fontSize = 12.sp)
+        Text(name, color = if (unlocked) MwTokens.textPrimary else MwTokens.textTertiary, fontSize = 12.sp)
     }
 }
 
@@ -510,7 +511,7 @@ private fun SectionTitle(text: String, motion: Boolean = true) {
         else a.snapTo(1f)
     }
     Text(
-        text, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium,
+        text, color = MwTokens.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Medium,
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {

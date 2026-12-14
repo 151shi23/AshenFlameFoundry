@@ -94,7 +94,7 @@ public class YsmActivity extends Activity {
     private View waitView() {
         TextView tv = new TextView(this);
         tv.setText("正在准备 YSM 解析内核…");
-        tv.setTextColor(MwViews.TEXT);
+        tv.setTextColor(MwViews.text(this));
         tv.setTextSize(15f);
         tv.setGravity(android.view.Gravity.CENTER);
         tv.setBackground(MwViews.pageBackground(this));

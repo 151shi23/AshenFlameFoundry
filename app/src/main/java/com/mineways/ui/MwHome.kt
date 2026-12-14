@@ -53,6 +53,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Dns
@@ -235,6 +236,8 @@ fun MwHomeScreen(
     val aiChat = MwAi.chat
     // 全局开关：MainActivity 的返回键要靠它先收面板（而不是直接切页/退出）
     var aiOpen by MwAiBus.open
+    // 后台更新检查状态：有可用新版本时在顶栏显示不透明蓝色「更新」按钮
+    val hasUpdate by MwUpdateBus.available
     // 面板展开时把底部导航栏藏掉 —— 它是后加进 FrameLayout 的，会压住全屏输入条
     LaunchedEffect(aiOpen, aiVisible) {
         if (!aiVisible) aiOpen = false
@@ -634,7 +637,9 @@ fun MwHomeScreen(
                                 { try { searchFocus.requestFocus() } catch (t: Throwable) { } }
                             } else {
                                 null
-                            })
+                            },
+                            showUpdate = hasUpdate,
+                            onUpdate = { host.run(MwUiHost.ACTION_UPDATE, null, null) })
                 }
                 if (spec.showTopBar && spec.showSearch) {
                     Spacer(Modifier.height(MwTokens.panelGap))
@@ -681,6 +686,9 @@ internal fun MwTopBar(
         onAction: () -> Unit,
         /** 顶栏搜索按钮；主题 topbar_actions 含 search 时才用得到。 */
         onSearch: (() -> Unit)? = null,
+        /** 后台检出新版本时显示不透明蓝色「更新」按钮。 */
+        showUpdate: Boolean = false,
+        onUpdate: (() -> Unit)? = null,
 ) {
     /*
      * 顶栏密度（主题 topbar_style）：
@@ -727,6 +735,12 @@ internal fun MwTopBar(
             Row(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showUpdate && onUpdate != null) {
+                    MwUpdateChip(
+                            height = (barH.value - 18f).coerceIn(30f, 38f).dp,
+                            motion = spec.motion,
+                            onClick = onUpdate)
+                }
                 if (showSearchBtn) {
                     MwGlassPanel(topBarBackdrop, spec, tier, Modifier.size(btnDp),
                             quality = MwGlassQuality.FULL, radius = 100.dp,
@@ -766,6 +780,13 @@ internal fun MwTopBar(
                 if (centerTitle) Spacer(Modifier.weight(1f))
                 BasicText(title, style = MwType.headline.copy(fontSize = titleSp))
                 Spacer(Modifier.weight(1f))
+                if (showUpdate && onUpdate != null) {
+                    MwUpdateChip(
+                            height = (barH.value - 18f).coerceIn(30f, 38f).dp,
+                            motion = false,
+                            onClick = onUpdate)
+                    Spacer(Modifier.width(8.dp))
+                }
                 if (showSearchBtn) {
                     Box(Modifier.size(btnDp).clip(Capsule(RoundedCornerStyle.Continuous)).clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -799,6 +820,13 @@ internal fun MwTopBar(
         if (centerTitle) Spacer(Modifier.weight(1f))
         BasicText(title, style = MwType.headline.copy(fontSize = titleSp))
         Spacer(Modifier.weight(1f))
+        if (showUpdate && onUpdate != null) {
+            MwUpdateChip(
+                    height = (barH.value - 18f).coerceIn(30f, 38f).dp,
+                    motion = false,
+                    onClick = onUpdate)
+            Spacer(Modifier.width(8.dp))
+        }
         if (showSearchBtn) {
             Box(Modifier.size(btnDp).clip(Capsule(RoundedCornerStyle.Continuous)).clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -815,6 +843,44 @@ internal fun MwTopBar(
                 IconVec(actionIcon, ink.copy(alpha = 0.9f), iconDp)
             }
         }
+    }
+}
+
+/** 顶栏不透明蓝色「更新」胶囊按钮：含向上箭头图标 + 文字，深浅模式下都保持高对比度。 */
+@Composable
+private fun MwUpdateChip(
+        height: Dp,
+        motion: Boolean,
+        onClick: () -> Unit,
+) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+            targetValue = if (motion && pressed) 0.95f else 1f,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+            label = "update_chip_scale")
+    val shape = Capsule(RoundedCornerStyle.Continuous)
+    Row(
+            modifier = Modifier
+                    .height(height)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clip(shape)
+                    .background(Color(0xFF1A73E8))
+                    .clickable(interactionSource = src, indication = null, onClick = onClick)
+                    .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        IconVec(Icons.Rounded.ArrowUpward, Color.White, 15.dp)
+        BasicText(
+                text = "更新",
+                style = MwType.badge.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White))
     }
 }
 

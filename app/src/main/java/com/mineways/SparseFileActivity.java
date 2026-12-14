@@ -298,7 +298,7 @@ public class SparseFileActivity extends Activity {
         gd.setStroke(MwViews.dp(this, 1),
                 on ? MwViews.alpha(accent, 0xB3) : MwViews.HAIRLINE);
         t.setBackground(gd);
-        t.setTextColor(on ? accent : MwViews.TEXT_2);
+        t.setTextColor(on ? accent : MwViews.text2(this));
     }
 
     // ---------------------------------------------------------------- 输入
@@ -312,10 +312,10 @@ public class SparseFileActivity extends Activity {
             bytes = readSize();
         } catch (IllegalArgumentException e) {
             tvPreview.setText(e.getMessage());
-            tvPreview.setTextColor(MwViews.WARN);
+            tvPreview.setTextColor(MwViews.warn(this));
             return;
         }
-        tvPreview.setTextColor(MwViews.TEXT_3);
+        tvPreview.setTextColor(MwViews.text3(this));
         tvPreview.setText("= " + String.format(Locale.CHINA, "%,d", bytes) + " 字节 · 目标占用 0 字节");
     }
 
@@ -397,7 +397,7 @@ public class SparseFileActivity extends Activity {
                 AppLog.e("sparse", "生成稀疏文件失败：" + full, t);
                 runOnUiThread(() -> {
                     setBusy(false);
-                    tvResult.setTextColor(MwViews.DANGER);
+                    tvResult.setTextColor(MwViews.danger(this));
                     tvResult.setText("生成失败：" + describe(t));
                     resultCard.setVisibility(View.VISIBLE);
                 });
@@ -503,7 +503,7 @@ public class SparseFileActivity extends Activity {
     private void showResult(Made m) {
         made = m;
         resultCard.setVisibility(View.VISIBLE);
-        tvResult.setTextColor(m.sparse() ? MwViews.TEXT : MwViews.WARN);
+        tvResult.setTextColor(m.sparse() ? MwViews.text(this) : MwViews.warn(this));
         final StringBuilder sb = new StringBuilder();
         sb.append(m.sparse() ? "已生成 · 磁盘占用 0 字节" : "已生成 · 该存储不支持稀疏");
         sb.append('\n');

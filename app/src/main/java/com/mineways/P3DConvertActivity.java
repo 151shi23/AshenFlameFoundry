@@ -55,8 +55,8 @@ public class P3DConvertActivity extends Activity {
     private static final int BG = 0xFF15171A;
     private static final int CARD = 0xFF1E2126;
     private static final int FIELD = 0xFF262A31;
-    private static final int TEXT = 0xFFECECEC;
-    private static final int DIM = 0xFF9AA0A6;
+    private int TEXT = 0xFFECECEC;
+    private int DIM = 0xFF9AA0A6;
     private static final int ACCENT = 0xFFD9603A;
 
     private TextView tvInfo;
@@ -83,6 +83,8 @@ public class P3DConvertActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         Intent from = getIntent();
         activationToken = from == null ? null : from.getStringExtra("activation_token");
         activationFeature = from == null ? null : from.getStringExtra("activation_feature");

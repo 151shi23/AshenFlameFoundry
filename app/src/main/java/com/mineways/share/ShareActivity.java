@@ -51,8 +51,8 @@ public class ShareActivity extends Activity {
     private static final int BG = 0xFF0E1420;
     private static final int CARD = 0xFF1A2334;
     private static final int LINE = 0xFF2C3A52;
-    private static final int TXT = 0xFFEAF1FF;
-    private static final int DIM = 0xFF93A6C4;
+    private int TXT = 0xFFEAF1FF;
+    private int DIM = 0xFF93A6C4;
     private static final int ACCENT = 0xFF4FA3FF;
     private static final int GOLD = 0xFFF2B13A;
 
@@ -72,6 +72,8 @@ public class ShareActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        TXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         if (!com.mineways.RecentToolFlags.share()) {
             Toast.makeText(this, "设置分享已被云端关闭", Toast.LENGTH_SHORT).show();
             finish();

@@ -47,8 +47,8 @@ public class FormatConvertActivity extends Activity {
 
     private static final int BG = 0xFF15171A;
     private static final int CARD = 0xFF1E2126;
-    private static final int TEXT = 0xFFECECEC;
-    private static final int DIM = 0xFF9AA0A6;
+    private int TEXT = 0xFFECECEC;
+    private int DIM = 0xFF9AA0A6;
     private static final int ACCENT = 0xFFD9603A;
 
     private static final int TAB_IMAGE = 0;
@@ -75,6 +75,8 @@ public class FormatConvertActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         if (!com.mineways.RecentToolFlags.conv()) {
             android.widget.Toast.makeText(this, "格式转换已被云端关闭",
                     android.widget.Toast.LENGTH_SHORT).show();
@@ -175,7 +177,7 @@ public class FormatConvertActivity extends Activity {
         rulesBox.setVisibility(View.GONE);
         final TextView rules = new TextView(this);
         rules.setText(ConvRouting.rules());
-        rules.setTextColor(0xFFB9C4CF);
+        rules.setTextColor(DIM);
         rules.setTextSize(12.5f);
         rules.setTextIsSelectable(true);
         rules.setLineSpacing(dp(3), 1f);
@@ -210,7 +212,7 @@ public class FormatConvertActivity extends Activity {
         root.addView(tvInfo);
 
         tvReport = new TextView(this);
-        tvReport.setTextColor(0xFFB9C4CF);
+        tvReport.setTextColor(DIM);
         tvReport.setTextSize(12.5f);
         tvReport.setTextIsSelectable(true);
         tvReport.setLineSpacing(dp(3), 1f);

@@ -27,7 +27,7 @@
             android:id="@+id/bb_overlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#12141A"
+            android:background="?attr/colorSurface"
             android:gravity="center"
             android:orientation="vertical">
 
@@ -43,7 +43,7 @@
                 android:layout_marginTop="14dp"
                 android:paddingHorizontal="24dp"
                 android:gravity="center"
-                android:textColor="#C9D2E3"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="13sp" />
         </LinearLayout>
     </FrameLayout>
