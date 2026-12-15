@@ -247,7 +247,7 @@
 @scope=inherit
 @default=apply
 @snapshot=full
-@hmac=base64:6nPzO7CD1Fdjih9izlWhUrvADnCp4QQxHcYWPcN8n00=
+@hmac=base64:hlC7sWLpiItDiQUBsHhQyJVtnKEW2Oj1+QG5L0bbfiE=
 # ---- 3.9.54：开源商店（KomiCore）出厂默认值；要改哪条就写哪条，未写的沿用这里 ----
 FLAG key=komi_on to=1
 FLAG key=komi_translate to=1
@@ -23455,7 +23455,7 @@ VIDEO drop id=bili_demo
 VIDEO add id=bili_embed name=首页宣传栏优质视频 url=<iframe src="//player.bilibili.com/player.html?isOutside=true&aid=114873782503526&bvid=BV1KQu1zmEHJ&cid=31121802248&p=1" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"></iframe>
 
 # 新功能「基岩材质包转 Java」挂进云控：档位先给 free（人人可用），角标写清它是什么。
-#   以后要收进激活码就改 tier=limited，要临时下架就 hide，要换文案就 label=/desc= —— 都不用重新出包。
+#   以后要收进白名单就改 tier=whitelist，要临时下架就 hide，要换文案就 label=/desc= —— 都不用重新出包。
 FEAT id=基岩材质包转 Java tier=free override=builtin notice=新：.mcpack 转 Java 材质包，离线内核
 
 # AI 入口：只对白名单用户开放，且白名单用户走开发环境（其余用户不开放 AI）。
