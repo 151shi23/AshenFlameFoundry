@@ -2,12 +2,12 @@
   "_comment": "启动闸门的备用策略源（raw 静态，规避 GitHub API 限流/被墙）。格式与 GitHub Releases API 一致：{\"releases\":[…]}；正文里的关键词规则与最新版 Release 正文保持同步。",
   "releases": [
     {
-      "tag": "v5.12",
-      "name": "AshenFlame Foundry 5.12",
-      "published_at": "2026-10-06T07:50:00Z",
+      "tag": "v5.61",
+      "name": "AshenFlame Foundry 5.61",
+      "published_at": "2026-12-15T09:45:57Z",
       "draft": false,
-      "url": "https://github.com/151shi23/AshenFlameFoundry/releases/tag/v5.12",
-      "body": "更新 全部\n日志 全部\n离线 放行\n缓存 7\n重试 3\n超时 12\n镜像: https://raw.githubusercontent.com/151shi23/AshenFlameFoundry/main/policy.json\n标题: 公告：AshenFlame Foundry 5.12 现已发布\n说明: 现将 5.12 更新内容公布如下：一、新增「剪辑标识清除」（限制功能，1 个激活码用一次）；二、修复「白名单功能」页整页空白、视频剪辑入口不显示；三、格式转换新增 .blend 转 GLB / OBJ / STL。\n公告: 本版为提示更新，不强制更新；覆盖安装不丢失数据，继续使用旧版本不受影响。\n按钮: 前往下载 5.12\n链接: https://github.com/151shi23/AshenFlameFoundry/releases/download/v5.12/AshenFlameFoundry-5.12.apk\n备用链接: https://github.com/151shi23/AshenFlameFoundry/releases\nSHA256: 6d92c174e3538c2992f2daa1e04344299c5463627e2b0418fd19fa964ed46c44\n大小: 186MB\n\n## AshenFlame Foundry 5.12（versionCode 522）\n\n- 新增「剪辑标识清除」：不转码抹掉剪映 / 快影 / 必剪 写进视频元数据的标识，限制功能（1 个激活码用一次），白名单账号免码。\n- 修复「白名单功能」页整页空白（视频剪辑入口看不见）。\n- 提示更新，不强制；每次启动都显示。\n"
+      "url": "https://github.com/151shi23/AshenFlameFoundry/releases/tag/v5.61",
+      "body": "更新 全部\n日志 全部\n离线 放行\n缓存 7\n重试 3\n超时 12\n镜像: https://raw.githubusercontent.com/151shi23/AshenFlameFoundry/main/policy.json\n标题: 公告：AshenFlame Foundry 5.61 现已发布\n说明: 现将 5.61 更新内容公布如下：一、移除限制功能与激活码档，档位只保留免费和白名单；二、新增统一后台任务调度中心，导出、转换等长任务可排队、看进度、取消，切后台不中断；三、关于页重做，加入概览、社区、诊断、鸣谢四个二级菜单，介绍与贡献者口径和 GitHub 文档一致；四、新增消息中心，聚合公告、任务结果与更新提示，入口放在关于页；五、关于页适配深浅色与自定义主题，长清单默认折叠。\n公告: 本版为提示更新，不强制更新；覆盖安装不丢失数据，继续使用旧版本不受影响。\n按钮: 前往下载 5.61\n链接: https://github.com/151shi23/AshenFlameFoundry/releases/download/v5.61/AshenFlameFoundry-5.61.apk\n备用链接: https://github.com/151shi23/AshenFlameFoundry/releases\nSHA256: c38400f51dcdd56e5ba471a58de0f988020b9dec3a03e31c9576f80cac3ad65b\n大小: 209MB\n\n---\n\n## AshenFlame Foundry 5.61（versionCode 571）\n\n本版提示更新，不强制；与 5.60 同证书，可直接覆盖安装，数据不丢。\n\n### 一、移除限制功能\n\n- 删除限制页签、激活码流程与 limited 档位；原有 6 项限制工具转为免费。\n- 首页只保留全部、免费、白名单功能、关于、资源五个页签。\n- 云控同步移除 tier=limited 写法，写入会被判非法。\n\n### 二、统一后台任务调度中心\n\n- 新增任务中心：统一队列、前台服务与合并进度通知；切后台不中断，可取消，历史可查。\n- 存档导出、格式转换、材质包转换、P3D 工程、GIF 工作台已接入。\n- 进程被系统回收后，未完成任务标记为已中断；工具内重新发起即可。\n\n### 三、关于页重做与二级菜单\n\n- 顶部加身份卡与版本信息，介绍文本改为「151shi123 个人移植开发工具，不属于任何团队与组织」。\n- 二级菜单分为概览、社区、诊断、鸣谢四组；贡献者与 GitHub 鸣谢文档逐字一致。\n- 新增快捷入口，任务中心与消息中心只从关于页进入，不再出现在首页工具表。\n- 长清单默认折叠，可展开；深浅色与自定义主题自动适配。\n\n### 四、消息中心\n\n- 聚合本机公告缓存、后台任务结果与更新状态，断网可看，不改写已读标记。\n- 云控开关 inbox_on 可远程下架。\n\n### 五、兼容性\n\n- 签名证书与 5.60 一致，versionCode 571，覆盖安装不丢数据。\n- 启动闸门按首行「更新 全部」判定为提示更新，点继续使用当前版本照常进入。\n"
     }
   ]
 }
