@@ -12,6 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/151shi23/AshenFlameFoundry?style=for-the-badge&label=latest)](https://github.com/151shi23/AshenFlameFoundry/releases)
 [![Stars](https://img.shields.io/github/stars/151shi23/AshenFlameFoundry?style=for-the-badge&logo=github)](https://github.com/151shi23/AshenFlameFoundry/stargazers)
 [![PRs](https://img.shields.io/badge/PRs-welcome-FF6F61?style=for-the-badge)](CONTRIBUTING.md)
+[![官方文档](https://img.shields.io/badge/%E5%AE%98%E6%96%B9%E6%96%87%E6%A1%A3-151shi23.github.io-1f6feb?style=for-the-badge&logo=readthedocs&logoColor=white)](https://151shi23.github.io/AshenFlameFoundry-Docs/)
 
 </div>
 
@@ -87,6 +88,7 @@
 | 仓库 | 作用 |
 |---|---|
 | [AshenFlameFoundry](https://github.com/151shi23/AshenFlameFoundry) | **主仓库** —— 安卓端源码（你在这里） |
+| [AshenFlameFoundry-Docs](https://github.com/151shi23/AshenFlameFoundry-Docs) | **官方文档站** —— 50 个本地功能 + 132 个在线工具的使用、产物与报错排查，按大 / 小 / 子分类组织；线上地址 [151shi23.github.io/AshenFlameFoundry-Docs](https://151shi23.github.io/AshenFlameFoundry-Docs/) |
 | [AshenFlameAssets](https://github.com/151shi23/AshenFlameAssets) | 按需下载资源包，不随主 APK 分发 |
 | [ACE-.github.io](https://github.com/151shi23/ACE-.github.io) | 官网 —— PC 一镜到底 3D 版 + 手机翻页版，线上地址 [151shi23.github.io/ACE-.github.io](https://151shi23.github.io/ACE-.github.io/) |
 | [Mineways-Gate](https://github.com/151shi23/Mineways-Gate) | 云控标记仓库：根目录 1 个文件 = 放行，出现第 2 个 = 拦截停服 |
@@ -113,10 +115,13 @@
 
 ## 文档
 
+> **在线官方文档**：<https://151shi23.github.io/AshenFlameFoundry-Docs/> —— 每个功能一页：入口、步骤、产物位置与报错处理；五大分区分「开始使用 / 本地功能手册 / 在线工具 / 报错排查 / 参与贡献」。源码在 [AshenFlameFoundry-Docs](https://github.com/151shi23/AshenFlameFoundry-Docs)，欢迎直接提 PR 修改文档或界面。
+
 **唯一的完整索引在 [docs/README.md](docs/README.md)** —— 明细只在那里维护（这里只放门牌，避免两边各写一份然后各自漂移）。
 
 | 你要做的事 | 从这几份开始 |
 |---|---|
+| **查** · 每个功能怎么用、报错怎么解 | [官方文档站](https://151shi23.github.io/AshenFlameFoundry-Docs/)（大分类 / 小分类 / 子分类，含统一层：任务中心 / 消息中心 / 存储中心） |
 | **用** · 装好、导出、某个方块没出来 | [功能总览](docs/features.md) · [常见问题](docs/faq.md) · [导出选项的三态](docs/export-options.md) · [模组转换](docs/mod-conversion.md) |
 | **选** · 它和 Mineways（PC）/ 其他手机工具比怎么样 | [对比表](docs/compare.md) |
 | **建** · 编译、改代码、搞懂内部机制 | [构建](docs/build.md) · [目录结构](docs/layout.md) · [云控与云端配置](docs/cloud.md) · [微软账号登录](docs/magicloader-ms-login.md) |
@@ -184,6 +189,7 @@ AshenFlame Foundry is a **Minecraft Android toolbox**. The flagship module, Mine
 
 Pick a region, export, preview in 3D, get a ZIP in your Downloads folder.
 
+- **Official documentation site**: <https://151shi23.github.io/AshenFlameFoundry-Docs/> (Chinese; contributing/editing guide included)
 - **Docs are maintained in Chinese** (single source, no drift): start at [docs/README.md](docs/README.md)
 - **Related repos**: assets, website, cloud gate, resource plaza — see [Related repositories](#相关仓库)
 - **Build**: JDK 17 · NDK 26.3.11579264 — see [docs/build.md](docs/build.md)
