@@ -332,6 +332,21 @@ public final class AnnouncementCenter {
 
     // ---------------------------------------------------------------- 解析
 
+    /**
+     * 收件箱用：从本机缓存里读公告列表（不联网、不弹窗、不改写已读状态）。
+     * 缓存为空时返回空表，绝不抛异常到界面层。
+     */
+    public static List<Notice> cachedNotices(Context c) {
+        if (c == null) {
+            return new ArrayList<Notice>();
+        }
+        try {
+            return parse(prefs(c).getString(K_TEXT, ""));
+        } catch (Throwable t) {
+            return new ArrayList<Notice>();
+        }
+    }
+
     /** 一条公告。 */
     public static final class Notice {
         String id = "";
@@ -895,7 +910,8 @@ public final class AnnouncementCenter {
 
         v.put("repo_url", "https://github.com/" + REPO);
         v.put("checkin_url", ActivationConfig.CHECKIN_PAGE);
-        v.put("qq_group", "https://qm.qq.com/q/6mxOaslq7e");
+        v.put("douyin", "https://www.douyin.com/search/32811719925");
+        v.put("qq_group", v.get("douyin"));   // 旧公告模板里的 {qq_group} 一并指到抖音，不再引流加群
         return v;
     }
 

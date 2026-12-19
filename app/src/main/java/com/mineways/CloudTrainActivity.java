@@ -128,6 +128,7 @@ public class CloudTrainActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:cloudtrain"); } catch (Throwable ignored) {}
                 super.onPageFinished(view, url);
                 progressBar.setVisibility(View.GONE);
                 AdaptInject.apply(CloudTrainActivity.this, view, url);

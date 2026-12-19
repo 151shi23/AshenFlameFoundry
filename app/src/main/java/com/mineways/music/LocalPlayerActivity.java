@@ -176,7 +176,9 @@ public class LocalPlayerActivity extends AppCompatActivity {
 
         composeView = new ComposeView(this);
         // Kotlin 顶层函数在 Java 里挂在 「文件名 + Kt」 类上
-        LocalPlayerUiKt.bindLocalPlayer(composeView, uiState, callbacks);
+        // 插件可改标题文案 / 隐藏封面卡 / 换强调色（contributes.ui，page="local-player"）
+        LocalPlayerUiKt.bindLocalPlayer(composeView, uiState, callbacks,
+                com.mineways.plugin.PluginUi.overrides(this, "local-player"));
         setContentView(composeView);
 
         try {

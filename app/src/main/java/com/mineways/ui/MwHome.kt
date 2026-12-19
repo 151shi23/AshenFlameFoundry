@@ -309,11 +309,11 @@ fun MwHomeScreen(
     // 工具区之前有几个 item：intro + 视频 + 故事墙 + 快捷 + 分类
     val toolsIndex = (if (showIntro) 1 else 0) + (if (showVideo) 1 else 0) +
             (if (storyShown) 1 else 0) + (if (showQuick) 1 else 0) + (if (showCats) 1 else 0)
-    // 首页区块顺序固定；是否显示只看云端 spec（自定义排序已移除）。
+    // 区块顺序：主题包 / 插件布局可重排（section_order），未列出的按出厂顺序补在后面；显隐由 spec 决定。
     val sectionOrder = remember(
-            spec.showIntro, spec.showStory, spec.showVideo, spec.showQuick,
+            spec.theme.sectionOrder, spec.showIntro, spec.showStory, spec.showVideo, spec.showQuick,
             spec.showCats, spec.showEmpty, spec.showFooter) {
-        com.mineways.ui.skin.MwLayout.DEFAULT_ORDER.filter { s ->
+        com.mineways.ui.skin.MwLayout.orderFor(spec.theme.sectionOrder).filter { s ->
             when (s) {
                 com.mineways.ui.skin.MwSection.INTRO -> spec.showIntro
                 com.mineways.ui.skin.MwSection.STORY -> spec.showStory
@@ -620,7 +620,7 @@ fun MwHomeScreen(
                     .padding(horizontal = MwTokens.gutter, vertical = 12.dp)) {
                 if (spec.showTopBar) {
                     MwTopBar(
-                            title = if (index == 0) "工具箱" else meta.title,
+                            title = meta.heroTitle ?: (if (index == 0) "工具箱" else meta.title),
                             spec = spec, tier = tier, bd = chromeBd,
                             actionIcon = Icons.Rounded.MoreHoriz,
                             onAction = {
@@ -1000,7 +1000,7 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
                 .background(if (dark) Color.White.copy(alpha = 0.10f) else Color(0xFF0F172A).copy(alpha = 0.06f))
                 .border(1.dp, if (dark) Color.White.copy(alpha = 0.16f) else Color(0xFF0F172A).copy(alpha = 0.10f), qShape),
                 contentAlignment = Alignment.Center) {
-            IconRes(cell.iconRes, ink.copy(alpha = 0.92f), MwTokens.iconSize.dp)
+            IconCell(cell, ink.copy(alpha = 0.92f), MwTokens.iconSize.dp)
         }
         BasicText(cell.title, style = MwType.caption.copy(fontSize = 11.sp,
                 color = ink.copy(alpha = if (dark) 0.72f else 0.80f), textAlign = TextAlign.Center),
@@ -1261,7 +1261,7 @@ internal fun MwToolTile(cell: MwCell, onCell: (MwCell) -> Unit,
                 else Color(0xFF0F172A).copy(alpha = (MwTokens.iconAlpha / 100f * 0.65f).coerceIn(0.04f, 0.16f)))
                 .border(1.dp, MwTokens.hairline, tileShape),
                 contentAlignment = Alignment.Center) {
-            IconRes(cell.iconRes, ink.copy(alpha = 0.92f), MwTokens.iconSize.dp)
+            IconCell(cell, ink.copy(alpha = 0.92f), MwTokens.iconSize.dp)
         }
         BasicText(cell.title, style = MwType.headline.copy(
                 fontSize = (MwTokens.titleSize / 10f).sp, textAlign = TextAlign.Center),
@@ -1335,7 +1335,7 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
                     else Color(0xFF0F172A).copy(alpha = (MwTokens.iconAlpha / 100f * 0.65f).coerceIn(0.04f, 0.16f)))
                     .border(1.dp, MwTokens.hairline, iconShape),
                     contentAlignment = Alignment.Center) {
-                IconRes(cell.iconRes, ink.copy(alpha = 0.92f), rGlyph)
+                IconCell(cell, ink.copy(alpha = 0.92f), rGlyph)
             }
         }
         if (!iconOnRight) {
@@ -2098,6 +2098,33 @@ internal fun IconVec(vector: ImageVector, tint: Color, size: Dp = 18.dp,
     Image(imageVector = vector, contentDescription = null,
             modifier = modifier.size(size),
             colorFilter = ColorFilter.tint(MwTokens.tintFor(tint)))
+}
+
+/**
+ * 单元格图标：插件 / 主题包换过图（cell.iconPath 非空）就画那张图，否则还是原来的 vector。
+ * 尺寸与着色口径跟 IconRes 保持一致，换图不会让列表节奏变样。
+ */
+@Composable
+internal fun IconCell(cell: MwCell, tint: Color, size: Dp) {
+    val path = cell.iconPath
+    if (!path.isNullOrEmpty()) {
+        val bmp = remember(path) {
+            runCatching {
+                android.graphics.BitmapFactory.decodeFile(path)?.asImageBitmap()
+            }.getOrNull()
+        }
+        if (bmp != null) {
+            Image(
+                bitmap = bmp,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.size(size),
+                colorFilter = ColorFilter.tint(MwTokens.tintFor(tint)),
+            )
+            return
+        }
+    }
+    IconRes(cell.iconRes, tint, size)
 }
 
 @Composable

@@ -517,6 +517,7 @@ public class ArPlaceActivity extends AppCompatActivity implements SensorEventLis
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:arplace"); } catch (Throwable ignored) {}
             // 页面脚本就绪后注入云控默认倍率（须在 loadModel 之前）
             webView.evaluateJavascript("javascript:window.ArPlace&&window.ArPlace.setDefaultFactor("
                     + ArFlags.defaultScale() + ")", null);

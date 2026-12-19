@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 存储中心：黑底圆角方 + 白色三层存储盘（每层左侧一个指示孔） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FF000000"
+        android:pathData="M3,3h18a1,1 0 0 1 1,1v16a1,1 0 0 1 -1,1H3a1,1 0 0 1 -1,-1V4a1,1 0 0 1 1,-1z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M6,5.5h12a1,1 0 0 1 1,1v2.4a1,1 0 0 1 -1,1H6a1,1 0 0 1 -1,-1V6.5a1,1 0 0 1 1,-1zM6,10.8h12a1,1 0 0 1 1,1v2.4a1,1 0 0 1 -1,1H6a1,1 0 0 1 -1,-1v-2.4a1,1 0 0 1 1,-1zM6,16.1h12a1,1 0 0 1 1,1v1.4a1,1 0 0 1 -1,1H6a1,1 0 0 1 -1,-1v-1.4a1,1 0 0 1 1,-1z" />
+    <path android:fillColor="#FF000000"
+        android:pathData="M7.6,6.8h1.8v1.8H7.6zM7.6,12.1h1.8v1.8H7.6zM7.6,17.3h1.8v1.8H7.6z" />
+</vector>

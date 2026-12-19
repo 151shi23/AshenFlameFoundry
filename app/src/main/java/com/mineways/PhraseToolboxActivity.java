@@ -91,22 +91,14 @@ public class PhraseToolboxActivity extends Activity {
     private LinearLayout batchBar;
     private Button btnBatchCopy, btnBatchShare, btnBatchSelect;
 
-    /** 受限功能的记账：主界面带过来的 token，用掉一次就 confirm，没用上就 release。 */
-    private String activationToken;
-    private String activationFeature;
-    private boolean activationDone;
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Intent from = getIntent();
         if (!PhraseFlags.on()) {
             Toast.makeText(this, "串词工具箱已被云端关闭", Toast.LENGTH_SHORT).show();
             com.mineways.ui.MwSharedView.finish(this);
             return;
         }
-        activationToken = from == null ? null : from.getStringExtra("activation_token");
-        activationFeature = from == null ? null : from.getStringExtra("activation_feature");
         proMax = PhraseFlags.pro();
         setContentView(buildRoot());
         reload();
@@ -116,18 +108,8 @@ public class PhraseToolboxActivity extends Activity {
         }
     }
 
-    /** 完成一次实际使用（复制 / 出图 / 导入成功）→ 扣 1 次；进来啥也没干就退出 → 不扣。 */
-    private void finishActivation(boolean success) {
-        if (activationDone || activationToken == null || activationToken.length() == 0) {
-            return;
-        }
-        activationDone = true;
-        ActivationDialog.finish(this, activationFeature, activationToken, success);
-    }
-
     @Override
     protected void onDestroy() {
-        finishActivation(false);    // 没确认就退出 → release，不扣次
         super.onDestroy();
     }
 
@@ -450,7 +432,6 @@ public class PhraseToolboxActivity extends Activity {
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("串词", joined));
         status("已复制所选 " + texts.size() + " 条");
-        finishActivation(true);
         reload();
     }
 
@@ -601,7 +582,6 @@ public class PhraseToolboxActivity extends Activity {
         }
         PhraseStore.markUsed(this, it.id);
         status((homo ? "已复制（谐音·" + homoModeLabel() + "）：" : "已复制：") + shortText(out));
-        finishActivation(true);     // 复制成功即算用掉一次
         if (filterMode == 2) reload();  // 最近列表顺序随使用刷新
     }
 
@@ -622,7 +602,6 @@ public class PhraseToolboxActivity extends Activity {
         PhraseStore.markUsed(this, it.id);
         status("已出图：" + bmp.getWidth() + "×" + bmp.getHeight()
                 + "，相册 Pictures/串词表情包（老系统退到应用目录）");
-        finishActivation(true);     // 出图成功算用掉一次
         shareImage(uri);
     }
 
@@ -1324,11 +1303,6 @@ public class PhraseToolboxActivity extends Activity {
             }
             reload();
             status(msg);
-            // 导入成功也算用掉一次；读取失败 / 没解析到则不算，退出时走 release
-            if (!msg.startsWith("读文件失败") && !msg.startsWith("导入失败")
-                    && !msg.startsWith("没解析到")) {
-                finishActivation(true);
-            }
             new AlertDialog.Builder(this)
                     .setTitle("导入结果")
                     .setMessage(msg)

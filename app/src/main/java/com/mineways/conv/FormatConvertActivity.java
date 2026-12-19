@@ -68,6 +68,8 @@ public class FormatConvertActivity extends Activity {
     private File picked;          // 已复制到应用内的真实文件（原生内核要路径）
     private String pickedName = "";
     private final List<File> produced = new ArrayList<>();
+    /** 当前转换任务句柄：完成回调把产物/失败原因写进任务中心历史。 */
+    private volatile com.mineways.jobs.JobContext activeJob;
     private TextView tvTargetLabel;
     private LinearLayout rulesBox;
     private List<ConvRouting.Target> routeTargets = new ArrayList<>();
@@ -492,9 +494,11 @@ public class FormatConvertActivity extends Activity {
         final String ext = targetExt;
         final int which = tab;
         tvReport.setText("正在转换…");
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
+        com.mineways.jobs.JobCenter.submit(new com.mineways.jobs.JobSpec(
+                "fmtconv", "格式转换 · " + pickedName + " → " + ext.toUpperCase(Locale.ROOT), job -> {
+            activeJob = job;
+            job.stage("准备输出目录");
+            job.throwIfCancelled();
                 File dir = getExternalFilesDir("convert");
                 if (dir == null) {
                     dir = new File(getFilesDir(), "convert");
@@ -518,6 +522,8 @@ public class FormatConvertActivity extends Activity {
                 final File out = new File(dir, base + "." + diskExt);
                 final ConvRouting.Target t = targetOf(ext);
                 final ConvRouting.Engine engine = t == null ? ConvRouting.Engine.PLATFORM : t.engine;
+                job.throwIfCancelled();
+                job.stage("调用 " + engine + " 引擎");
                 if (engine == ConvRouting.Engine.FFMPEG) {
                     final FmtConv.Result r = FfmpegConv.convert(FormatConvertActivity.this, in, out, ext, 2);
                     finishConvert(out, r.message, r.ok);
@@ -567,14 +573,17 @@ public class FormatConvertActivity extends Activity {
                         if (unpackDir != null) ModelArchive.deleteTree(unpackDir);
                     }
                 }
-            }
-        }, "fmt-convert").start();
+                }).detail("目标 " + ext.toUpperCase(Locale.ROOT) + " · 全程离线，产物留在应用目录"));
     }
 
     private void finishConvert(final File out, final String report, final boolean ok) {
         // 产物二次校验：不是"文件存在"就算成功（空文件/半截文件也算失败）
         final String check = ok ? verifyOutput(out) : "";
         final boolean reallyOk = ok && check.isEmpty();
+        if (activeJob != null) {
+            activeJob.result(reallyOk ? ("已生成 " + out.getAbsolutePath())
+                    : ("转换失败：" + report + (check.isEmpty() ? "" : " · " + check)));
+        }
         runOnUiThread(new Runnable() {
             @Override
             public void run() {

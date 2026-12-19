@@ -221,6 +221,19 @@ class SkinActivity : AppCompatActivity() {
     }
 }
 
+/** 设置页里的一个插件设置项（由 PluginSettings.items 的 JSONObject 转成稳定数据类给 Compose 用）。 */
+private data class PluginSettingRow(
+        val pluginId: String,
+        val pluginName: String,
+        val key: String,
+        val title: String,
+        val desc: String,
+        val type: String,
+        val value: String,
+        val options: List<Pair<String, String>>,
+        val service: String
+)
+
 @Composable
 private fun SkinScreen(act: Activity, initial: MwTheme) {
     var theme by remember { mutableStateOf(initial) }
@@ -340,7 +353,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
             "玻璃色调", "首页区块", "工具卡细节", "工具卡", "快捷入口", "顶栏",
             "界面细节", "字体", "标题字体（与正文分开）", "文字排版", "语义色（档位徽标）",
             "动效", "底部导航", "导航标签", "每页签强调色", "生效范围", "高级",
-            "主题存档（3 套）")
+            "主题存档（3 套）", "插件设置")
 
     Column(Modifier.fillMaxSize().background(Color(theme.bg)).verticalScroll(
             pageScroll).padding(horizontal = 18.dp, vertical = 18.dp)) {
@@ -1495,6 +1508,22 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                 color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
                 modifier = Modifier.padding(top = 6.dp))
 
+        // ============================================================ 插件设置
+        // 插件通过清单 contributes.settings 或 JS AFF.defineSetting 登记的项，
+        // 以及 AFF.provide('slot:settings.extra', …) 的入口，全部挂在设置页这里。
+        val hasPlugSettings = remember {
+            try {
+                com.mineways.plugin.PluginSettings.items(act).isNotEmpty() ||
+                        com.mineways.plugin.PluginExt.entries(act, "slot:settings.extra").isNotEmpty()
+            } catch (t: Throwable) {
+                false
+            }
+        }
+        if (hasPlugSettings) {
+            Spacer(Modifier.height(20.dp).markAnchor("插件设置"))
+            PluginSettingsSection(act, fg, sub, line) { toast(it) }
+        }
+
         // ============================================================ 预览
         Spacer(Modifier.height(22.dp))
         Preview(theme)
@@ -2023,4 +2052,113 @@ private fun Preview(theme: MwTheme) {
             }
         }
     }
+}
+
+/**
+ * 设置页的「插件设置」区块：把已启用插件登记的项目渲染成开关 / 选项 / 输入框 / 按钮。
+ * 每一项的改动立刻写入 PluginSettings（SharedPreferences），插件通过 AFF.getSetting 读到。
+ */
+@Composable
+private fun PluginSettingsSection(act: Activity, fg: Color, sub: Color, line: Color,
+        toast: (String) -> Unit) {
+    var plugTick by remember { mutableStateOf(0) }
+    val plugItems = remember(plugTick) {
+        com.mineways.plugin.PluginSettings.items(act).map { o ->
+            val opts = ArrayList<Pair<String, String>>()
+            try {
+                val arr = org.json.JSONArray(com.mineways.plugin.PluginSettings.optionsJson(o))
+                for (i in 0 until arr.length()) {
+                    val x = arr.optJSONObject(i) ?: continue
+                    val v = x.optString("value", "")
+                    opts.add(v to x.optString("label", v))
+                }
+            } catch (t: Throwable) {
+            }
+            PluginSettingRow(
+                    pluginId = o.optString("pluginId", ""),
+                    pluginName = o.optString("pluginName", ""),
+                    key = o.optString("key", ""),
+                    title = o.optString("title", o.optString("key", "")),
+                    desc = o.optString("desc", ""),
+                    type = o.optString("type", "switch"),
+                    value = o.optString("value", ""),
+                    options = opts,
+                    service = o.optString("service", ""))
+        }
+    }
+    val plugEntries = remember(plugTick) {
+        com.mineways.plugin.PluginExt.entries(act, "slot:settings.extra")
+    }
+    Label("插件设置", sub)
+    for (it in plugItems) {
+        val owner = if (it.pluginName.isNotEmpty() && it.pluginName != it.pluginId)
+            it.title + "  ·  " + it.pluginName else it.title
+        when (it.type) {
+            "switch" -> {
+                SwitchRow(owner, it.value.equals("true", true) || it.value == "1") { on ->
+                    com.mineways.plugin.PluginSettings.set(act, it.pluginId, it.key,
+                            if (on) "true" else "false")
+                    plugTick++
+                }
+            }
+            "choice" -> {
+                Text(owner, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 12.dp))
+                Spacer(Modifier.height(6.dp))
+                Chips(it.options, it.value, fg, line) { v ->
+                    com.mineways.plugin.PluginSettings.set(act, it.pluginId, it.key, v)
+                    plugTick++
+                }
+            }
+            "text" -> {
+                TextInputRow(owner, it.value) { v ->
+                    com.mineways.plugin.PluginSettings.set(act, it.pluginId, it.key, v)
+                }
+            }
+            "button" -> {
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                    Text(owner, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp,
+                            modifier = Modifier.weight(1f))
+                    SmallButton("执行", fg, line) {
+                        val r = com.mineways.plugin.PluginServices.call(act, it.service, "")
+                        toast(r)
+                    }
+                }
+            }
+            else -> {
+                Text(owner, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 10.dp))
+            }
+        }
+        if (it.desc.isNotEmpty()) {
+            Text(it.desc, color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+                    modifier = Modifier.padding(top = 3.dp))
+        }
+    }
+    for (e in plugEntries) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+            Text(if (e.title.isNullOrEmpty()) e.id else e.title,
+                    color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp,
+                    modifier = Modifier.weight(1f))
+            SmallButton("打开", fg, line) {
+                try {
+                    if (!e.url.isNullOrEmpty()) {
+                        act.startActivity(android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(e.url)))
+                    } else if (e.action != null && e.action.startsWith("service:")) {
+                        toast(com.mineways.plugin.PluginServices.call(act,
+                                e.action.substring(8), ""))
+                    }
+                } catch (t: Throwable) {
+                    toast("无法打开：" + t)
+                }
+            }
+        }
+    }
+    Text("以上项目由已启用插件提供；插件停用或被云端下架时自动消失",
+            color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+            modifier = Modifier.padding(top = 6.dp))
 }

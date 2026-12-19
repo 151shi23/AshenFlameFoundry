@@ -254,6 +254,7 @@ import java.util.zip.ZipOutputStream;
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:bbtoobj"); } catch (Throwable ignored) {}
                 super.onPageFinished(view, url);
                 AdaptInject.apply(BbToObjActivity.this, view, url);
                 if (readyRequested) {

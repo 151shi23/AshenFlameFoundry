@@ -78,6 +78,7 @@ public class OAuthWebActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:oauth"); } catch (Throwable ignored) {}
                 inject(view);
             }
         });

@@ -575,6 +575,7 @@ public class OpenCutActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:opencut"); } catch (Throwable ignored) {}
                 super.onPageFinished(view, url);
                 if (com.mineways.open.WebOpenBridge.hasPending()) {
                     view.postDelayed(() -> com.mineways.open.WebOpenBridge.tryAutoTrigger(view), 800);

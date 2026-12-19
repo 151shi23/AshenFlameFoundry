@@ -205,20 +205,8 @@ public final class AppLog {
      * 必须在窗口有焦点时调用（部分国产 ROM 会静默丢弃后台写入）。
      */
     public static boolean copy(Context ctx, String text) {
-        try {
-            ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm == null) return false;
-            cm.setPrimaryClip(ClipData.newPlainText("app-log", text));
-            // 回读校验：能读到且开头一致才算真的复制成功
-            if (cm.hasPrimaryClip() && cm.getPrimaryClip() != null
-                    && cm.getPrimaryClip().getItemCount() > 0) {
-                CharSequence back = cm.getPrimaryClip().getItemAt(0).coerceToText(ctx);
-                if (back != null && back.length() > 0) return true;
-            }
-            return false;
-        } catch (Throwable t) {
-            return false;
-        }
+        // 统一走 ShareKit 的剪贴板实现（写入 + 回读校验）
+        return com.mineways.kit.ShareKit.writeClipboard(ctx, "app-log", text);
     }
 
     /** 待复制文本：窗口拿到焦点后（onWindowFocusChanged / onResume）再补一次复制。 */

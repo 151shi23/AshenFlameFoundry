@@ -20,6 +20,8 @@ import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -37,6 +39,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 import com.mineways.mod.ModOutput;
+import com.mineways.ui.MwViews;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -90,7 +93,10 @@ public class ExportActivity extends AppCompatActivity {
     private EditText etConvertSrc;
     private AutoCompleteTextView acConvertTarget;
     private TextView tvConvertResult;
-    private MaterialButton btnConvert, btnConvertCancel;
+    private TextView btnConvert, btnConvertCancel;
+    private ProgressBar convertBar;
+    private LinearLayout convertActions;
+    private File lastConvertDir;
     private File convertSourceDir;
     private String convertTargetId;
     private final AtomicBoolean convertCancelled = new AtomicBoolean(false);
@@ -98,7 +104,8 @@ public class ExportActivity extends AppCompatActivity {
     private EditText etWorldDir;
     private ScrollView pageExport, pageWorld, pageAbout, pageTools;
     private TextView tvWorldText, tvResult, tvShizukuStatus, tvToolsStatus;
-    private MaterialButton btnExport;
+    private TextView btnExport;
+    private ProgressBar exportBar;
 
     // 当前显示的有内容页面（首页 / 关于为顶层，其余子页面按返回键回到首页）
     private ScrollView currentPage;
@@ -163,6 +170,11 @@ public class ExportActivity extends AppCompatActivity {
                         if (uri == null) return;
                         // 立即给反馈，防止用户以为没选上而重复点击
                         setConvertResult("已选择目录，正在读取存档文件…");
+                        if (convertActions != null) convertActions.setVisibility(View.GONE);
+                        if (convertBar != null) {
+                            convertBar.setIndeterminate(true);
+                            convertBar.setVisibility(View.VISIBLE);
+                        }
                         final View b = findViewById(R.id.btn_pick_convert_src);
                         if (b != null) b.setEnabled(false);
                         final DocumentFile selectedDir = DocumentFile.fromTreeUri(this, uri);
@@ -178,6 +190,7 @@ public class ExportActivity extends AppCompatActivity {
                                 if (!src.mkdirs()) {
                                     runOnUiThread(() -> {
                                         if (b != null) b.setEnabled(true);
+                                        if (convertBar != null) convertBar.setVisibility(View.GONE);
                                         setConvertResult("无法创建工作目录");
                                     });
                                     return;
@@ -189,6 +202,7 @@ public class ExportActivity extends AppCompatActivity {
                                     if (lvl == null) {
                                         runOnUiThread(() -> {
                                             if (b != null) b.setEnabled(true);
+                                            if (convertBar != null) convertBar.setVisibility(View.GONE);
                                             setConvertResult("所选目录没有 level.dat（不是存档根）");
                                         });
                                         return;
@@ -209,6 +223,7 @@ public class ExportActivity extends AppCompatActivity {
                                         : "";
                                 runOnUiThread(() -> {
                                     if (b != null) b.setEnabled(true);
+                                    if (convertBar != null) convertBar.setVisibility(View.GONE);
                                     etConvertSrc.setText(convertSourceDir.getAbsolutePath());
                                     setConvertResult("已载入存档「" + originalName + "」，共读取 " + copied + " 个文件。"
                                             + decryptNote);
@@ -216,6 +231,7 @@ public class ExportActivity extends AppCompatActivity {
                             } catch (Exception e) {
                                 runOnUiThread(() -> {
                                     if (b != null) b.setEnabled(true);
+                                    if (convertBar != null) convertBar.setVisibility(View.GONE);
                                     setConvertResult("选择目录失败：" + e.getMessage());
                                 });
                             }
@@ -231,6 +247,9 @@ public class ExportActivity extends AppCompatActivity {
 
         // 防泄密水印：纯装饰叠加层，不改布局、不拦触摸，异常全吞（见 WatermarkView）
         WatermarkView.attach(this);
+
+        // 存档转模型 / 基岩转 Java 两页改用 MwViews 体系重建（玻璃卡、胶囊按钮、深浅色与皮肤自适应）
+        rebuildModelAndConvertPages();
 
         exportDir = new File(getExternalFilesDir(null), "exports");
         if (!exportDir.exists()) exportDir.mkdirs();
@@ -684,6 +703,476 @@ public class ExportActivity extends AppCompatActivity {
         }
     }
 
+    // ================= 两页整体重建：存档转模型 / 基岩版转 Java（MwViews 体系） =================
+
+    /**
+     * 用 MwViews 重写 page_export 与 page_convert 两页（保留原有全部控件 id 与业务方法不动）。
+     * 老 XML 里那两页标题为空、全屏 Material 默认控件、不跟主题；这里换成统一的玻璃卡 + 胶囊按钮 +
+     * 步骤引导 + 进度条 + 结果卡，并顺手给工具栏补上每页标题。
+     */
+    private void rebuildModelAndConvertPages() {
+        try {
+            final android.widget.FrameLayout box = findViewById(R.id.content_container);
+            if (box != null) {
+                box.setBackground(MwViews.pageBackground(this));
+                View oldExp = box.findViewById(R.id.page_export);
+                if (oldExp != null) box.removeView(oldExp);
+                View oldConv = box.findViewById(R.id.page_convert);
+                if (oldConv != null) box.removeView(oldConv);
+
+                pageExport = buildExportPage();
+                box.addView(pageExport, new android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+                pageConvert = buildConvertPage();
+                box.addView(pageConvert, new android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            MaterialToolbar bar = tBar();
+            bar.setBackgroundColor(MwViews.bg(this));
+            bar.setTitleTextColor(MwViews.text(this));
+        } catch (Throwable t) {
+            com.mineways.AppLog.e("ExportActivity", "rebuild pages", t);
+        }
+    }
+
+    /** 新页面外壳：流光底 ScrollView + 标题 + 说明 + 三步引导胶囊。 */
+    private ScrollView newToolPage(String title, String desc, String[] steps, LinearLayout[] outCol) {
+        final ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackground(MwViews.pageBackground(this));
+        final LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(0, 0, 0, MwViews.dp(this, 40));
+        scroll.addView(col, new ScrollView.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        col.addView(MwViews.header(this, "本机工具", title, null));
+        final TextView d = MwViews.body(this, desc, MwViews.TEXT_2, 12.5f);
+        d.setPadding(MwViews.dp(this, 16), 0, MwViews.dp(this, 16), 0);
+        col.addView(d);
+
+        if (steps != null && steps.length > 0) {
+            final LinearLayout rail = new LinearLayout(this);
+            rail.setOrientation(LinearLayout.HORIZONTAL);
+            rail.setPadding(MwViews.dp(this, 16), MwViews.dp(this, 12), MwViews.dp(this, 16), 0);
+            for (int i = 0; i < steps.length; i++) {
+                final TextView chip = MwViews.chip(this, steps[i],
+                        i == 0 ? MwViews.accent(this) : MwViews.text3(this));
+                final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (i > 0) lp.leftMargin = MwViews.dp(this, 8);
+                rail.addView(chip, lp);
+            }
+            col.addView(rail);
+        }
+        if (outCol != null) outCol[0] = col;
+        return scroll;
+    }
+
+    /** 区块 + 卡片（内外边距统一）。 */
+    private LinearLayout sectionCard(LinearLayout col, String section, int topDp) {
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(MwViews.dp(this, 16), MwViews.dp(this, topDp), MwViews.dp(this, 16), 0);
+        if (section != null && section.length() > 0) {
+            final TextView s = MwViews.section(this, section);
+            s.setPadding(0, 0, 0, MwViews.dp(this, 8));
+            box.addView(s);
+        }
+        final LinearLayout card = MwViews.card(this);
+        box.addView(card);
+        col.addView(box);
+        return card;
+    }
+
+    private TextView formLabel(String text, int topDp) {
+        final TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+        com.mineways.ui.MwDefaultFonts.apply(t, 600, false);
+        t.setTextColor(MwViews.text2(this));
+        t.setPadding(0, MwViews.dp(this, topDp), 0, MwViews.dp(this, 6));
+        return t;
+    }
+
+    private AutoCompleteTextView dropdown(int id, String hint) {
+        final AutoCompleteTextView ac = new AutoCompleteTextView(this);
+        ac.setId(id);
+        ac.setInputType(android.text.InputType.TYPE_NULL);
+        ac.setSingleLine(true);
+        MwViews.styleInput(ac, MwViews.style(this));
+        ac.setHint(hint);
+        ac.setDropDownBackgroundDrawable(MwViews.round(this, MwViews.surfaceHigh(this), 12));
+        ac.setOnClickListener(v -> {
+            try {
+                ac.showDropDown();
+            } catch (Throwable ignored) {
+            }
+        });
+        return ac;
+    }
+
+    private EditText coordField(int id, String hint) {
+        final EditText e = MwViews.input(this, hint);
+        e.setId(id);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        e.setGravity(android.view.Gravity.CENTER);
+        e.setSingleLine(true);
+        e.setPadding(MwViews.dp(this, 6), MwViews.dp(this, 11),
+                MwViews.dp(this, 6), MwViews.dp(this, 11));
+        return e;
+    }
+
+    private LinearLayout.LayoutParams weightLp(float w, int leftDp) {
+        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, w);
+        if (leftDp > 0) lp.leftMargin = MwViews.dp(this, leftDp);
+        return lp;
+    }
+
+    private ProgressBar thinBar() {
+        final ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        pb.setIndeterminate(true);
+        pb.setMinimumHeight(MwViews.dp(this, 5));
+        MwViews.styleProgressBar(pb, MwViews.style(this));
+        pb.setVisibility(View.GONE);
+        return pb;
+    }
+
+    /** 坐标轴文字行（X / Y / Z）。 */
+    private LinearLayout axisLabels(String[] names) {
+        final LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < names.length; i++) {
+            final TextView t = new TextView(this);
+            t.setText(names[i]);
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10.5f);
+            com.mineways.ui.MwDefaultFonts.apply(t, 600, false);
+            t.setTextColor(MwViews.text3(this));
+            t.setGravity(android.view.Gravity.CENTER);
+            row.addView(t, weightLp(1f, i == 0 ? 0 : 8));
+        }
+        return row;
+    }
+
+    // ---------------------------------------------------------------- 存档转模型页
+
+    private ScrollView buildExportPage() {
+        final LinearLayout[] holder = new LinearLayout[1];
+        final ScrollView scroll = newToolPage("存档转模型",
+                "把 Java 版 Minecraft 存档离线导出成带贴图的 OBJ / MTL 模型：选存档 → 框选范围 → 导出。全部计算在本机完成。",
+                new String[]{"① 选存档", "② 范围与选项", "③ 导出"}, holder);
+        final LinearLayout col = holder[0];
+
+        // ① 存档
+        LinearLayout c1 = sectionCard(col, "1 · 存档", 16);
+        c1.addView(formLabel("存档目录（含 level.dat）", 0));
+        etWorldDir = MwViews.input(this, "点下方「选择存档目录」载入世界");
+        etWorldDir.setId(R.id.et_world_dir);
+        etWorldDir.setSingleLine(false);
+        etWorldDir.setMaxLines(3);
+        etWorldDir.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        etWorldDir.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f);
+        c1.addView(etWorldDir);
+
+        final LinearLayout pickRow = new LinearLayout(this);
+        pickRow.setOrientation(LinearLayout.HORIZONTAL);
+        pickRow.setPadding(0, MwViews.dp(this, 10), 0, 0);
+        final TextView pickBtn = MwViews.pillButton(this,
+                getString(R.string.btn_pick_world), true, v -> pickWorldLauncher.launch(null));
+        pickBtn.setId(R.id.btn_pick_world);
+        pickRow.addView(pickBtn, weightLp(1f, 0));
+        final TextView toConvert = MwViews.pillButton(this, "基岩版？去转换", false,
+                v -> showPage(pageConvert));
+        pickRow.addView(toConvert, weightLp(1f, 10));
+        c1.addView(pickRow);
+
+        final TextView tip1 = MwViews.body(this,
+                "支持 Java / 基岩（需先转 Java）/ 网易加密存档（自动解密）。选目录时请进入存档文件夹，选到含 level.dat 的那一层。",
+                MwViews.TEXT_3, 11.5f);
+        tip1.setPadding(0, MwViews.dp(this, 10), 0, 0);
+        c1.addView(tip1);
+
+        // ② 范围
+        LinearLayout c2 = sectionCard(col, "2 · 框选范围", 8);
+        final TextView tip2 = MwViews.body(this,
+                "粘一坨坐标到任意一格会自动拆分填好（3 个数一组；粘 6 个数两组一起填）。留空按默认 -64 / 319 / 64 处理。",
+                MwViews.TEXT_3, 11.5f);
+        tip2.setPadding(0, 0, 0, MwViews.dp(this, 4));
+        c2.addView(tip2);
+
+        c2.addView(formLabel("起点（最小角）", 10));
+        c2.addView(axisLabels(new String[]{"X", "Y", "Z"}));
+        final LinearLayout minRow = new LinearLayout(this);
+        minRow.setOrientation(LinearLayout.HORIZONTAL);
+        minRow.setPadding(0, MwViews.dp(this, 4), 0, 0);
+        minRow.addView(coordField(R.id.et_minx, "-64"), weightLp(1f, 0));
+        minRow.addView(coordField(R.id.et_miny, "-64"), weightLp(1f, 8));
+        minRow.addView(coordField(R.id.et_minz, "-64"), weightLp(1f, 8));
+        c2.addView(minRow);
+
+        c2.addView(formLabel("终点（最大角）", 12));
+        c2.addView(axisLabels(new String[]{"X", "Y", "Z"}));
+        final LinearLayout maxRow = new LinearLayout(this);
+        maxRow.setOrientation(LinearLayout.HORIZONTAL);
+        maxRow.setPadding(0, MwViews.dp(this, 4), 0, 0);
+        maxRow.addView(coordField(R.id.et_maxx, "64"), weightLp(1f, 0));
+        maxRow.addView(coordField(R.id.et_maxy, "319"), weightLp(1f, 8));
+        maxRow.addView(coordField(R.id.et_maxz, "64"), weightLp(1f, 8));
+        c2.addView(maxRow);
+
+        // ③ 选项
+        LinearLayout c3 = sectionCard(col, "3 · 输出与选项", 8);
+        c3.addView(formLabel("输出格式", 0));
+        c3.addView(dropdown(R.id.ac_filetype, "Wavefront OBJ（绝对坐标）"));
+        c3.addView(formLabel("面剔除方案", 12));
+        c3.addView(dropdown(R.id.ac_cullmode, "标准"));
+
+        final LinearLayout swRow = new LinearLayout(this);
+        swRow.setOrientation(LinearLayout.HORIZONTAL);
+        swRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        swRow.setPadding(0, MwViews.dp(this, 8), 0, 0);
+        final LinearLayout swText = new LinearLayout(this);
+        swText.setOrientation(LinearLayout.VERTICAL);
+        final TextView swTitle = new TextView(this);
+        swTitle.setText("面数简化");
+        swTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        com.mineways.ui.MwDefaultFonts.apply(swTitle, 600, false);
+        swTitle.setTextColor(MwViews.text(this));
+        swText.addView(swTitle);
+        final TextView swSub = MwViews.body(this, "合并共面，模型更小、加载更快；细节要求高时关闭。",
+                MwViews.TEXT_3, 11.5f);
+        swSub.setPadding(0, MwViews.dp(this, 2), 0, 0);
+        swText.addView(swSub);
+        swRow.addView(swText, weightLp(1f, 0));
+        final MaterialSwitch sw = new MaterialSwitch(this);
+        sw.setId(R.id.sw_decimate);
+        sw.setThumbTintList(android.content.res.ColorStateList.valueOf(MwViews.accent(this)));
+        swRow.addView(sw);
+        c3.addView(swRow);
+        c3.addView(MwViews.divider(this));
+
+        final TextView more = MwViews.body(this,
+                "更多选项（分组对象 / 实心树叶 / 焊接边 / 纹理模式 / 维度 / Z 向上 / 旋转 …）在「导出选项」里，改动即保存。",
+                MwViews.TEXT_3, 11.5f);
+        more.setPadding(0, MwViews.dp(this, 12), 0, 0);
+        c3.addView(more);
+
+        // ④ 导出
+        LinearLayout c4 = sectionCard(col, "4 · 导出", 8);
+        btnExport = MwViews.pillButton(this, getString(R.string.btn_export), true, v -> doExport());
+        btnExport.setId(R.id.btn_export);
+        btnExport.setGravity(android.view.Gravity.CENTER);
+        btnExport.setLayoutParams(new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        c4.addView(btnExport);
+
+        final LinearLayout opRow = new LinearLayout(this);
+        opRow.setOrientation(LinearLayout.HORIZONTAL);
+        opRow.setPadding(0, MwViews.dp(this, 10), 0, 0);
+        final TextView optBtn = MwViews.pillButton(this, getString(R.string.btn_export_options), false,
+                v -> showExportOptionsDialog());
+        optBtn.setId(R.id.btn_export_options);
+        optBtn.setText("导出选项");
+        opRow.addView(optBtn, weightLp(1f, 0));
+        final TextView previewBtn = MwViews.pillButton(this, "预览模型（自动贴图）", false,
+                v -> showPreviewSourceChooser());
+        previewBtn.setId(R.id.btn_preview_model);
+        opRow.addView(previewBtn, weightLp(1f, 10));
+        c4.addView(opRow);
+
+        final TextView zipBtn = MwViews.pillButton(this, getString(R.string.btn_preview_zip), false,
+                v -> pickZip());
+        zipBtn.setId(R.id.btn_preview_zip);
+        zipBtn.setGravity(android.view.Gravity.CENTER);
+        final LinearLayout.LayoutParams zlp = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        zlp.topMargin = MwViews.dp(this, 10);
+        c4.addView(zipBtn, zlp);
+
+        final TextView tip4 = MwViews.body(this,
+                "长按「开始导出」也能打开导出选项。导出在后台任务里执行，切到别的应用不会中断，进度与结果可在「关于 → 快捷入口 → 任务中心」查看。",
+                MwViews.TEXT_3, 11.5f);
+        tip4.setPadding(0, MwViews.dp(this, 10), 0, 0);
+        c4.addView(tip4);
+
+        exportBar = thinBar();
+        final LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, MwViews.dp(this, 5));
+        blp.topMargin = MwViews.dp(this, 12);
+        c4.addView(exportBar, blp);
+
+        tvResult = new TextView(this);
+        tvResult.setId(R.id.tv_result);
+        tvResult.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        com.mineways.ui.MwDefaultFonts.apply(tvResult, 400, false);
+        tvResult.setTextColor(MwViews.text2(this));
+        tvResult.setLineSpacing(MwViews.dp(this, 3), 1.3f);
+        tvResult.setTextIsSelectable(true);
+        tvResult.setText("导出结果会显示在这里。");
+        final LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = MwViews.dp(this, 12);
+        c4.addView(tvResult, tlp);
+
+        final LinearLayout resRow = new LinearLayout(this);
+        resRow.setOrientation(LinearLayout.HORIZONTAL);
+        resRow.setPadding(0, MwViews.dp(this, 10), 0, 0);
+        final TextView copyRes = MwViews.link(this, "复制结果", v ->
+                com.mineways.kit.ShareKit.copy(this, "导出结果", String.valueOf(tvResult.getText())));
+        resRow.addView(copyRes);
+        final TextView shareRes = MwViews.link(this, "分享结果", v ->
+                com.mineways.kit.ShareKit.shareText(this, "分享", "存档导出结果",
+                        String.valueOf(tvResult.getText())));
+        final LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp2.leftMargin = MwViews.dp(this, 8);
+        resRow.addView(shareRes, slp2);
+        c4.addView(resRow);
+
+        return scroll;
+    }
+
+    // ---------------------------------------------------------------- 存档格式转换页
+
+    private ScrollView buildConvertPage() {
+        final LinearLayout[] holder = new LinearLayout[1];
+        final ScrollView scroll = newToolPage("存档格式转换",
+                "Java 版 ⇄ 基岩版存档离线互转（内置 Chunker 内核）：选存档 → 选目标格式 → 转换。复制到应用目录里处理，不动原始存档。",
+                new String[]{"① 选存档", "② 目标格式", "③ 转换"}, holder);
+        final LinearLayout col = holder[0];
+
+        // ① 输入
+        LinearLayout c1 = sectionCard(col, "1 · 输入存档", 16);
+        c1.addView(formLabel("输入存档目录（含 level.dat）", 0));
+        etConvertSrc = MwViews.input(this, "点下方「选择要转换的存档目录」载入存档");
+        etConvertSrc.setId(R.id.et_convert_src);
+        etConvertSrc.setSingleLine(false);
+        etConvertSrc.setMaxLines(3);
+        etConvertSrc.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        etConvertSrc.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f);
+        c1.addView(etConvertSrc);
+
+        final TextView pick = MwViews.pillButton(this, getString(R.string.convert_btn_pick_source), true,
+                v -> pickConvertLauncher.launch(null));
+        pick.setId(R.id.btn_pick_convert_src);
+        pick.setGravity(android.view.Gravity.CENTER);
+        final LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.topMargin = MwViews.dp(this, 10);
+        c1.addView(pick, plp);
+
+        final TextView tip1 = MwViews.body(this,
+                "选目录时进入存档文件夹，选到含 level.dat 与 region/（Java）或 db/（基岩）的那一层。网易加密存档会自动解密副本。",
+                MwViews.TEXT_3, 11.5f);
+        tip1.setPadding(0, MwViews.dp(this, 10), 0, 0);
+        c1.addView(tip1);
+
+        // ② 目标格式
+        LinearLayout c2 = sectionCard(col, "2 · 目标格式", 8);
+        c2.addView(formLabel("转换为", 0));
+        acConvertTarget = dropdown(R.id.ac_convert_target, "目标版本");
+        c2.addView(acConvertTarget);
+        final TextView tip2 = MwViews.body(this,
+                "基岩版存档（db/）请选 Java 版目标；Java 版存档（region/）可反向转基岩版。转换结果输出到应用目录 converted/world。",
+                MwViews.TEXT_3, 11.5f);
+        tip2.setPadding(0, MwViews.dp(this, 10), 0, 0);
+        c2.addView(tip2);
+
+        // ③ 转换
+        LinearLayout c3 = sectionCard(col, "3 · 转换", 8);
+        btnConvert = MwViews.pillButton(this, getString(R.string.convert_btn_start), true, v -> startConvert());
+        btnConvert.setId(R.id.btn_convert);
+        btnConvert.setGravity(android.view.Gravity.CENTER);
+        btnConvert.setLayoutParams(new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        c3.addView(btnConvert);
+
+        btnConvertCancel = MwViews.pillButton(this, getString(R.string.convert_btn_cancel), false, v -> {
+            convertCancelled.set(true);
+            setConvertWorking("正在取消…");
+        });
+        btnConvertCancel.setId(R.id.btn_convert_cancel);
+        btnConvertCancel.setGravity(android.view.Gravity.CENTER);
+        btnConvertCancel.setVisibility(View.GONE);
+        final LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = MwViews.dp(this, 10);
+        c3.addView(btnConvertCancel, clp);
+
+        convertBar = thinBar();
+        final LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, MwViews.dp(this, 5));
+        blp.topMargin = MwViews.dp(this, 12);
+        c3.addView(convertBar, blp);
+
+        tvConvertResult = new TextView(this);
+        tvConvertResult.setId(R.id.tv_convert_result);
+        tvConvertResult.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        com.mineways.ui.MwDefaultFonts.apply(tvConvertResult, 400, false);
+        tvConvertResult.setTextColor(MwViews.text2(this));
+        tvConvertResult.setLineSpacing(MwViews.dp(this, 3), 1.3f);
+        tvConvertResult.setTextIsSelectable(true);
+        tvConvertResult.setText("转换结果会显示在这里。");
+        final LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = MwViews.dp(this, 12);
+        c3.addView(tvConvertResult, tlp);
+
+        convertActions = new LinearLayout(this);
+        convertActions.setOrientation(LinearLayout.HORIZONTAL);
+        convertActions.setPadding(0, MwViews.dp(this, 12), 0, 0);
+        convertActions.setVisibility(View.GONE);
+        final TextView goExport = MwViews.pillButton(this, "去导出模型", true,
+                v -> gotoConvertedExport());
+        convertActions.addView(goExport, weightLp(1f, 0));
+        final TextView openDir = MwViews.pillButton(this, "打开输出目录", false,
+                v -> openFolder(convertOutputDir()));
+        convertActions.addView(openDir, weightLp(1f, 10));
+        c3.addView(convertActions);
+
+        final TextView tip3 = MwViews.body(this,
+                "转换在后台运行，可随时取消；完成后可一键带回「存档转模型」继续导出 OBJ。",
+                MwViews.TEXT_3, 11.5f);
+        tip3.setPadding(0, MwViews.dp(this, 12), 0, 0);
+        c3.addView(tip3);
+
+        return scroll;
+    }
+
+    private File convertOutputDir() {
+        return new File(new File(getExternalFilesDir(null), "converted"), "world");
+    }
+
+    private void gotoConvertedExport() {
+        final File out = convertOutputDir();
+        if (!new File(out, "level.dat").exists()) {
+            com.mineways.kit.FeedbackKit.toast(this, "输出世界还不存在，请先完成一次转换");
+            return;
+        }
+        try {
+            currentWorldDir = out;
+            if (etWorldDir != null) etWorldDir.setText(out.getAbsolutePath());
+            refreshWorldInfo(out.getAbsolutePath());
+            showPage(pageExport);
+            com.mineways.kit.FeedbackKit.toast(this, "已带入转换结果，可以直接导出 OBJ");
+        } catch (Throwable t) {
+            com.mineways.kit.FeedbackKit.toast(this, "带入失败：" + t.getMessage());
+        }
+    }
+
     private void showPage(ScrollView page) {
         pageExport.setVisibility(page == pageExport ? View.VISIBLE : View.GONE);
         pageWorld.setVisibility(page == pageWorld ? View.VISIBLE : View.GONE);
@@ -696,6 +1185,13 @@ public class ExportActivity extends AppCompatActivity {
         if (bar.getNavigationIcon() == null) {
             bar.setNavigationIcon(backArrow());
         }
+        try {
+            bar.setTitle(page == pageExport ? "存档转模型"
+                    : page == pageConvert ? "存档格式转换"
+                    : page == pageWorld ? "网易存档解密"
+                    : page == pageTools ? "快捷工具" : "关于");
+        } catch (Throwable ignored) {
+        }
         currentPage = page;
     }
 
@@ -705,7 +1201,7 @@ public class ExportActivity extends AppCompatActivity {
 
     private Drawable backArrow() {
         Drawable d = AppCompatResources.getDrawable(this, R.drawable.ic_back);
-        if (d != null) d.setTint(ContextCompat.getColor(this, android.R.color.white));
+        if (d != null) d.setTint(MwViews.text(this));
         return d;
     }
 
@@ -1039,12 +1535,18 @@ public class ExportActivity extends AppCompatActivity {
 
     private void setConvertWorking(String msg) {
         setConvertResult(msg);
+        if (convertBar != null) {
+            convertBar.setIndeterminate(true);
+            convertBar.setVisibility(View.VISIBLE);
+        }
+        if (convertActions != null) convertActions.setVisibility(View.GONE);
         btnConvert.setEnabled(false);
         btnConvert.setVisibility(View.GONE);
         btnConvertCancel.setVisibility(View.VISIBLE);
     }
 
     private void setConvertIdle() {
+        if (convertBar != null) convertBar.setVisibility(View.GONE);
         btnConvert.setEnabled(true);
         btnConvert.setVisibility(View.VISIBLE);
         btnConvertCancel.setVisibility(View.GONE);
@@ -1070,12 +1572,21 @@ public class ExportActivity extends AppCompatActivity {
         setConvertWorking("正在准备转换（首次使用会解压内置映射，稍等）…");
 
         File outputDir = new File(new File(getExternalFilesDir(null), "converted"), "world");
+        lastConvertDir = outputDir;
         ChunkerConverter.convert(this, convertSourceDir, outputDir,
                 convertTargetId,
                 new ChunkerConverter.ProgressListener() {
                         @Override
                         public void onProgress(double progress) {
-                            runOnUiThread(() -> setConvertWorking(String.format("转换进度：%.0f%%", progress * 100)));
+                            final int pct = (int) Math.max(0, Math.min(100, Math.round(progress * 100)));
+                            runOnUiThread(() -> {
+                                setConvertWorking(String.format("转换进度：%d%%", pct));
+                                if (convertBar != null) {
+                                    convertBar.setIndeterminate(false);
+                                    convertBar.setMax(100);
+                                    convertBar.setProgress(pct);
+                                }
+                            });
                         }
 
                         @Override
@@ -1083,6 +1594,7 @@ public class ExportActivity extends AppCompatActivity {
                             runOnUiThread(() -> {
                                 setConvertResult(message);
                                 setConvertIdle();
+                                if (convertActions != null) convertActions.setVisibility(View.VISIBLE);
                             });
                         }
 
@@ -1109,10 +1621,17 @@ public class ExportActivity extends AppCompatActivity {
     private void setWorkInProgress(String msg) {
         tvResult.setText(msg);
         btnExport.setEnabled(false);
+        btnExport.setAlpha(0.55f);
+        if (exportBar != null) {
+            exportBar.setIndeterminate(true);
+            exportBar.setVisibility(View.VISIBLE);
+        }
     }
 
     private void setWorkDone() {
+        if (exportBar != null) exportBar.setVisibility(View.GONE);
         btnExport.setEnabled(true);
+        btnExport.setAlpha(1f);
     }
 
     private void refreshWorldInfoFromCurrent() {
@@ -1161,6 +1680,12 @@ public class ExportActivity extends AppCompatActivity {
 
     private void doExport() {
         String dir = etWorldDir.getText().toString().trim();
+        try {
+            org.json.JSONObject ev = new org.json.JSONObject();
+            ev.put("dir", dir == null ? "" : dir);
+            com.mineways.plugin.PluginManager.dispatchEvent(this, "export_before", ev.toString());
+        } catch (Throwable ignored) {
+        }
         if (TextUtils.isEmpty(dir)) {
             Toast.makeText(this, "请先选择存档目录", Toast.LENGTH_SHORT).show();
             return;
@@ -1223,14 +1748,34 @@ public class ExportActivity extends AppCompatActivity {
         final String outBase = new File(exportDir, "mineways_export").getAbsolutePath();
         setWorkInProgress("正在导出，请稍候（大型模型可能耗时较长）…");
 
-        new Thread(() -> {
+        com.mineways.jobs.JobCenter.submit(new com.mineways.jobs.JobSpec(
+                "export_world", "存档导出 · " + wdir.getName(), job -> {
             final String r;
+            job.stage("准备导出");
+            job.throwIfCancelled();
             // 先清掉上一次导出的产物：否则旧的 .mtl / tex 贴图会被一起打包进 ZIP，
             // 表现为"选了不导出材质，结果还是有材质"（OBJ 本身早已没有 mtllib）。
             cleanPreviousExport(exportDir);
             // 自定义材质包：先在 App 侧把资源包贴图合成一张 terrainExt 图集，再用 terrain= 交给内核 ——
             // 这样「整幅大图（3 张马赛克）」与「单独纹理（每方块一张 PNG）」两条路都会用你的贴图。
             String optsStr = buildExportOptions();
+            // 扩展点（同步）：export_options —— 插件可在内核启动前改写选项串（返回 {opts:"…"}）
+            String pluginOptsReport = null;
+            try {
+                com.mineways.plugin.PluginExport.setSandbox(exportDir.getAbsolutePath());
+                org.json.JSONObject oe = new org.json.JSONObject();
+                oe.put("opts", optsStr);
+                oe.put("dir", wdir.getAbsolutePath());
+                oe.put("min", new org.json.JSONArray(new int[]{minx, y0, minz}));
+                oe.put("max", new org.json.JSONArray(new int[]{maxx, y1, maxz}));
+                String ores = com.mineways.plugin.PluginExport.dispatchSync(this, "export_options", oe);
+                String merged = com.mineways.plugin.PluginExport.mergeOpts(ores, optsStr);
+                if (!merged.equals(optsStr)) {
+                    optsStr = merged;
+                    pluginOptsReport = com.mineways.plugin.PluginExport.report(ores);
+                }
+            } catch (Throwable ignored) {
+            }
             String packSummary = null;
             if (exportOpts().getBoolean("matpack_on", false)) {
                 String packPath = exportOpts().getString("matpack_path", "");
@@ -1257,6 +1802,13 @@ public class ExportActivity extends AppCompatActivity {
                 r = exportWorld(wdir.getAbsolutePath(), outBase, fileType,
                         minx, y0, minz, maxx, y1, maxz,
                         nativeCullMode, decimateOn, optsStr);
+                job.throwIfCancelled();
+            } catch (java.util.concurrent.CancellationException ce) {
+                runOnUiThread(() -> {
+                    tvResult.setText("导出已取消");
+                    setWorkDone();
+                });
+                throw ce;   // 取消不是失败，不能走报错弹窗
             } catch (Throwable t) {
                 // 导出外抛异常（如选项数值类型不匹配）也走完整报错通道：
                 // 本地报错文件（主通道）+ 剪贴板 + 可长按选中的对话框，并带上堆栈便于定位。
@@ -1311,6 +1863,23 @@ public class ExportActivity extends AppCompatActivity {
                     packReport = "[自定义材质] " + sr.report();
                 }
             }
+            // 扩展点（同步）：export_grid / export_texture —— 核心导出与模组合并之后、打包之前，
+            // 插件可读写导出目录里的 OBJ / MTL / 贴图（AFF.readFile / writeFile / writeBase64）。
+            String pluginExportReport = "";
+            try {
+                org.json.JSONObject ge = new org.json.JSONObject();
+                ge.put("dir", exportDir.getAbsolutePath());
+                ge.put("obj", new File(outBase + ".obj").getAbsolutePath());
+                ge.put("mtl", new File(outBase + ".mtl").getAbsolutePath());
+                ge.put("tex", new File(exportDir, exportOpts().getString("tiledir", "tex")).getAbsolutePath());
+                ge.put("ok", coreOk || modMerged);
+                ge.put("min", new org.json.JSONArray(new int[]{minx, y0, minz}));
+                ge.put("max", new org.json.JSONArray(new int[]{maxx, y1, maxz}));
+                String gr = com.mineways.plugin.PluginExport.dispatchSync(this, "export_grid", ge);
+                String tr = com.mineways.plugin.PluginExport.dispatchSync(this, "export_texture", ge);
+                pluginExportReport = com.mineways.plugin.PluginExport.report(gr, tr);
+            } catch (Throwable ignored) {
+            }
             final boolean ok = coreOk || modMerged;
             // 创作账本：记一笔真实的模型导出（统计失败绝不影响导出主流程）
             if (ok) {
@@ -1321,13 +1890,32 @@ public class ExportActivity extends AppCompatActivity {
             // 成功时把结果（obj/mtl/贴图）打包成 zip 放到用户可见的「下载/MinewaysMobile/」：
             // 否则文件全在 Android/data/... 里，Android 11+ 文件管理器根本进不去，等于拿不到模型。
             final boolean wantZip = exportOpts().getBoolean("zip", true);
+            job.throwIfCancelled();
             final String published = (ok && wantZip) ? publishExportZipToDownloads() : null;
             final String report = buildExportReport(r, ok, wdir, minx, y0, minz, maxx, y1, maxz,
                     cullStr, decimateOn)
                     + (modReport != null ? ("\n" + modReport) : "")
                     + (packSummary != null ? ("\n" + packSummary) : "")
                     + (packReport != null ? ("\n" + packReport) : "")
+                    + (pluginOptsReport != null ? ("\n" + pluginOptsReport) : "")
+                    + (pluginExportReport != null && !pluginExportReport.isEmpty()
+                            ? ("\n" + pluginExportReport) : "")
                     + (published != null ? ("\n[已导出 ZIP] " + published + "\n") : "");
+            try {
+                com.mineways.plugin.PluginExport.clearSandbox();
+            } catch (Throwable ignored) {
+            }
+            // 扩展点：导出完成后广播 export_after（插件可做后处理、通知、统计）
+            try {
+                org.json.JSONObject ev = new org.json.JSONObject();
+                ev.put("ok", ok);
+                ev.put("report", report == null ? "" : report);
+                if (published != null) ev.put("zip", published);
+                com.mineways.plugin.PluginManager.dispatchEvent(this, "export_after", ev.toString());
+            } catch (Throwable ignored) {
+            }
+            job.result(ok ? (published != null ? ("已导出 ZIP：" + published) : "导出完成")
+                    : ("导出失败：" + report));
             runOnUiThread(() -> {
                 tvResult.setText(report);
                 if (ok) {
@@ -1338,7 +1926,7 @@ public class ExportActivity extends AppCompatActivity {
                 }
                 setWorkDone();
             });
-        }).start();
+                }).detail("Mineways 原生内核 · 切后台不中断，结果可在任务中心查看"));
     }
 
     /** 导出是否真的产出了文件（只有 files>0 才算成功）。 */

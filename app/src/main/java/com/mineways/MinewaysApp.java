@@ -222,6 +222,22 @@ public class MinewaysApp extends Application {
         com.mineways.cloud.CloudCatalog.init(this);
 
         /*
+         * 统一后台任务调度中心：读回上次的任务记录（被杀时还标着进行中的改判「已中断」）并建工作线程池。
+         * 必须在云控初始化之后：并发数、前台开关都从云控旗标读。
+         */
+        com.mineways.jobs.JobCenter.init(this);
+
+        // 插件系统：读回注册表、清理中断残留、执行云控 plugin_block 强制下架，并投影到 LocalFeatures
+        try {
+            com.mineways.plugin.PluginManager.get(this).init();
+        } catch (Throwable ignored) {
+        }
+        try {
+            com.mineways.plugin.PluginManager.dispatchEvent(this, "app_start", "");
+        } catch (Throwable ignored) {
+        }
+
+        /*
          * 统一视觉内核挂在 Application 的生命周期上，而不是每个 Activity 里各调一次：
          * 二十多个工具页各自手搓样式，逐个接线一定会漏，漏掉的页面就还是「一眼安卓」。
          * 必须在 CloudCatalog.init 之后注册——重写要读云控的 ui_* 参数。
@@ -253,6 +269,15 @@ public class MinewaysApp extends Application {
                  * 放在每次 resume 上，是为了让云控的 net_proxy_off 能中途生效，不用重启 App。
                  */
                 com.mineways.net.WebViewProxy.sync(activity);
+                /*
+                 * 插件 / 主题包对原生界面的改写：整棵 View 树 + 悬浮贴图。
+                 * 挂在这里是为了「任意页面都能改」—— 页面自己不用写一行代码。
+                 */
+                com.mineways.plugin.PluginUi.applyToActivity(activity);
+                // 全界面插槽条：slot:global.bottom / slot:<Activity>.bottom
+                com.mineways.plugin.PluginSlotOverlay.attach(activity);
+                // 主题自定义绘制层：主题 JSON / JS 令牌里的 backdrop（HTML 或 JS，自绘背景与动画）
+                com.mineways.plugin.PluginBackdrop.attach(activity);
             }
 
             @Override
@@ -286,6 +311,7 @@ public class MinewaysApp extends Application {
 
             @Override
             public void onActivityDestroyed(android.app.Activity activity) {
+                com.mineways.plugin.PluginBackdrop.remove(activity);
             }
         });
 

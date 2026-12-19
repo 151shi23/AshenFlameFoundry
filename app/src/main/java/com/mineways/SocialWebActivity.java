@@ -86,6 +86,7 @@ public class SocialWebActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:social"); } catch (Throwable ignored) {}
                 if (settled || url == null) {
                     return;
                 }

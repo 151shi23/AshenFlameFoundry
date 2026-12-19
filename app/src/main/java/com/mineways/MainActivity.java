@@ -26,6 +26,10 @@ import androidx.navigation.NavController;
 import androidx.navigation.NavDestination;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.NavOptions;
+import androidx.navigation.NavGraph;
+import androidx.navigation.NavArgument;
+import androidx.navigation.NavType;
+import androidx.navigation.fragment.FragmentNavigator;
 
 import com.mineways.cloud.FeatureGate;
 import com.mineways.cloud.LoginPolicy;
@@ -41,13 +45,12 @@ import java.util.Locale;
  * <p><b>入口模型</b>：每个工具在 {@code LOCAL_TOOLS} / {@code WEB_TOOLS} 里只登记一次，
  * 页面取数一律经过 {@link HomeIndex} —— 它把内置登记表与云端配置合并成一份答案（档位、
  * 是否显示、是否可用、文案覆盖、图标、Intent），所以云端的一条指令能同时贯通
- * 全部页 / 免费页 / 白名单页 / 限制页 / 搜索 / 分类胶囊 / 关于页收录清单 / 点击放行。
+ * 全部页 / 免费页 / 白名单页 / 搜索 / 分类胶囊 / 关于页收录清单 / 点击放行。
  * <pre>
  *   local  = 本机实现（内置 Activity）
  *   web    = 网页工具（WebToolActivity 容器）
  *   free   = 免费
  *   paid   = 白名单功能（登录白名单账号后开放）
- *   limit  = 限制（每次用掉 1 个激活码）
  * </pre>
  *
  * <p>原导出界面（导出 / 网易 / 转换 / 工具页）仍是 {@link ExportActivity}，内核算法一行未改。
@@ -67,34 +70,43 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     /**
      * 档位常量只有 {@code FeatureGate} 那一份。这里以前另写了一套 {@code 1=白名单、2=限制}，
      * 与门面的 {@code 1=限制、2=白名单} 正好相反 —— 云端每改一次档位都会落到错误的页签上。
+     * 限制档（激活码）已整体移除，现在只留 免费 / 白名单 两档。
      */
     private static final int KIND_FREE = com.mineways.cloud.FeatureGate.KIND_FREE;
-    private static final int KIND_LIMIT = com.mineways.cloud.FeatureGate.KIND_LIMIT;
     private static final int KIND_PAID = com.mineways.cloud.FeatureGate.KIND_PAID;
 
-    private static final String QQ_GROUP = "https://qm.qq.com/q/6mxOaslq7e";
     private static final String REPO = "https://github.com/151shi23/AshenFlameFoundry";
     /** 友链：社区维护的衍生版（不是本仓库分支，也不是官方发布渠道）。 */
     private static final String REMIX_REPO =
             "https://github.com/WINDQI2380570091/AshenFlameFoundry-Remix";
 
-    /** 页签：付费页已改为「白名单功能」，限制页（激活码）已移除。 */
-    private static final String[] TAB_TITLES = {"全部", "免费", "白名单功能", "限制", "关于", "资源"};
-    private static final int[] TAB_ICONS = {
+    /** 内置页签：付费页已改为「白名单功能」，限制页（激活码）已整体移除。 */
+    private static final String[] BASE_TITLES = {"全部", "免费", "白名单功能", "关于", "资源"};
+    private static final int[] BASE_ICONS = {
             R.drawable.ic_nav_all, R.drawable.ic_nav_free, R.drawable.ic_nav_paid,
-            R.drawable.ic_nav_limit, R.drawable.ic_about, R.drawable.ic_plaza};
+            R.drawable.ic_about, R.drawable.ic_plaza};
 
-    /** 标签 → 页签。改这里就能改分类，不用碰卡片。 */
-    private static final String[] TAB_TAGS = {"", "free", "paid", "limit", null, ""};
+    /** 内置标签 → 页签。改这里就能改分类，不用碰卡片。 */
+    private static final String[] BASE_TAGS = {"", "free", "paid", null, ""};
+
+    /** 内置页签数量；插件声明的页签从这个下标往后排。 */
+    static final int BASE_TAB_COUNT = 5;
+
+    /** 运行时页签表 = 内置 5 个 + 已启用插件声明的页签（见 PluginTabs）。 */
+    private final List<String> tabTitles = new ArrayList<>();
+    private final List<Integer> tabIcons = new ArrayList<>();
+    private final List<String> tabTags = new ArrayList<>();
+    private final List<Integer> tabDests = new ArrayList<>();
+    private final List<com.mineways.plugin.PluginTabs.Tab> pluginTabs = new ArrayList<>();
 
     private LiquidGlassNav glassNav;
     /** 软件内悬浮播放条（同意后挂在内容层上，切到任何页签都还在）。 */
     private com.mineways.ui.MwMusicFloat musicFloat;
     /** 官方 Navigation 的控制器（每个标签一个 Fragment 目的地）。 */
     private NavController navController;
-    /** 6 个标签目的地，与 TAB_TITLES 一一对应。 */
-    private static final int[] DEST_IDS = {R.id.page_all, R.id.page_free, R.id.page_paid,
-            R.id.page_limit, R.id.page_about, R.id.page_plaza};
+    /** 内置 5 个标签目的地，与 BASE_TITLES 一一对应；插件页签的目的地运行时生成。 */
+    private static final int[] BASE_DESTS = {R.id.page_all, R.id.page_free, R.id.page_paid,
+            R.id.page_about, R.id.page_plaza};
     /** 当前活着的页面视图（Fragment 建好时登记，用于底部让位）。 */
     private final List<View> pageViews = new ArrayList<>();
     /** 页面底部让位高度（跟着悬浮胶囊的高度走）。 */
@@ -110,10 +122,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             {"开源商店", "GitHub 开源安卓应用：热门、搜索、中文介绍，按机型选包下载安装", "komi", "free local", "komi"},
             {"网易存档解密", "找存档、解密、导出，都在这一页", "world", "free local", "world"},
             {"真实世界生成", "拉真实地图数据，在手机里生成 Minecraft 存档", "realworld", "free local", ""},
-            {"Mine-imator 动画", "内置动画工作室：建模、摆动作、渲染出片，全离线", "mineimator", "limit local", ""},
+            {"Mine-imator 动画", "内置动画工作室：建模、摆动作、渲染出片，全离线", "mineimator", "free local", ""},
             {"AstrBot 机器人", "一键部署 AstrBot（电脑最新版）+ QQ 桥，手机内运行", "astrbot", "free local", ""},
-            // 免费功能：出厂不设激活码。要做限制只能由云控下发（FEATURE tier=limited）
-            {"文件修复", "修 P3D 工程包（2.0/3.0）、ZIP、图片、音频、BB 导出格式", "repair", "limit local", ""},
+            {"文件修复", "修 P3D 工程包（2.0/3.0）、ZIP、图片、音频、BB 导出格式", "repair", "free local", ""},
             {"文件保险箱", "口令 + 密钥双因子，任意文件 ⇄ 加密容器 .寂密，密码学全程离线", "vault", "free local", ""},
             {"稀疏文件制作器", "填名字和大小，生成声明大小很大、磁盘实际占用 0 字节的稀疏文件", "sparse", "free local", ""},
             {"基岩版启动器", "托管 Minecraft 基岩版，加载 MagicLoader 渲染引擎和光影包", "magicloader", "free local", ""},
@@ -125,13 +136,13 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             {"莱茵生命终端", "明日方舟莱茵生命终端 3D 复刻，档案阵列与结构查看全离线", "rhinelab", "free local", ""},
             {"云间列车", "落日云海与穿云列车：WebGL 实时动画，可调速度/云量/染色/曝光", "cloudtrain", "free local", ""},
             {"视频剪辑", "OpenCut 剪辑器（离线）：多轨时间轴、文字描边阴影、出入场动画、导出 MP4", "opencut", "paid local", ""},
-            {"剪辑标识清除", "抹掉剪映 / 快影 / 必剪 写进视频元数据的标识，不转码、画面音频一个字节不动，用 1 个激活码", "scrub", "limit local", ""},
+            {"剪辑标识清除", "抹掉剪映 / 快影 / 必剪 写进视频元数据的标识，不转码、画面音频一个字节不动", "scrub", "free local", ""},
             {"基岩 → Java 转换", "用 Chunker 把基岩世界转成 Java 版", "tools", "free local", "convert"},
             {"基岩材质包转 Java", "把 .mcpack 材质包离线转成 Java 版：贴图无损、动画拆帧、语言与声音，附降级清单", "packconv", "free local", ""},
             {"Java 材质包转基岩", "把 Java 材质包离线转成基岩 .mcpack：改名表反查、动画帧重排成竖条、lang 与声音反写，附降级清单", "packj2b", "free local", ""},
             {"3D 预览", "离线看 OBJ 和 MTL，不用装软件", "preview", "free local", ""},
             {"AR 实景摆放", "摄像头把作品摆在桌面上看比例：选好模型后点右上角 AR 实景，离线、不依赖 ARCore", "arplace", "free local", ""},
-            {"图片转模型", "像素图转 bbmodel，用 1 个激活码", "png2model", "limit local", ""},
+            {"图片转模型", "像素图转 bbmodel，离线转成可编辑模型", "png2model", "free local", ""},
             {"角色皮肤工作室", "2D 像素笔刷 + 3D 实时预览：64×64 / 128×128，粗细模型、镜像绘制，能直接在模型上涂色，改完存进「下载」", "skinstudio", "free local", ""},
             {"蓝图中心", "导入 Java / 基岩的建筑文件，直接在手机上转着看三维预览、尺寸与方块构成，不用先装进存档", "blueprint", "free local", ""},
             {"bb 模型转 OBJ", "离线跑 Blockbench 内核", "bb2obj", "free local", ""},
@@ -150,9 +161,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             {"通用资源提取", "APK、压缩包、PSD、GLB、BBModel、PMX、OBJ 一键扫描清单，先预览再挑条目导出，全程离线", "uniextract", "free local", ""},
             {"风景增强", "一张风景照自动精修：多尺度分析算出逐块修改计划，去雾、提亮、提饱和、清晰度，全程离线", "landscape", "free local", ""},
             {"PhotoCraft 修图", "Rust 引擎的完整修图软件：图层、选区、画笔、调色、曲线、滤镜，原生渲染，全离线（仅 64 位 ARM）", "photocraft", "free local", ""},
-            {"串词工具箱", "复制自动换谐音字、一键出表情包，可导入 txt 串词 / 谐音表，用 1 个激活码", "phrase", "limit local", ""},
+            {"串词工具箱", "复制自动换谐音字、一键出表情包，可导入 txt 串词 / 谐音表", "phrase", "free local", ""},
             {"寂零快跑", "导出等进度时玩的小游戏", "game", "free local", ""},
-            {"P3D 工程工具", "Prisma3D 工程包：识别版本、修头、解包、数据报告，用 1 个激活码", "p3d", "limit local", ""},
+            {"P3D 工程工具", "Prisma3D 工程包：识别版本、修头、解包、数据报告", "p3d", "free local", ""},
     };
 
     /** 网页工具分类：{分类 key, 中文名, 一行说明}。 */
@@ -376,7 +387,6 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         // 记下"这次建列表用的是哪一份云端配置"，onResume 里对照版本号+生效次数，不一致就重建
         builtWithCloudVersion = cloudStamp();
         WatermarkView.attach(this);
-        ActivationStore.flushPending(this);   // 补发上次没发完的 confirm / release（幂等）
         AvatarLoader.init(getCacheDir());     // 社区头像的磁盘缓存目录（cacheDir/avatar）
         // 云端功能目录：先用上次有效缓存立刻生效，再后台拉 features.txt 刷新
         com.mineways.cloud.CloudCatalog.init(this);
@@ -962,7 +972,12 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             }
             // 标签由玻璃栏自己用 Compose 画（图标 + 文字）——只有画在 Compose 层里，
             // 滑块的玻璃才能把图标文字录进背景，拖动时边缘扫过它们才会折射、模糊
-            glassNav.setTabs(TAB_ICONS, TAB_TITLES);
+            ensureTabs();
+            int[] navIcons = new int[tabIcons.size()];
+            for (int i = 0; i < navIcons.length; i++) {
+                navIcons[i] = tabIcons.get(i);
+            }
+            glassNav.setTabs(navIcons, tabTitles.toArray(new String[0]));
             glassNav.setSelected(currentTab, false);
             // 手指拖动高亮块松手 → 切页（玄戒 onDragStopped → onTabSelected）
             glassNav.setOnTabSelectedListener(index -> selectTab(index, true));
@@ -1009,6 +1024,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                     .commitNow();
         }
         navController = navHost.getNavController();
+        ensureTabs();
+        addPluginDestinations(navController);
         navController.addOnDestinationChangedListener(this::onDestinationChanged);
         onDestinationChanged(navController, navController.getCurrentDestination(), null);
 
@@ -1105,7 +1122,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
 
     /**
      * 第 index 个页签。取数只有一条路：{@link HomeIndex} —— 页签按<b>现在生效的档位</b>收卡片，
-     * 所以云端把「限制」改成「免费」之后它自己就会挪页；隐藏与停用也不可能被绕过，
+     * 所以云端把白名单改成免费之后它自己就会挪页；隐藏与停用也不可能被绕过，
      * 因为能进这张表的条目已经是门面算完的那一份（以前三条并行取数路径，正是「配置生效 17 条、
      * 界面毫无变化」的根源）。
      */
@@ -1115,7 +1132,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         List<HomeIndex.Item> pool = index == 0
                 ? items() : HomeIndex.ofKind(kindForTab(index));
 
-        col.addView(sectionTitle(TAB_TITLES[index], tabHint(index)));
+        ensureTabs();
+        col.addView(sectionTitle(tabTitles.get(index), tabHint(index)));
         if (index == 0 && com.mineways.plaza.PlazaFlags.homeBanner()) {
             col.addView(buildPlazaHero());
         }
@@ -1152,22 +1170,20 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                     : "这一页逐条由云端规定：有的要白名单账号，有的只要任一种登录 —— "
                     + "到「关于」页点「登录」选一种方式";
         }
-        if (index == 3) {
-            return "每个功能用 1 个激活码，在社区网页签到领取，粘到 App 里就能用";
-        }
         return null;
     }
 
-    /** 页签对应的档位（TAB_TAGS 里的 free / paid / limit）。 */
-    private static int kindForTab(int index) {
-        String tag = index >= 0 && index < TAB_TAGS.length ? TAB_TAGS[index] : "";
+    /** 页签对应的档位（tabTags 里的 free / paid）。 */
+    private int kindForTab(int index) {
+        ensureTabs();
+        String tag = index >= 0 && index < tabTags.size() ? tabTags.get(index) : "";
         if ("free".equals(tag)) {
             return KIND_FREE;
         }
         if ("paid".equals(tag)) {
             return KIND_PAID;
         }
-        return KIND_LIMIT;
+        return KIND_FREE;
     }
 
     private static List<HomeIndex.Item> localOf(List<HomeIndex.Item> pool) {
@@ -1210,7 +1226,6 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private View emptyHint(int index) {
         TextView t = new TextView(this);
         t.setText(index == 2 ? "白名单功能正在整理，稍后再来。"
-                : index == 3 ? "限制功能都已经解除了，这一页暂时是空的。"
                              : "这一页暂时没有内容。");
         t.setTextSize(13);
         t.setTextColor(DIM);
@@ -1222,6 +1237,38 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         ScrollView sv = newPage();
         LinearLayout col = column();
         col.addView(sectionTitle("关于", "版本 " + versionName()));
+
+        // 关于页二级菜单：概览 / 社区 / 诊断 / 鸣谢（与 Compose 关于页同一套分组）
+        final String[] aboutTabs = {"概览", "社区", "诊断", "鸣谢"};
+        final LinearLayout[] aboutGroups = new LinearLayout[aboutTabs.length];
+        final TextView[] aboutTabBtns = new TextView[aboutTabs.length];
+        final LinearLayout rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.HORIZONTAL);
+        rail.setPadding(0, 0, 0, dp(12));
+        for (int i = 0; i < aboutTabs.length; i++) {
+            aboutGroups[i] = new LinearLayout(this);
+            aboutGroups[i].setOrientation(LinearLayout.VERTICAL);
+            aboutGroups[i].setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+            col.addView(aboutGroups[i]);
+
+            final int idx = i;
+            TextView tabBtn = textButton(aboutTabs[i], i == 0);
+            tabBtn.setGravity(Gravity.CENTER);
+            tabBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            tabBtn.setBackground(round(i == 0 ? ACCENT : PANEL, 100));
+            tabBtn.setTextColor(i == 0 ? 0xFF000000 : DIM);
+            tabBtn.setOnClickListener(v -> {
+                for (int j = 0; j < aboutTabs.length; j++) {
+                    aboutGroups[j].setVisibility(j == idx ? View.VISIBLE : View.GONE);
+                    aboutTabBtns[j].setBackground(round(j == idx ? ACCENT : PANEL, 100));
+                    aboutTabBtns[j].setTextColor(j == idx ? 0xFF000000 : DIM);
+                }
+            });
+            aboutTabBtns[i] = tabBtn;
+            rail.addView(tabBtn);
+        }
+        col.addView(rail, 1);   // 菜单放在标题下面、内容上面
 
         // 设置分享：放在关于页最顶部，做成显眼卡片（导出 / 导入两个入口）
         if (RecentToolFlags.share()) {
@@ -1268,7 +1315,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         LinearLayout.LayoutParams shareCardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         shareCardLp.bottomMargin = dp(12);
-        col.addView(shareCard, shareCardLp);
+        aboutGroups[0].addView(shareCard, shareCardLp);
         }
 
 
@@ -1295,15 +1342,15 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             recreate();
         }));
         loginRow.addView(loginBtn);
-        col.addView(loginRow);
+        aboutGroups[0].addView(loginRow);
 
-        addCloudStatus(col);
+        addCloudStatus(aboutGroups[2]);
 
         View gap = new View(this);
         LinearLayout.LayoutParams gapLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(16));
         gap.setLayoutParams(gapLp);
-        col.addView(gap);
+        aboutGroups[0].addView(gap);
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -1322,7 +1369,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         row.setPadding(0, dp(24), 0, 0);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView join = textButton(getString(R.string.about_join_btn), true);
+        TextView join = textButton("抖音主页", true);
         join.setOnClickListener(v -> openUrl(getString(R.string.about_join_url)));
         row.addView(join);
 
@@ -1344,11 +1391,61 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         row.addView(remixBtn);
 
         panel.addView(row);
-        col.addView(panel);
+        aboutGroups[0].addView(panel);
 
-        addCredits(col);
-        addSiteCredits(col);
-        addThanks(col);
+        // 快捷入口：任务中心 / 消息中心 / 本地功能层（LocalFeatures）只从关于页进入，首页工具表不再重复登记
+        final java.util.List<com.mineways.localfeat.LocalFeature> localFeatsLegacy =
+                com.mineways.localfeat.LocalFeatures.enabled(this);
+        if (com.mineways.jobs.JobFlags.on() || InboxFlags.on() || !localFeatsLegacy.isEmpty()) {
+            aboutGroups[0].addView(sectionTitle("快捷入口", "统一层与任务、消息只在这一页进入"));
+            LinearLayout quickPanel = card();
+            quickPanel.setPadding(dp(16), dp(16), dp(16), dp(16));
+            LinearLayout quickRow = new LinearLayout(this);
+            quickRow.setOrientation(LinearLayout.HORIZONTAL);
+            quickRow.setGravity(Gravity.CENTER_VERTICAL);
+            int quickN = 0;
+            if (com.mineways.jobs.JobFlags.on()) {
+                TextView jobsBtn = textButton("任务中心", true);
+                jobsBtn.setOnClickListener(v -> startActivity(new Intent(this,
+                        com.mineways.jobs.JobCenterActivity.class)));
+                quickRow.addView(jobsBtn);
+                quickN++;
+            }
+            if (InboxFlags.on()) {
+                TextView inboxBtn = textButton("消息中心", false);
+                LinearLayout.LayoutParams ibLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ibLp.leftMargin = dp(18);
+                inboxBtn.setLayoutParams(ibLp);
+                inboxBtn.setOnClickListener(v -> startActivity(new Intent(this, InboxActivity.class)));
+                quickRow.addView(inboxBtn);
+                quickN++;
+            }
+            for (int i = 0; i < localFeatsLegacy.size(); i++) {
+                final com.mineways.localfeat.LocalFeature lf = localFeatsLegacy.get(i);
+                TextView btn = textButton(lf.title, quickN == 0);
+                if (quickN > 0) {
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    lp.leftMargin = dp(18);
+                    btn.setLayoutParams(lp);
+                }
+                btn.setOnClickListener(v -> startActivity(lf.intent(this)));
+                quickRow.addView(btn);
+                quickN++;
+            }
+            // 横滑兜底：以后快捷入口变多也不会把按钮挤扁
+            android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.addView(quickRow);
+            quickPanel.addView(hs);
+            aboutGroups[0].addView(quickPanel);
+        }
+
+        addMaker(aboutGroups[1]);
+        addCredits(aboutGroups[3]);
+        addSiteCredits(aboutGroups[3]);
+        addThanks(aboutGroups[3]);
 
         sv.addView(col);
         return sv;
@@ -1697,6 +1794,48 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         return u == null ? "" : u;
     }
 
+    /** 旧版关于页的「开发者 / 贡献者」卡片：与 Compose 版保持一致，别让两条路径说两套话。 */
+    private void addMaker(LinearLayout col) {
+        col.addView(sectionTitle("开发者", "个人项目，无团队或组织归属"));
+        LinearLayout panel = card();
+        panel.setPadding(dp(16), dp(16), dp(16), dp(16));
+
+        TextView name = new TextView(this);
+        name.setText("151shi123（123）");
+        name.setTextSize(15);
+        name.setTextColor(0xFFFFFFFF);
+        panel.addView(name);
+
+        TextView sub = new TextView(this);
+        sub.setText("抖音：32811719925");
+        sub.setTextSize(12);
+        sub.setTextColor(0x99FFFFFF);
+        sub.setPadding(0, dp(4), 0, dp(10));
+        panel.addView(sub);
+
+        TextView body = new TextView(this);
+        body.setTextSize(12);
+        body.setTextColor(0xE6FFFFFF);
+        body.setLineSpacing(dp(5), 1f);
+        body.setText("151shi123 个人移植开发工具，不属于任何团队与组织。"
+                + "移植（桌面版 Mineways → 安卓）与全部实现均由开发者本人全权主导。");
+        panel.addView(body);
+        col.addView(panel);
+
+        col.addView(sectionTitle("贡献者", "点名字可打开对方主页"));
+        LinearLayout people = card();
+        people.setPadding(dp(16), dp(16), dp(16), dp(16));
+        TextView p = new TextView(this);
+        p.setTextSize(12);
+        p.setTextColor(0xE6FFFFFF);
+        p.setLineSpacing(dp(6), 1f);
+        p.setText("· AshenFlame·赤犹 —— 测试：找出多个重大 bug（导出选项失效、3D 预览、0 方块、玻璃漏导、维度错误、选择器三态…），每次都给出可复现的现象与可靠日志\n"
+                + "· AshenFlame·ZERO寂零 —— 策划与新功能建议（功能取舍与优先级、方向提案）\n"
+                + "· WINDQI —— 界面与主题：浅色主题、Google Sans 字体、设计令牌与连续曲率圆角（PR #1）");
+        people.addView(p);
+        col.addView(people);
+    }
+
     private void addThanks(LinearLayout col) {
         col.addView(sectionTitle("其它鸣谢", null));
         LinearLayout panel = card();
@@ -1812,6 +1951,14 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             if ("astrbot".equals(r[2]) && !com.mineways.astrbot.AstrBotEnv.enabled(c)) {
                 continue;
             }
+            // 任务中心：jobcenter_on=0 时入口整条隐藏（页面与提交口内部还会再拦一次）
+            if ("jobs".equals(r[2]) && !com.mineways.jobs.JobFlags.on()) {
+                continue;
+            }
+            // 消息中心：inbox_on=0 时入口整条隐藏（页面内部再拦一次）
+            if ("inbox".equals(r[2]) && !InboxFlags.on()) {
+                continue;
+            }
             // 稀疏文件制作器：云端 sparse_on=0 时整块下架（入口不生成，页面也拒绝工作）
             if ("sparse".equals(r[2]) && !com.mineways.sparse.SparseFlags.on()) {
                 continue;
@@ -1861,6 +2008,12 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             out.add(new HomeIndex.Row(r[0], r[1], r[2], r[3],
                     r.length > 4 ? r[4] : "", false, ""));
         }
+        // 插件投影：插件声明的 tools（本地行，Intent/图标由 LocalFeatures 解析）与 sites（网页行）
+        try {
+            out.addAll(com.mineways.plugin.PluginRegistry.rows(c));
+        } catch (Throwable ignored) {
+        }
+        // 本地功能层（LocalFeatures）的功能不带首页入口：唯一入口在「关于 → 快捷入口」
         for (String[] r : WEB_TOOLS) {
             out.add(new HomeIndex.Row(r[0], r[1], "preview", r[3],
                     r.length > 4 ? r[4] : "", true, r[2]));
@@ -2218,7 +2371,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
 
         View bar = new View(this);
         bar.setLayoutParams(new LinearLayout.LayoutParams(dp(2), dp(18)));
-        bar.setBackground(round(tool.kind == KIND_LIMIT ? ACCENT : DIM2, 1));
+        bar.setBackground(round(DIM2, 1));
         top.addView(bar);
 
         TextView t = new TextView(this);
@@ -2233,14 +2386,13 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         t.setLayoutParams(tlp);
         top.addView(t);
 
-        // 角标：档位（白名单/限制）之外，云控只配了 gate= 的免费功能也要标出来 ——
+        // 角标：白名单档位之外，云控只配了 gate= 的免费功能也要标出来 ——
         // 不标就是「点下去才告诉我要登录」，那是最差的一种提示。
         LoginAccess.Verdict lock = verdict(tool);
         if (tool.kind != KIND_FREE || lock.gated()) {
             TextView kind = new TextView(this);
             kind.setText(lock.allowed ? "已解锁"
-                    : (lock.badge.length() > 0 ? lock.badge
-                    : (tool.kind == KIND_PAID ? "白名单" : "限制")));
+                    : (lock.badge.length() > 0 ? lock.badge : "白名单"));
             kind.setTextSize(10);
             kind.setLetterSpacing(0.08f);
             kind.setTextColor(lock.allowed || tool.kind == KIND_PAID || lock.gated() ? ACCENT : DIM);
@@ -2274,7 +2426,15 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         bottom.setLayoutParams(blp2);
 
         ImageView ic = new ImageView(this);
-        ic.setImageResource(tool.icon);
+        ic.setTag("slot:icon:" + tool.title);
+        String pluginIcon = com.mineways.plugin.PluginUi.iconPath(this, tool.title);
+        android.graphics.Bitmap pb = pluginIcon == null ? null
+                : android.graphics.BitmapFactory.decodeFile(pluginIcon);
+        if (pb != null) {
+            ic.setImageBitmap(pb);
+        } else {
+            ic.setImageResource(tool.icon);
+        }
         ic.setColorFilter(DIM);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(18), dp(18));
         ilp.topMargin = dp(2);
@@ -2300,8 +2460,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
 
     /**
      * 点击放行。次序是算过的：<b>先问云端让不让用</b>（停用），再问要不要先确认（{@code mode=ask}），
-     * 最后才谈激活码与白名单。以前限制分支在最前面 —— 一个已经被云端停用的限制功能会先扣掉用户
-     * 1 个激活码，才告诉他打不开，这是会挨骂的那种顺序。
+     * 最后才谈白名单。
      */
     /**
      * AI 调用功能用：按名字找条目（精确键 → 去空格标题全等 → 包含匹配兜底），找不到返回 null。
@@ -2395,8 +2554,6 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         launch(tool, go);
         if (com.mineways.cloud.FeatureCatalog.MODE_ASK.equals(tool.mode)) {
             note = note + "（云端收录的站点会先弹一次确认，由用户点确认）";
-        } else if (tool.kind == KIND_LIMIT) {
-            note = note + "（这个功能要激活码，界面会引导用户输入）";
         }
         return "已打开「" + tool.title + "」" + note;
     }
@@ -2441,39 +2598,6 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                     .show();
             return;
         }
-        if (tool.kind == KIND_LIMIT) {
-            // 白名单账号直接放行：卡片角标显示的是「已解锁」，这里不放行就成了假解锁。
-            // 不带 activation_token（目标页对 null token 已兼容，ActivationDialog.finish 会直接忽略）
-            if (LoginAccess.whitelistUser(this)) {
-                openItem(tool, route);
-                return;
-            }
-            // 激活码：每次使用扣 1 次机会。feature 是出厂标识，云端改名不会让用户和那张码脱钩
-            final String feature = tool.feature;
-            ActivationDialog.ensureReady(this, tool.title, feature, () ->
-                    ActivationDialog.beginUse(this, feature, new ActivationDialog.UseCallback() {
-                        @Override
-                        public void onToken(String operationToken) {
-                            Intent it = new Intent(route);
-                            it.putExtra("activation_token", operationToken);
-                            it.putExtra("activation_feature", feature);
-                            try {
-                                startActivity(it);
-                                // 创作账本：激活码放行的功能也要记（这条分支没走 openItem）
-                                com.mineways.stats.FeatureUsage.opened(
-                                        MainActivity.this, feature, tool.title);
-                            } catch (ActivityNotFoundException e) {
-                                ActivationDialog.finish(MainActivity.this, feature, operationToken, false);
-                                toast("打不开这个功能：" + tool.title);
-                            }
-                        }
-
-                        @Override
-                        public void onDenied() {
-                        }
-                    }));
-            return;
-        }
         openItem(tool, route);
     }
 
@@ -2501,7 +2625,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                 .setTitle("需要登录")
                 .setMessage(msg)
                 .setPositiveButton("去登录", (d, w) -> {
-                    selectTab(4, true);
+                    selectTab(3, true);
                     openLoginPanel();
                 })
                 .setNegativeButton("先不登录", null)
@@ -2595,14 +2719,16 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
 
     /** 点标签 → 交给官方 NavController 导航（单实例 + 恢复状态，等同 nav-compose 的用法）。 */
     private void selectTab(int index, boolean animate) {
-        if (navController == null || index < 0 || index >= DEST_IDS.length) {
+        ensureTabs();
+        if (navController == null || index < 0 || index >= tabDests.size()) {
             return;
         }
+        int dest = tabDests.get(index);
         NavDestination cur = navController.getCurrentDestination();
-        if (cur != null && cur.getId() == DEST_IDS[index]) {
+        if (cur != null && cur.getId() == dest) {
             return;                                  // 已经在这一页，不再压栈
         }
-        navController.navigate(DEST_IDS[index], null, new NavOptions.Builder()
+        navController.navigate(dest, null, new NavOptions.Builder()
                 .setLaunchSingleTop(true)
                 .setRestoreState(true)
                 .setPopUpTo(R.id.nav_graph, false, true)
@@ -2636,8 +2762,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
 
     /** 目的地 id → 标签索引（找不到给 0）。PageFragment 与目的地回调都用它。 */
     int pageIndexOf(int destinationId) {
-        for (int i = 0; i < DEST_IDS.length; i++) {
-            if (DEST_IDS[i] == destinationId) {
+        ensureTabs();
+        for (int i = 0; i < tabDests.size(); i++) {
+            if (tabDests.get(i) == destinationId) {
                 return i;
             }
         }
@@ -2651,21 +2778,86 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
      * 就把整页退回下面这套旧 View 实现 —— 因为新观感只能靠真机定生死，回退必须不依赖重编包。
      */
     View buildPage(int index) {
-        if (index == 5) {
+        ensureTabs();
+        if (index >= BASE_TAB_COUNT) {
+            // 插件页签：底部导航里新加的那几个，内容是插件自己的页面
+            int pi = index - BASE_TAB_COUNT;
+            if (pi >= 0 && pi < pluginTabs.size()) {
+                return new com.mineways.plugin.PluginTabView(this, pluginTabs.get(pi));
+            }
+            return new View(this);
+        }
+        if (index == 4) {
             // 资源 Tab：Compose 页面，外层仍是 MainActivity 的液态玻璃导航。
             return new com.mineways.plaza.PlazaTabView(this);
         }
         if (!spec().getLegacyHome()) {
             int pad = pageBottomPad > 0 ? pageBottomPad : dp(150);
             float density = getResources().getDisplayMetrics().density;
-            return index == 4
+            return index == 3
                     ? com.mineways.ui.MwHost.aboutView(this, (int) (pad / density))
                     : com.mineways.ui.MwHost.tabView(this, index, (int) (pad / density));
         }
-        if (index == 4) {
+        if (index == 3) {
             return pageAbout();
         }
         return pageTagged(index);
+    }
+
+    // ---------------------------------------------------------------- 页签（内置 + 插件）
+
+    /**
+     * 填充运行时页签表：内置 5 个，再追加已启用插件在 contributes.tabs 里声明的页签。
+     * 只算一次；插件装/卸后重启应用生效（与插件其它能力保持一致）。
+     */
+    private void ensureTabs() {
+        if (!tabTitles.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < BASE_TAB_COUNT; i++) {
+            tabTitles.add(com.mineways.plugin.PluginUi.text(this, BASE_TITLES[i]));
+            tabIcons.add(BASE_ICONS[i]);
+            tabTags.add(BASE_TAGS[i]);
+            tabDests.add(BASE_DESTS[i]);
+        }
+        try {
+            pluginTabs.addAll(com.mineways.plugin.PluginTabs.list(this));
+        } catch (Throwable ignored) {
+        }
+        for (com.mineways.plugin.PluginTabs.Tab t : pluginTabs) {
+            tabTitles.add(t.title);
+            tabIcons.add(t.iconRes);
+            tabTags.add(null);
+            tabDests.add(0);                 // 目的地 id 由 addPluginDestinations 回填
+        }
+    }
+
+    /**
+     * 给插件页签挂导航目的地：都指向同一个 {@link PageFragment}，靠 arguments 里的 index
+     * 区分是第几个插件页 —— 与内置 5 个目的地按 id 区分的思路一致。
+     */
+    private void addPluginDestinations(NavController nav) {
+        if (nav == null || pluginTabs.isEmpty()) {
+            return;
+        }
+        try {
+            NavGraph graph = (NavGraph) nav.getGraph();
+            FragmentNavigator fnav = nav.getNavigatorProvider().getNavigator(FragmentNavigator.class);
+            for (int i = 0; i < pluginTabs.size(); i++) {
+                int id = View.generateViewId();
+                FragmentNavigator.Destination d = new FragmentNavigator.Destination(fnav);
+                d.setId(id);
+                d.setClassName(PageFragment.class.getName());
+                d.setLabel(pluginTabs.get(i).title);
+                d.addArgument(PageFragment.ARG_INDEX, new NavArgument.Builder()
+                        .setType(NavType.IntType)
+                        .setDefaultValue(BASE_TAB_COUNT + i)
+                        .build());
+                graph.addDestination(d);
+                tabDests.set(BASE_TAB_COUNT + i, id);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     /** 页面建好时登记：底部让位高度一算出来就补上。 */
@@ -2716,9 +2908,23 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
 
     @Override
     public com.mineways.ui.MwTabMeta tabMeta(int index) {
+        ensureTabs();
+        if (index >= BASE_TAB_COUNT) {
+            // 插件页签不是工具列表页，没有分类与统计
+            com.mineways.ui.MwTabMeta pm = new com.mineways.ui.MwTabMeta();
+            pm.title = tabTitles.get(index);
+            pm.hint = "";
+            pm.stats = "";
+            pm.searchHint = "";
+            pm.categories = java.util.Collections.emptyList();
+            return pm;
+        }
         java.util.List<HomeIndex.Item> pool = mwPool(index);
         com.mineways.ui.MwTabMeta meta = new com.mineways.ui.MwTabMeta();
-        meta.title = TAB_TITLES[index];
+        meta.title = tabTitles.get(index);
+        // 插件/主题包可改首页大标题（"工具箱"）
+        meta.heroTitle = com.mineways.plugin.PluginUi.text(this,
+                index == 0 ? "工具箱" : tabTitles.get(index));
         String hint = tabHint(index);
         String h = hint == null ? mwCountLine(pool) : hint;
         // ui_hide_desc=1 时整段说明都不下发；ui_desc_tab_<n>_hint / _stats / _search 可单独改文案
@@ -2726,6 +2932,12 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         meta.stats = com.mineways.cloud.UiFlags.desc("tab_" + index + "_stats", mwCountLine(pool));
         meta.searchHint = com.mineways.cloud.UiFlags.desc("tab_" + index + "_search",
                 index == 0 ? "搜功能、站点、分类（如：皮肤 / 存档 / 光影）" : "");
+        // 主题包的文案覆盖（contributes.ui 的 find/set）：标题、说明、统计行、搜索占位
+        meta.title = com.mineways.plugin.PluginUi.text(this, meta.title);
+        meta.heroTitle = com.mineways.plugin.PluginUi.text(this, meta.heroTitle);
+        meta.hint = com.mineways.plugin.PluginUi.text(this, meta.hint);
+        meta.stats = com.mineways.plugin.PluginUi.text(this, meta.stats);
+        meta.searchHint = com.mineways.plugin.PluginUi.text(this, meta.searchHint);
         if (index <= 1) {
             java.util.List<String> cats = new ArrayList<>();
             cats.add("全部");
@@ -2769,6 +2981,33 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             java.util.List<HomeIndex.Item> inCat = inCategory(pool, c.id);
             if (!inCat.isEmpty()) {
                 out.add(mwGroup(c.name, c.desc + "，共 " + inCat.size() + " 家", inCat));
+            }
+        }
+        // 扩展点 slot:home.bottom：插件登记的条目作为首页最后一个分组出现
+        if (index == 0 && categoryIndex <= 1) {
+            try {
+                java.util.List<com.mineways.plugin.PluginExt.Entry> exts =
+                        com.mineways.plugin.PluginExt.entries(this, "slot:home.bottom");
+                if (!exts.isEmpty()) {
+                    java.util.List<com.mineways.ui.MwCell> cells = new ArrayList<>();
+                    for (com.mineways.plugin.PluginExt.Entry e : exts) {
+                        com.mineways.ui.MwCell cell = new com.mineways.ui.MwCell();
+                        cell.title = e.title == null || e.title.isEmpty() ? e.id : e.title;
+                        cell.sub = e.desc;
+                        cell.badge = "插件";
+                        cell.badgeArgb = 0xFF9AA1AB;
+                        cell.action = com.mineways.ui.MwUiHost.ACTION_OPEN_URL;
+                        cell.url = e.url == null || e.url.isEmpty()
+                                ? "https://github.com/151shi23/AshenFlameFoundry" : e.url;
+                        cells.add(cell);
+                    }
+                    com.mineways.ui.MwBlock blk = new com.mineways.ui.MwBlock();
+                    blk.title = "插件扩展";
+                    blk.subtitle = "由插件通过 slot:home.bottom 提供";
+                    blk.cells = cells;
+                    out.add(blk);
+                }
+            } catch (Throwable ignored) {
             }
         }
         return out;
@@ -2831,26 +3070,26 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         return cellTheme;
     }
 
-    /** 一个入口 → 一格。徽标与说明沿用旧卡片的判断（已解锁 / 白名单 / 限制 / 停用原因）。 */
+    /** 一个入口 → 一格。徽标与说明沿用旧卡片的判断（已解锁 / 白名单 / 停用原因）。 */
     private com.mineways.ui.MwCell mwCell(HomeIndex.Item tool, int number) {
         com.mineways.ui.MwCell cell = new com.mineways.ui.MwCell();
-        cell.title = tool.title;
+        cell.title = com.mineways.plugin.PluginUi.text(this, tool.title);
         // 单条副标题：ui_hide_desc 总关；ui_desc_tool_<pageKey> 单独覆盖
         cell.sub = com.mineways.cloud.UiFlags.desc(
                 "tool_" + tool.pageKey, tool.sub);
         cell.iconRes = tool.icon;
+        // 插件 / 主题包按条目标题换图标；没配就保持原图标
+        cell.iconPath = com.mineways.plugin.PluginUi.iconPath(this, tool.title);
         cell.index = number;
         cell.item = tool;
         cell.tintArgb = MW_TINTS[Math.abs(tool.cat == null ? 0 : tool.cat.hashCode()) % MW_TINTS.length];
         LoginAccess.Verdict lock = verdict(tool);
         if (tool.kind != KIND_FREE || lock.gated()) {
             cell.badge = lock.allowed ? "已解锁"
-                    : (lock.badge.length() > 0 ? lock.badge
-                    : (tool.kind == KIND_PAID ? "白名单" : "限制"));
+                    : (lock.badge.length() > 0 ? lock.badge : "白名单");
             // 语义色走主题「语义色（档位徽标）」：以前这里写死三支，主题里改了徽标没反应。
             final com.mineways.ui.skin.MwTheme mt = cellTheme();
-            cell.badgeArgb = lock.allowed ? mt.getOkFree()
-                    : (tool.kind == KIND_PAID || lock.gated() ? mt.getPaidBlue() : mt.getLimitAmber());
+            cell.badgeArgb = lock.allowed ? mt.getOkFree() : mt.getPaidBlue();
         } else if (tool.pinned) {
             cell.badge = "常用";
             cell.badgeArgb = 0xFFE8E8E8;
@@ -2873,7 +3112,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         com.mineways.ui.MwTabMeta meta = new com.mineways.ui.MwTabMeta();
         meta.title = "关于";
         meta.hint = com.mineways.cloud.UiFlags.desc("about",
-                "版本 " + versionName() + " · 内置 " + LOCAL_TOOLS.length
+                "版本 " + versionName() + " · 内置 " + (LOCAL_TOOLS.length
+                        + com.mineways.localfeat.LocalFeatures.size())
                         + " 个本机功能 · 收录 " + WEB_TOOLS.length + " 个在线工具");
         meta.stats = com.mineways.cloud.UiFlags.desc("about_stats",
                 com.mineways.cloud.CloudCatalog.status());
@@ -2885,6 +3125,49 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     @Override
     public java.util.List<com.mineways.ui.MwBlock> aboutBlocks() {
         java.util.List<com.mineways.ui.MwBlock> out = new ArrayList<>();
+
+        // 关于本应用：Compose 关于页以前没有正文介绍（旧 View 页才有），第一眼只剩入口。
+        java.util.List<com.mineways.ui.MwCell> introCells = new ArrayList<>();
+        com.mineways.ui.MwCell introText = new com.mineways.ui.MwCell();
+        introText.paragraph = getString(R.string.about_body);
+        introCells.add(introText);
+        out.add(mwTextBlock("关于本应用", null, introCells));
+
+        // 快捷入口：任务中心 / 消息中心只从关于页进入，首页工具表不再重复登记（入口唯一）。
+        java.util.List<com.mineways.ui.MwCell> shortcuts = new ArrayList<>();
+        if (com.mineways.jobs.JobFlags.on()) {
+            com.mineways.ui.MwCell jobs = new com.mineways.ui.MwCell();
+            jobs.title = "任务中心";
+            jobs.sub = "统一后台任务：排队、进度、通知，切后台不中断，可取消 / 重试";
+            jobs.actionLabel = "打开";
+            jobs.action = com.mineways.ui.MwUiHost.ACTION_JOBS;
+            jobs.primary = true;
+            shortcuts.add(jobs);
+        }
+        if (InboxFlags.on()) {
+            com.mineways.ui.MwCell inbox = new com.mineways.ui.MwCell();
+            inbox.title = "消息中心";
+            inbox.sub = "公告、后台任务结果、更新提示聚合在一处，断网也能看";
+            inbox.actionLabel = "打开";
+            inbox.action = com.mineways.ui.MwUiHost.ACTION_INBOX;
+            shortcuts.add(inbox);
+        }
+        // 本地功能层：声明在 LocalFeatures 的功能也只在关于页出现（唯一入口，首页不再重复登记）
+        final java.util.List<com.mineways.localfeat.LocalFeature> localFeats =
+                com.mineways.localfeat.LocalFeatures.enabled(this);
+        for (int i = 0; i < localFeats.size(); i++) {
+            final com.mineways.localfeat.LocalFeature lf = localFeats.get(i);
+            com.mineways.ui.MwCell cell = new com.mineways.ui.MwCell();
+            cell.title = lf.title;
+            cell.sub = lf.desc;
+            cell.actionLabel = "打开";
+            cell.action = com.mineways.ui.MwUiHost.ACTION_LOCAL_FEATURE;
+            cell.url = lf.key;
+            shortcuts.add(cell);
+        }
+        if (!shortcuts.isEmpty()) {
+            out.add(mwTextBlock("快捷入口", "统一层与任务、消息只在这一页进入，首页不再重复摆放", shortcuts));
+        }
 
         // 设置分享：新 Compose 关于页的入口（旧页面在 pageAbout() 里已有同样的卡片）。
         if (RecentToolFlags.share()) {
@@ -3031,13 +3314,15 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
 
         // 说明与社区
         java.util.List<com.mineways.ui.MwCell> links = new ArrayList<>();
-        com.mineways.ui.MwCell join = new com.mineways.ui.MwCell();
-        join.title = getString(R.string.about_join_btn);
-        join.actionLabel = "加入";
-        join.action = com.mineways.ui.MwUiHost.ACTION_JOIN;
-        join.primary = true;
-        join.url = getString(R.string.about_join_url);
-        links.add(join);
+        // 社群入口已撤掉：不再引流加群，改为引导到开发者抖音主页。
+        com.mineways.ui.MwCell douyin = new com.mineways.ui.MwCell();
+        douyin.title = "抖音主页";
+        douyin.sub = "抖音号 32811719925 · 开发进度与新功能演示";
+        douyin.actionLabel = "打开";
+        douyin.action = com.mineways.ui.MwUiHost.ACTION_OPEN_URL;
+        douyin.primary = true;
+        douyin.url = getString(R.string.about_join_url);
+        links.add(douyin);
         com.mineways.ui.MwCell repo = new com.mineways.ui.MwCell();
         repo.title = "开源仓库";
         repo.sub = REPO;
@@ -3046,6 +3331,49 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         repo.url = REPO;
         links.add(repo);
         out.add(mwTextBlock("说明与社区", null, links));
+
+        // 开发者：关于页第一眼要能回答"这是谁做的、属于哪个团队"。
+        // 以前这两件事只在 README 里写着，装完 App 的人看不到。
+        java.util.List<com.mineways.ui.MwCell> maker = new ArrayList<>();
+        com.mineways.ui.MwCell dev = new com.mineways.ui.MwCell();
+        dev.title = "151shi123（123）";
+        dev.sub = "抖音：32811719925";
+        dev.badge = "开发者";
+        dev.badgeArgb = 0xFF9AA1AB;
+        maker.add(dev);
+        com.mineways.ui.MwCell solo = new com.mineways.ui.MwCell();
+        solo.title = "个人主导开发";
+        solo.paragraph = "151shi123 个人移植开发工具，不属于任何团队与组织。"
+                + "移植（桌面版 Mineways → 安卓）与全部实现均由开发者本人全权主导。";
+        maker.add(solo);
+        out.add(mwTextBlock("开发者", "个人项目，无团队或组织归属", maker));
+
+        // 贡献者：不写代码的贡献也要能被看见 —— 测试与策划决定了这些问题
+        // 到底是"无法复现"还是"已修复"。
+        java.util.List<com.mineways.ui.MwCell> people = new ArrayList<>();
+        com.mineways.ui.MwCell chiyou = new com.mineways.ui.MwCell();
+        chiyou.title = "AshenFlame·赤犹";
+        chiyou.sub = "测试：找出多个重大 bug（导出选项失效、3D 预览、0 方块、玻璃漏导、维度错误、选择器三态…），每次都给出可复现的现象与可靠日志";
+        chiyou.badge = "测试";
+        chiyou.badgeArgb = 0xFF9AA1AB;
+        people.add(chiyou);
+        com.mineways.ui.MwCell jiling = new com.mineways.ui.MwCell();
+        jiling.title = "AshenFlame·ZERO寂零";
+        jiling.sub = "策划与新功能建议（功能取舍与优先级、方向提案）";
+        jiling.badge = "策划";
+        jiling.badgeArgb = 0xFF9AA1AB;
+        jiling.action = com.mineways.ui.MwUiHost.ACTION_OPEN_URL;
+        jiling.url = "https://github.com/ZEROJILING";
+        people.add(jiling);
+        com.mineways.ui.MwCell windqi = new com.mineways.ui.MwCell();
+        windqi.title = "WINDQI";
+        windqi.sub = "界面与主题：浅色主题、Google Sans 字体、设计令牌与连续曲率圆角（PR #1）";
+        windqi.badge = "界面";
+        windqi.badgeArgb = 0xFF9AA1AB;
+        windqi.action = com.mineways.ui.MwUiHost.ACTION_OPEN_URL;
+        windqi.url = "https://github.com/WINDQI2380570091";
+        people.add(windqi);
+        out.add(mwTextBlock("贡献者", "点名字可打开对方主页", people));
 
         // 友链：社区维护的衍生版。放在"说明与社区"之后、鸣谢之前 —— 它既不是本仓库的一部分，
         // 也不是第三方依赖，单独成组才不会被误读成"官方分支"。
@@ -3073,7 +3401,11 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             cell.action = com.mineways.ui.MwUiHost.ACTION_OPEN_URL;
             credits.add(cell);
         }
-        com.mineways.ui.MwBlock creditsBlock = mwTextBlock("开源项目鸣谢", null, credits);
+        // 鸣谢：条目多（二十来项），副标题直接报数量和去向，折叠着也知道里面有什么。
+        com.mineways.ui.MwBlock creditsBlock = mwTextBlock("开源项目鸣谢",
+                "共 " + CREDITS.length + " 项 · 内置为源码或静态资源，离线可用；"
+                        + "点条目打开上游，再分发（尤其商用）请逐项核对许可",
+                credits);
         creditsBlock.expandable = true;
         out.add(creditsBlock);
 
@@ -3111,6 +3443,28 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                 + "本项目不是官方产品，与 Mojang Studios、Microsoft、网易雷火均无隶属或背书关系。";
         out.add(mwTextBlock("其它鸣谢", null,
                 java.util.Collections.singletonList(thanks)));
+
+        // 扩展点 slot:about.bottom：插件通过 contributes.slots 或 JS AFF.provide 登记的条目显示在这里。
+        try {
+            java.util.List<com.mineways.plugin.PluginExt.Entry> exts =
+                    com.mineways.plugin.PluginExt.entries(this, "slot:about.bottom");
+            if (!exts.isEmpty()) {
+                java.util.List<com.mineways.ui.MwCell> extCells = new ArrayList<>();
+                for (com.mineways.plugin.PluginExt.Entry e : exts) {
+                    com.mineways.ui.MwCell c = new com.mineways.ui.MwCell();
+                    c.title = e.title == null || e.title.isEmpty() ? e.id : e.title;
+                    c.sub = e.desc;
+                    c.badge = "插件";
+                    c.badgeArgb = 0xFF9AA1AB;
+                    c.action = com.mineways.ui.MwUiHost.ACTION_OPEN_URL;
+                    c.url = e.url == null || e.url.isEmpty()
+                            ? "https://github.com/151shi23/AshenFlameFoundry" : e.url;
+                    extCells.add(c);
+                }
+                out.add(mwTextBlock("插件扩展", "由插件通过扩展点提供", extCells));
+            }
+        } catch (Throwable ignored) {
+        }
         return out;
     }
 
@@ -3195,7 +3549,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             case com.mineways.ui.MwUiHost.ACTION_ABOUT:
                 // 这里以前漏了分支：三个点绑 ACTION_ABOUT，点下去直接落 default —— 毫无反应。
                 // 现在三个点默认是 AI 入口；云控 ui_ai=0 时仍从这条退回「关于」（第 5 个页签）。
-                selectTab(4, true);
+                selectTab(3, true);
                 break;
             case com.mineways.ui.MwUiHost.ACTION_AI_OPEN:
                 // AI 全屏页展开/收起：让底部导航栏让位
@@ -3264,6 +3618,34 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                 com.mineways.AppLog.show(this,
                         com.mineways.AppLog.bundle(this), "日志记录");
                 break;
+            case com.mineways.ui.MwUiHost.ACTION_JOBS:
+                if (!com.mineways.jobs.JobFlags.on()) {
+                    toast("任务中心已被云端关闭");
+                    break;
+                }
+                mwFx();
+                startActivity(new android.content.Intent(this,
+                        com.mineways.jobs.JobCenterActivity.class));
+                break;
+            case com.mineways.ui.MwUiHost.ACTION_INBOX:
+                if (!InboxFlags.on()) {
+                    toast("消息中心已被云端关闭");
+                    break;
+                }
+                mwFx();
+                startActivity(new android.content.Intent(this, InboxActivity.class));
+                break;
+            case com.mineways.ui.MwUiHost.ACTION_LOCAL_FEATURE: {
+                com.mineways.localfeat.LocalFeature lf =
+                        com.mineways.localfeat.LocalFeatures.find(url);
+                if (lf == null || !com.mineways.localfeat.LocalFeatures.on(this, lf)) {
+                    toast("这个功能已被云端关闭");
+                    break;
+                }
+                mwFx();
+                startActivity(lf.intent(this));
+                break;
+            }
             default:
                 break;
         }

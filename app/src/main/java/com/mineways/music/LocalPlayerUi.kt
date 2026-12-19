@@ -1,5 +1,6 @@
 package com.mineways.music
 
+import org.json.JSONObject
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -156,17 +157,47 @@ interface LpCallbacks {
 
 /** Java 侧入口：把 Compose 内容挂到 ComposeView 上。 */
 fun bindLocalPlayer(view: ComposeView, state: LpState, callbacks: LpCallbacks) {
+    bindLocalPlayer(view, state, callbacks, null)
+}
+
+/**
+ * 带插件覆盖的版本。ui 来自 PluginUi.overrides(context, "local-player")：
+ * 插件可以改标题文案、隐藏封面卡、换强调色，页面本身不需要知道是哪个插件。
+ */
+fun bindLocalPlayer(view: ComposeView, state: LpState, callbacks: LpCallbacks, ui: JSONObject?) {
     view.setContent {
         val context = LocalContext.current
         // spec() 内部会 applyTheme，页面里读到的 MwTokens.* 就是用户主题色
         val spec = remember(context) { MwTokens.spec(context) }
-        LocalPlayerPage(state, callbacks, spec)
+        LocalPlayerPage(state, callbacks, spec, ui)
+    }
+}
+
+/** 插件 ui 覆盖：取文本，没配或空串都用默认值。 */
+private fun pluginText(ui: JSONObject?, slot: String, key: String, def: String): String {
+    val v = ui?.optJSONObject(slot)?.optString(key) ?: return def
+    return v.ifBlank { def }
+}
+
+/** 插件 ui 覆盖：取颜色，解析失败当作没配（不让一个错色值把整页拖黑）。 */
+private fun pluginColor(ui: JSONObject?, slot: String, key: String): Color? {
+    val s = ui?.optJSONObject(slot)?.optString(key)
+    if (s.isNullOrBlank()) {
+        return null
+    }
+    return try {
+        Color(android.graphics.Color.parseColor(s))
+    } catch (t: Throwable) {
+        null
     }
 }
 
 @Composable
-private fun LocalPlayerPage(state: LpState, cb: LpCallbacks, spec: MwTokens.Spec) {
-    val accent = spec.accent
+private fun LocalPlayerPage(state: LpState, cb: LpCallbacks, spec: MwTokens.Spec, ui: JSONObject?) {
+    val accent = pluginColor(ui, "accent", "color") ?: spec.accent
+    val titleText = pluginText(ui, "title", "text", "本地播放")
+    val titleSub = pluginText(ui, "title", "sub", "无损 · 内存解密")
+    val coverVisible = ui?.optJSONObject("cover")?.optBoolean("visible", true) ?: true
     val top = MwTokens.textPrimary
     val sub = MwTokens.textSecondary
     val faint = MwTokens.textTertiary
@@ -188,9 +219,11 @@ private fun LocalPlayerPage(state: LpState, cb: LpCallbacks, spec: MwTokens.Spec
                 })
 
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            TopBar(top, sub, accent, cb) { fxOpen = true }
+            TopBar(top, sub, accent, cb, titleText, titleSub) { fxOpen = true }
 
-            CoverCard(state, accent, top, faint, coverH)
+            if (coverVisible) {
+                CoverCard(state, accent, top, faint, coverH)
+            }
 
             ProgressArea(state, accent, sub, faint, cb)
 
@@ -258,7 +291,8 @@ private fun LocalPlayerPage(state: LpState, cb: LpCallbacks, spec: MwTokens.Spec
 }
 
 @Composable
-private fun TopBar(top: Color, sub: Color, accent: Color, cb: LpCallbacks, onFx: () -> Unit) {
+private fun TopBar(top: Color, sub: Color, accent: Color, cb: LpCallbacks,
+                   titleText: String, titleSub: String, onFx: () -> Unit) {
     Row(
             Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -273,8 +307,8 @@ private fun TopBar(top: Color, sub: Color, accent: Color, cb: LpCallbacks, onFx:
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("本地播放", style = MwType.headline.copy(color = top, fontWeight = FontWeight.Bold))
-            Text("无损 · 内存解密", style = MwType.caption.copy(color = sub, fontSize = 10.5.sp))
+            Text(titleText, style = MwType.headline.copy(color = top, fontWeight = FontWeight.Bold))
+            Text(titleSub, style = MwType.caption.copy(color = sub, fontSize = 10.5.sp))
         }
         Row(Modifier
                 .clip(CircleShape)

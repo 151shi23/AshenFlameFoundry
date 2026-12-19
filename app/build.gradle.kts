@@ -16,6 +16,7 @@ android {
     buildFeatures {
         buildConfig = true
         compose = true
+        aidl = true
     }
 
     // AGP 8.7 的 lint 与 Kotlin 2.3 不兼容（NonNullableMutableLiveDataDetector 会抛

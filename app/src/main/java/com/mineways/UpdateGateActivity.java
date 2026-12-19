@@ -80,7 +80,8 @@ public class UpdateGateActivity extends Activity {
 
     private static final String API = "https://api.github.com/repos/151shi23/AshenFlameFoundry/releases?per_page=100";
     private static final String PAGE = "https://github.com/151shi23/AshenFlameFoundry/releases/latest";
-    private static final String QQ_GROUP = "https://qm.qq.com/q/6mxOaslq7e";
+    /** 社群入口已撤掉，改为开发者抖音主页（与关于页同一地址）。 */
+    private static final String DOUYIN = "https://www.douyin.com/search/32811719925";
 
     /** 备用策略源（不吃 GitHub API 限流；国内直连不通时可被 镜像: 指令扩展）。 */
     private static final String[] FALLBACK_SOURCES = new String[]{
@@ -372,7 +373,7 @@ public class UpdateGateActivity extends Activity {
         btnGh = link("GitHub Release 页面", v -> openUrl(PAGE));
         actions.addView(btnGh, blockParams(14));
 
-        btnQq = link("加入 QQ 群【AshenFlame-No. 2】", v -> openUrl(QQ_GROUP));
+        btnQq = link("抖音主页 · 开发进度与新版本演示", v -> openUrl(DOUYIN));
         actions.addView(btnQq, blockParams(12));
 
         root.addView(actions);

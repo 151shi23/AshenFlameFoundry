@@ -75,17 +75,9 @@ public class P3DConvertActivity extends Activity {
     private P3DPack.Pack pack;
     private String fileName = "project";
 
-    /** 受限功能的记账：主界面带过来的 token，用掉一次就 confirm，没用上就 release。 */
-    private String activationToken;
-    private String activationFeature;
-    private boolean activationDone;
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Intent from = getIntent();
-        activationToken = from == null ? null : from.getStringExtra("activation_token");
-        activationFeature = from == null ? null : from.getStringExtra("activation_feature");
         setContentView(buildRoot());
         refreshButtons();
         android.net.Uri open = com.mineways.open.OpenInbox.take(this);
@@ -94,18 +86,8 @@ public class P3DConvertActivity extends Activity {
         }
     }
 
-    /** 成功做出东西（修复包 / 解包 / 报告）→ 扣 1 次；进来啥也没干就退出 → 不扣。 */
-    private void finishActivation(boolean success) {
-        if (activationDone || activationToken == null || activationToken.length() == 0) {
-            return;
-        }
-        activationDone = true;
-        ActivationDialog.finish(this, activationFeature, activationToken, success);
-    }
-
     @Override
     protected void onDestroy() {
-        finishActivation(false);    // 没确认就退出 → release，不扣次
         super.onDestroy();
     }
 
@@ -348,6 +330,18 @@ public class P3DConvertActivity extends Activity {
 
     // ------------------------------------------------------------------ 三个动作
 
+    /** 当前任务句柄：结果写进统一任务中心。 */
+    private volatile com.mineways.jobs.JobContext activeJob;
+
+    /** P3D 的重活进统一后台队列：切后台不中断，历史可在任务中心查。 */
+    private void runJob(String kind, String title, Runnable body) {
+        com.mineways.jobs.JobCenter.submit(new com.mineways.jobs.JobSpec(kind, title, job -> {
+            activeJob = job;
+            job.stage("处理中");
+            body.run();
+        }).detail("P3D 工程 · 纯本地处理，产物写进 Download"));
+    }
+
     private void doFixHeader() {
         final P3DPack.Pack p = pack;
         if (p == null) {
@@ -362,9 +356,6 @@ public class P3DConvertActivity extends Activity {
                 String where = saveToDownloads("P3D", name, out);
                 msg = where == null ? "写入失败（检查存储空间）"
                         : "已写出：" + where + "（" + (out.length / 1024) + " KB）";
-                if (where != null) {
-                    finishActivation(true);     // 真写出东西了才算用掉一次
-                }
             } catch (Throwable t) {
                 msg = "失败：" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
             }
@@ -392,9 +383,6 @@ public class P3DConvertActivity extends Activity {
                 } else {
                     bad++;
                 }
-            }
-            if (ok > 0) {
-                finishActivation(true);
             }
             finishMsg("解包完成：" + ok + " 个条目"
                     + (bad > 0 ? ("，" + bad + " 个失败") : "")
@@ -441,9 +429,6 @@ public class P3DConvertActivity extends Activity {
                 String where = saveToDownloads("P3D/report", name,
                         sb.toString().getBytes("UTF-8"));
                 msg = where == null ? "写入失败" : "报告已写出：" + where;
-                if (where != null) {
-                    finishActivation(true);
-                }
             } catch (Throwable t) {
                 msg = "失败：" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
             }
@@ -466,7 +451,7 @@ public class P3DConvertActivity extends Activity {
             return;
         }
         status("正在转换…");
-        new Thread(() -> {
+        runJob("p3d_convert", "P3D 3.0→2.0 · " + fileName, () -> {
             String msg;
             boolean ok = false;
             try {
@@ -481,12 +466,12 @@ public class P3DConvertActivity extends Activity {
             }
             final String out = msg;
             final boolean done = ok;
+            if (activeJob != null) {
+                activeJob.result(done ? out : ("失败：" + out));
+            }
             runOnUiThread(() -> {
                 if (isFinishing()) {
                     return;
-                }
-                if (done) {
-                    finishActivation(true);     // 真转出来了才算用掉一次
                 }
                 status(done ? "转换完成，去 Download/P3D/ 取文件" : "转换失败");
                 new AlertDialog.Builder(this)
@@ -495,7 +480,7 @@ public class P3DConvertActivity extends Activity {
                         .setPositiveButton("知道了", null)
                         .show();
             });
-        }).start();
+        });
     }
 
     /** 数据类条目才值得报告（贴图那种二进制跳过）。 */
@@ -514,7 +499,7 @@ public class P3DConvertActivity extends Activity {
             return;
         }
         status("正在转 OBJ…");
-        new Thread(() -> {
+        runJob("p3d_obj", "P3D 转 OBJ · " + fileName, () -> {
             String msg;
             boolean ok = false;
             try {
@@ -548,14 +533,14 @@ public class P3DConvertActivity extends Activity {
                             + "\n贴图等共 " + written + " 个文件 → Download/P3D/obj/"
                             + stripExt(fileName) + "/";
                 }
-                if (ok) {
-                    finishActivation(true);
-                }
             } catch (Throwable t) {
                 msg = "转换失败：" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
             }
             final String out = msg;
             final boolean done = ok;
+            if (activeJob != null) {
+                activeJob.result(done ? out : ("失败：" + out));
+            }
             runOnUiThread(() -> {
                 if (isFinishing()) {
                     return;
@@ -571,7 +556,7 @@ public class P3DConvertActivity extends Activity {
                         .setPositiveButton("知道了", null)
                         .show();
             });
-        }).start();
+        });
     }
 
     /**
@@ -586,7 +571,7 @@ public class P3DConvertActivity extends Activity {
         }
         status(!rig ? "正在转 Blockbench（静态版）…"
                 : pivot ? "正在转 Blockbench（骨骼版·带轴心）…" : "正在转 Blockbench（骨骼版·轴心归零）…");
-        new Thread(() -> {
+        runJob("p3d_bb", "P3D 转 Blockbench · " + fileName, () -> {
             String msg;
             boolean ok = false;
             try {
@@ -598,9 +583,6 @@ public class P3DConvertActivity extends Activity {
                         + (!rig ? "_静态" : pivot ? "_骨骼" : "_骨骼_轴心归零") + ".bbmodel";
                 String where = saveToDownloads("P3D/bb", name, r.bbmodel);
                 ok = where != null;
-                if (ok) {
-                    finishActivation(true);
-                }
                 msg = !ok ? "写入失败（检查存储空间）"
                         : "已写出：" + where + "（" + (r.bbmodel.length / 1024) + " KB）\n\n" + r.report();
             } catch (Throwable t) {
@@ -608,6 +590,9 @@ public class P3DConvertActivity extends Activity {
             }
             final String out = msg;
             final boolean done = ok;
+            if (activeJob != null) {
+                activeJob.result(done ? out : ("失败：" + out));
+            }
             runOnUiThread(() -> {
                 if (isFinishing()) {
                     return;
@@ -619,7 +604,7 @@ public class P3DConvertActivity extends Activity {
                         .setPositiveButton("知道了", null)
                         .show();
             });
-        }).start();
+        });
     }
 
     // ------------------------------------------------------------------ 落盘
@@ -664,6 +649,9 @@ public class P3DConvertActivity extends Activity {
     // ------------------------------------------------------------------ 小工具
 
     private void finishMsg(final String msg) {
+        if (activeJob != null) {
+            activeJob.result(msg);
+        }
         runOnUiThread(() -> {
             if (isFinishing()) {
                 return;

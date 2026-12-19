@@ -204,6 +204,7 @@ public class BlueprintActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:blueprint"); } catch (Throwable ignored) {}
                 super.onPageFinished(view, url);
                 // WebGL 首帧比 onPageFinished 晚，遮罩多留一会儿避免闪一下黑屏
                 main.postDelayed(BlueprintActivity.this::hideLoading, 620);

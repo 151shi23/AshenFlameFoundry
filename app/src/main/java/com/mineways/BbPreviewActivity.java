@@ -171,6 +171,7 @@ public class BbPreviewActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:bbpreview"); } catch (Throwable ignored) {}
                 overlay.setVisibility(View.GONE);
             }
 

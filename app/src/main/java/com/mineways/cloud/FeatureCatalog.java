@@ -39,7 +39,7 @@ import java.util.Set;
  * SITE add id=xxx name=名字 cat=类别 url=https://... desc=介绍 order=10 mode=ask
  * SITE drop id=xxx / SITE drop sel=cat:w_sinc
  * CAT  add id=类别 name=中文名 order=20 / CAT drop id=类别
- * FEAT tier  sel=… to=free|normal|limited|whitelist
+ * FEAT tier  sel=… to=free|normal|whitelist
  * FEAT gate= to=free|login|login:档|wl|wl:[:档]   登录门禁；档=any|forum|google|ms，可 a+b 并集
  * FEAT hide|show|disable|enable sel=… | id=…
  * WL user add email=a@b.com / WL user drop email=a@b.com
@@ -58,11 +58,11 @@ import java.util.Set;
  * none                    不选（用于撤销上一版：FEAT show sel=all）
  * cat:w_sinc              某个类别下的全部
  * group:local|web|cloud   本机工具 / 内置网站 / 云端新增网站
- * kind:free|limit|paid    按<b>当前</b>档位选（同一份文件里先改档再反选是有效的）
- * tag:limit               按内置标签串选（"free local" 这些）
+ * kind:free|paid          按<b>当前</b>档位选（同一份文件里先改档再反选是有效的）
+ * tag:paid                按内置标签串选（"free local" 这些）
  * id:文件修复             单个键
  * 文件修复,P3D 工程工具     逗号列表 = 全选这几项
- * !kind:limit             反选：除限制功能之外的全部
+ * !kind:paid              反选：除白名单功能之外的全部
  * </pre>
  */
 public final class FeatureCatalog {
@@ -70,13 +70,12 @@ public final class FeatureCatalog {
 	/** 协议版本没有升高：新语法对旧 App 是「忽略该行」而不是「整份拒绝」，测试机上的老包还能继续收配置。 */
 	public static final int PROTOCOL_VERSION = 1;
 
-	/** 档位名。 */
+	/** 档位名。（「限制（激活码）」档 limited 已移除，云端再写会被判为取值非法） */
 	public static final String TIER_WHITELIST = "whitelist";
-	public static final String TIER_LIMITED = "limited";
 	public static final String TIER_NORMAL = "normal";
 	public static final String TIER_FREE = "free";
 	private static final Set<String> TIERS = new HashSet<>(Arrays.asList(
-			TIER_WHITELIST, TIER_LIMITED, TIER_NORMAL, TIER_FREE));
+			TIER_WHITELIST, TIER_NORMAL, TIER_FREE));
 
 	/** 生效范围：与上一版共同生效，还是只有这一版。 */
 	public static final String SCOPE_INHERIT = "inherit";
@@ -2448,9 +2447,10 @@ public final class FeatureCatalog {
 	}
 
 	/**
-	 * 把 free/normal/limited/whitelist/paid 这些写法归一后与<b>当前档位</b>比较。
+	 * 把 free/normal/whitelist/paid 这些写法归一后与<b>当前档位</b>比较。
 	 * 当前档位 = 云端已经改成的档位（{@code live}），没有改过才取出厂档位，
 	 * 于是同一份文件里「先改档、再按档位反选」是能用的。
+	 * 限制档（limit/limited）已移除，写它不再匹配任何条目。
 	 */
 	private static boolean kindMatches(String want, KeySpace ks, Map<String, String> live, String key) {
 		String actual = live == null ? null : live.get(norm(key));
@@ -2463,8 +2463,6 @@ public final class FeatureCatalog {
 		String w = norm(want);
 		if ("paid".equals(w) || "wl".equals(w) || "whitelist".equals(w)) {
 			w = TIER_WHITELIST;
-		} else if ("limit".equals(w) || "limited".equals(w)) {
-			w = TIER_LIMITED;
 		} else if ("free".equals(w) || "normal".equals(w) || "open".equals(w)) {
 			w = TIER_FREE;
 		}
