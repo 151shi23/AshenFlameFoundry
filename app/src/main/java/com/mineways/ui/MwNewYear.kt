@@ -96,10 +96,12 @@ fun NewYearBackdrop(
 
         // ---- ① 天幕：顶部一层冷光，往下 46% 化掉。
         //      不是「蓝色蒙版」——蒙版会把照片压灰；这里只在顶部加光，中下部保持原样。
+        //      浅色底上同一支 alpha 会偏重（白底没有黑色压着，蓝光显得"糊"），压到七成。
+        val skyA = if (MwTokens.isDark) 1f else 0.68f
         drawRect(
                 Brush.verticalGradient(
-                        0.00f to accent.copy(alpha = 0.13f * a),
-                        0.20f to accent.copy(alpha = 0.062f * a),
+                        0.00f to accent.copy(alpha = 0.13f * a * skyA),
+                        0.20f to accent.copy(alpha = 0.062f * a * skyA),
                         0.46f to Color.Transparent,
                         startY = 0f, endY = h * 0.46f),
                 size = Size(w, h * 0.46f))
@@ -386,6 +388,20 @@ private fun hsv(hue: Float, sat: Float, value: Float, alpha: Float): Color {
 // ---------------------------------------------------------------------------- 落雪绘制
 
 /**
+ * 浅色主题下的雪色：把强调色按比例压暗成冷灰蓝。
+ *
+ * <p>为什么不能继续用白色：浅色底本身就是云白（`#F2F5FA`），纯白颗粒和底色的
+ * 对比度不到 3%，等于整层雪看不见 —— 节日主题在浅色下会"凭空消失"。
+ * 压到 42% 亮度后与云白底形成稳定对比，同时保留"雪来自强调色"的同源感。
+ */
+private fun lightSnowTone(accent: Color): Color =
+        Color(
+                red = accent.red * 0.42f,
+                green = accent.green * 0.44f,
+                blue = accent.blue * 0.52f,
+                alpha = 1f)
+
+/**
  * 一次把所有粒子画完。远景近景共用，只有 [SnowField] 里的参数不同。
  *
  * @param nearAlphaScale 远景整体压暗一点，免得在深色照片上抢内容
@@ -424,10 +440,17 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSnow(
         }
         // 主题色颗粒不能是「纯蓝点」——在深色底上会和星点/噪点混在一起，一眼假。
         // 掺 58% 白，做成淡淡的冰蓝，只在近处才隐约看出和强调色同源。
+        //
+        // 浅色主题下这套取色整体反过来：纯白颗粒在云白底上等于不存在，
+        // 掺白的冰蓝更是直接消失。所以浅色底改用「强调色压暗」的冷灰蓝 ——
+        // 同样是雪，只是深色底画亮、浅色底画暗，两边都能看见。
+        val light = !MwTokens.isDark
+        val plainTone = if (light) lightSnowTone(accent) else Color.White
+        val tintedTone = if (light) lightSnowTone(accent) else iceTone(accent)
         val c = if (f.tinted[i]) {
-            iceTone(accent).copy(alpha = min(1f, aa * 1.15f))
+            tintedTone.copy(alpha = min(1f, aa * 1.15f))
         } else {
-            Color.White.copy(alpha = min(1f, aa))
+            plainTone.copy(alpha = min(1f, aa))
         }
         // 横向绕回：粒子从右边出界后从左边界进来
         val xx = ((x % w) + w) % w

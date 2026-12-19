@@ -96,6 +96,8 @@ public class PackConvertActivity extends Activity {
 
     private File src;                      // 选中的包（已复制进缓存）
     private String srcName = "";
+    /** 当前任务句柄：进度与结果写进统一任务中心。 */
+    private volatile com.mineways.jobs.JobContext activeJob;
     private Scan lastScan;                 // 选完包扫出来的条目清单，方向切换时直接重报
     private List<String> lastDegrade;      // null = 还没转换过
     private String lastSummary = "";
@@ -492,7 +494,11 @@ public class PackConvertActivity extends Activity {
         busy = true;
         btnGo.setEnabled(false);
         status("转换中…");
-        new Thread(() -> {
+        com.mineways.jobs.JobCenter.submit(new com.mineways.jobs.JobSpec(
+                "packconv", "材质包转换 · " + srcName, job -> {
+            activeJob = job;
+            job.stage("准备临时目录");
+            job.throwIfCancelled();
             try {
                 File tmp = new File(getCacheDir(), "packconv_tmp");
                 mkdirs(tmp);
@@ -517,10 +523,20 @@ public class PackConvertActivity extends Activity {
                     finishOk(dest, br.toString(), summaryB2J(br, System.currentTimeMillis() - t0),
                             br.degrade, "解压后放进 Java 版的 resourcepacks 目录即可使用。");
                 }
+            } catch (java.util.concurrent.CancellationException ce) {
+                runOnUiThread(() -> {
+                    busy = false;
+                    btnGo.setEnabled(true);
+                    status("已取消");
+                });
+                throw ce;   // 进度回调里检测到取消：按取消结案，不弹失败框
             } catch (Throwable t) {
                 lastError = t.getClass().getSimpleName()
                         + (t.getMessage() == null ? "" : ("：" + t.getMessage()));
                 final String err = lastError;
+                if (activeJob != null) {
+                    activeJob.result("转换失败：" + err);
+                }
                 runOnUiThread(() -> {
                     busy = false;
                     btnGo.setEnabled(true);
@@ -531,13 +547,17 @@ public class PackConvertActivity extends Activity {
                             + "\n\n包：" + srcName + "（" + mb(src.length()) + "）");
                 });
             }
-        }).start();
+                }).detail("基岩 ⇄ Java · 纯本地转换，产物写进 Download"));
     }
 
     private BedrockPackConverter.Progress b2jProgress() {
         return (stage, done, moved, skipped) -> {
             if (done % 24 != 0) {
                 return;
+            }
+            if (activeJob != null) {
+                activeJob.throwIfCancelled();
+                activeJob.stage(stage + " · 已处理 " + done + " · 进包 " + moved);
             }
             runOnUiThread(() -> status("转换中 · " + stage + " · 已处理 "
                     + done + " · 进包 " + moved + " · 降级 " + skipped));
@@ -548,6 +568,10 @@ public class PackConvertActivity extends Activity {
         return (stage, done, moved, skipped) -> {
             if (done % 24 != 0) {
                 return;
+            }
+            if (activeJob != null) {
+                activeJob.throwIfCancelled();
+                activeJob.stage(stage + " · 已处理 " + done + " · 进包 " + moved);
             }
             runOnUiThread(() -> status("转换中 · " + stage + " · 已处理 "
                     + done + " · 进包 " + moved + " · 降级 " + skipped));
@@ -564,6 +588,10 @@ public class PackConvertActivity extends Activity {
         lastOut = where == null ? "（写进 Download 失败，文件在缓存里："
                 + dest.getAbsolutePath() + "）" : where;
         lastError = "";
+        if (activeJob != null) {
+            activeJob.result(where == null ? "写出失败，文件在缓存：" + dest.getAbsolutePath()
+                    : "已输出：" + where);
+        }
         final String out = lastOut;
         final String line = "完成：" + resultLine + "\n输出：" + out;
         runOnUiThread(() -> {

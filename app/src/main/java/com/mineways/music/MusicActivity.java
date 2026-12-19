@@ -484,6 +484,7 @@ public class MusicActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:music"); } catch (Throwable ignored) {}
                 com.mineways.AdaptInject.apply(MusicActivity.this, view, url);
                 ui.postDelayed(MusicActivity.this::syncFromNative, 400);
             }

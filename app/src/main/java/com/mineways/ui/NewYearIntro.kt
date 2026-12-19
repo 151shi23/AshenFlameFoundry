@@ -241,10 +241,14 @@ private fun IntroContent(year: Int, onSkip: () -> Unit) {
         }
     }
 
+    // 浅色主题下黑底开场会像"另一个 App"：主界面是云白，点进来突然全黑。
+    // 所以底也跟着深浅色走 —— 深色仍是纯黑（极光才压得住），浅色换成云白。
+    val light = !MwTokens.isDark
+    val introBg = if (light) Color(0xFFF2F5FA) else Color.Black
     Box(
             modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black)
+                    .background(introBg)
                     .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null) {
@@ -276,14 +280,14 @@ private fun IntroContent(year: Int, onSkip: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(
                     text = "AFF · 新年快乐",
-                    color = Color.White.copy(alpha = 0.62f),
+                    color = (if (light) Color(0xFF0E1117) else Color.White).copy(alpha = 0.62f),
                     fontSize = 13.sp,
                     letterSpacing = 4.sp)
         }
 
         Text(
                 text = "点击任意处跳过",
-                color = Color.White.copy(alpha = 0.28f * alpha),
+                color = (if (light) Color(0xFF0E1117) else Color.White).copy(alpha = 0.28f * alpha),
                 fontSize = 10.sp,
                 letterSpacing = 1.sp,
                 modifier = Modifier

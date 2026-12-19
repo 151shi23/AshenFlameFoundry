@@ -415,9 +415,11 @@ public class GifActivity extends AppCompatActivity {
         progress.setVisibility(View.VISIBLE);
         progress.setIndeterminate(false);
         progress.setProgress(0);
-        new Thread(() -> {
+        com.mineways.jobs.JobCenter.submit(new com.mineways.jobs.JobSpec(
+                "gif", "GIF 工作台任务", job -> {
             final StringBuilder log = new StringBuilder();
             try {
+                job.throwIfCancelled();
                 switch (m) {
                     case 0:
                         videoToGif(one, log);
@@ -435,9 +437,22 @@ public class GifActivity extends AppCompatActivity {
                         textureAny(one, log);
                         break;
                 }
+                job.throwIfCancelled();
+            } catch (java.util.concurrent.CancellationException ce) {
+                runOnUiThread(() -> {
+                    progress.setVisibility(View.GONE);
+                    tvStatus.setText("已取消");
+                });
+                throw ce;   // 取消不是失败
             } catch (Throwable t) {
                 log.append("失败：").append(t.getClass().getSimpleName())
                         .append(t.getMessage() == null ? "" : (" · " + t.getMessage()));
+            }
+            if (job.isCancelled()) {
+                job.result("已取消");
+            } else {
+                final String text = log.toString();
+                job.result(text.length() > 160 ? text.substring(0, 160) : text);
             }
             runOnUiThread(() -> {
                 progress.setVisibility(View.GONE);
@@ -447,7 +462,7 @@ public class GifActivity extends AppCompatActivity {
                 tvResult.setPadding(dp(14), dp(14), dp(14), dp(14));
                 tvResult.setVisibility(View.VISIBLE);
             });
-        }, "gif-work").start();
+                }).detail("视频 / 图片 → GIF · 本地拆帧与合成"));
     }
 
     /** ① 视频 → GIF。 */

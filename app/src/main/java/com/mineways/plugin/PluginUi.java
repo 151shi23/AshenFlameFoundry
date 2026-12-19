@@ -1,0 +1,668 @@
+package com.mineways.plugin;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 原生界面全开放改写：任意页面、任意控件、任意图片。
+ *
+ * <p>插件（含主题包）在 manifest 里写 {@code contributes.ui}，宿主在页面 resume 时
+ * 自动套用 —— 不需要页面自己配合，也不需要插件写一行 Java。</p>
+ *
+ * <pre>
+ * "contributes": {
+ *   "ui": [
+ *     // 1) 按控件 tag 改（页面内部打了 slot:xxx）
+ *     { "page": "*", "find": { "tag": "slot:title" },
+ *       "set": { "text": "我的播放器", "textColor": "#FF3366" } },
+ *
+ *     // 2) 按现有文字找（不用页面打点）
+ *     { "page": "*", "find": { "text": "本地播放" },
+ *       "set": { "text": "由主题接管", "textSize": 18 } },
+ *
+ *     // 3) 换图片 / 悬浮贴图（插件目录内的 PNG）
+ *     { "page": "*", "find": { "text": "真实世界生成" },
+ *       "icon": "images/real.png" },
+ *     { "page": "MainActivity",
+ *       "image": { "src": "images/banner.png", "x": 16, "y": 120, "w": 320, "h": 90 } },
+ *
+ *     // 4) 功能图标按条目名替换
+ *     { "page": "*", "icons": { "真实世界生成": "images/icon_real.png" } }
+ *   ]
+ * }
+ * </pre>
+ *
+ * <p><b>find 支持的定位方式</b>（写一个即可）：{@code tag}（前缀匹配）、{@code text}
+ * （包含匹配）、{@code id}（资源名）、{@code cls}（类名包含）。</p>
+ *
+ * <p><b>set 支持</b>：text / textColor / bgColor / visible / enabled / alpha /
+ * textSize / padding / width / height / corner / tint / rotation / scale / elevation。</p>
+ *
+ * <p><b>云控边界</b>：本类只读已启用插件。插件被停用或被云端下架时，规则立刻失效、
+ * 界面回到原生样子 —— 插件可以自己选择不去读云控参数，但改不了「停用即失效」这条。</p>
+ */
+public final class PluginUi {
+
+    /** 页面别名：旧文档里用的短名 → Activity 简单类名。 */
+    private static final Map<String, String> ALIAS = new HashMap<>();
+
+    static {
+        ALIAS.put("music", "MusicActivity");
+        ALIAS.put("plaza", "PlazaActivity");
+        ALIAS.put("plugin-center", "PluginCenterActivity");
+        ALIAS.put("main", "MainActivity");
+        ALIAS.put("export", "ExportActivity");
+        ALIAS.put("fourd", "FourDGenActivity");
+        ALIAS.put("opencut", "OpenCutActivity");
+        ALIAS.put("brand-scrub", "BrandScrubActivity");
+    }
+
+    private PluginUi() {
+    }
+
+    // ---------------------------------------------------------------- 对外入口
+
+    /**
+     * 页面回到前台时自动套用：Activity 的整棵 View 树 + 需要悬浮的图片。
+     * 挂一次即可对所有页面生效，页面本身不需要写任何代码。
+     */
+    public static void applyToActivity(Activity a) {
+        if (a == null) {
+            return;
+        }
+        try {
+            if (!PluginManager.systemOn()) {
+                PluginOverlay.removeFrom(a);
+                return;
+            }
+            View decor = a.getWindow().getDecorView();
+            String cls = a.getClass().getSimpleName();
+            List<JSONObject> rs = rules(a);
+            // 先清掉上一轮的悬浮图，避免每次 resume 叠一层
+            PluginOverlay.removeFrom(a);
+            boolean any = false;
+            for (JSONObject r : rs) {
+                if (!pageMatch(r.optString("page", ""), cls, a)) {
+                    continue;
+                }
+                any = true;
+                applyFind(decor, r);
+                applyImage(a, r);
+            }
+            if (!any) {
+                PluginOverlay.removeFrom(a);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 手动套用某个页面（给希望精确控制时机的页面用）。 */
+    public static void apply(Context c, String page, View root) {
+        if (c == null || root == null) {
+            return;
+        }
+        try {
+            if (!PluginManager.systemOn()) {
+                return;
+            }
+            String cls = aliasToClass(page);
+            for (JSONObject r : rules(c)) {
+                if (!pageMatch(r.optString("page", ""), cls, c)) {
+                    continue;
+                }
+                applyFind(root, r);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * 旧接口：{@code {slot: {props}}}。给 Compose 页读文案用（Compose 里没有 View 可遍历）。
+     * 只认带 {@code slot} 的旧写法，新写法请用 {@link #applyToActivity}。
+     */
+    public static JSONObject overrides(Context c, String page) {
+        JSONObject out = new JSONObject();
+        if (c == null) {
+            return out;
+        }
+        try {
+            if (!PluginManager.systemOn()) {
+                return out;
+            }
+            String cls = aliasToClass(page);
+            for (JSONObject r : rules(c)) {
+                if (!pageMatch(r.optString("page", ""), cls, c)) {
+                    continue;
+                }
+                String slot = r.optString("slot", "").trim();
+                if (slot.isEmpty() || out.has(slot)) {
+                    continue;
+                }
+                out.put(slot, new JSONObject(r.toString()));
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    /**
+     * 文案覆盖：Compose 页面没有 View 树可遍历，只能由页面在渲染前主动问一次。
+     *
+     * <p>按 <code>{"find":{"text":"原文"},"set":{"text":"新文案"}}</code> 做<b>精确匹配</b>，
+     * 命中就换掉。主题包靠它改底部页签名、首页大标题、卡片标题。</p>
+     */
+    public static String text(Context c, String original) {
+        if (c == null || original == null || original.isEmpty()) {
+            return original;
+        }
+        try {
+            if (!PluginManager.systemOn()) {
+                return original;
+            }
+            for (JSONObject r : rules(c)) {
+                JSONObject find = r.optJSONObject("find");
+                JSONObject set = r.optJSONObject("set");
+                if (find == null || set == null) {
+                    continue;
+                }
+                String from = find.optString("text", "");
+                if (from.isEmpty() || !original.equals(from)) {
+                    continue;
+                }
+                String to = set.optString("text", "");
+                if (!to.isEmpty()) {
+                    return to;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return original;
+    }
+
+    /** 取单个字符串属性（Compose 页用）。 */
+    public static String str(JSONObject ui, String slot, String key, String def) {
+        if (ui == null) {
+            return def;
+        }
+        JSONObject r = ui.optJSONObject(slot);
+        if (r == null) {
+            return def;
+        }
+        String v = r.optString(key, "");
+        return v.isEmpty() ? def : v;
+    }
+
+    /** 取单个布尔属性。 */
+    public static boolean bool(JSONObject ui, String slot, String key, boolean def) {
+        if (ui == null) {
+            return def;
+        }
+        JSONObject r = ui.optJSONObject(slot);
+        return r == null ? def : r.optBoolean(key, def);
+    }
+
+    /**
+     * 功能图标：条目标题 → 插件提供的图片。
+     *
+     * <p>插件写 {@code {"icons": {"真实世界生成": "images/icon_real.png"}}} 就能把列表里
+     * 那一项的图标换掉，不用管图标原本是哪个 drawable。</p>
+     */
+    /**
+     * 功能图标文件路径：条目标题 → 插件提供的图片绝对路径，没有返回 null。
+     *
+     * <p>返回路径而不是 Drawable，是因为新版首页是 Compose 列表 —— 那边只能吃 Bitmap/ImageBitmap，
+     * 拿不到资源 id，给路径最省事。</p>
+     */
+    public static String iconPath(Context c, String title) {
+        if (c == null || TextUtils.isEmpty(title)) {
+            return null;
+        }
+        try {
+            if (!PluginManager.systemOn()) {
+                return null;
+            }
+            PluginManager mgr = PluginManager.get(c);
+            for (PluginPackage p : mgr.enabledList()) {
+                if (p == null || p.manifest == null || p.manifest.contributes == null) {
+                    continue;
+                }
+                JSONObject icons = p.manifest.contributes.optJSONObject("icons");
+                if (icons == null) {
+                    continue;
+                }
+                String rel = icons.optString(title, "");
+                if (rel.isEmpty()) {
+                    continue;
+                }
+                File f = new File(mgr.pluginDir(p), rel);
+                if (f.exists() && f.isFile()) {
+                    return f.getAbsolutePath();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    /** 条目图标：有插件图就用插件的，没有就返回 null（调用方保持原图标）。 */
+    public static Drawable drawableFor(Context c, String title) {
+        if (c == null || TextUtils.isEmpty(title)) {
+            return null;
+        }
+        Drawable cached = IconCache.get(title);
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            if (!PluginManager.systemOn()) {
+                return null;
+            }
+            PluginManager mgr = PluginManager.get(c);
+            for (PluginPackage p : mgr.enabledList()) {
+                if (p == null || p.manifest == null || p.manifest.contributes == null) {
+                    continue;
+                }
+                JSONObject icons = p.manifest.contributes.optJSONObject("icons");
+                if (icons == null) {
+                    continue;
+                }
+                String rel = icons.optString(title, "");
+                if (rel.isEmpty()) {
+                    continue;
+                }
+                Bitmap bmp = bitmap(c, p, rel);
+                if (bmp != null) {
+                    BitmapDrawable d = new BitmapDrawable(c.getResources(), bmp);
+                    IconCache.put(title, d);
+                    return d;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- 规则收集
+
+    /** 所有已启用插件声明的 ui 规则，按插件顺序打平。 */
+    private static List<JSONObject> rules(Context c) {
+        List<JSONObject> out = new ArrayList<>();
+        try {
+            PluginManager mgr = PluginManager.get(c);
+            for (PluginPackage p : mgr.enabledList()) {
+                if (p == null || p.manifest == null || p.manifest.contributes == null) {
+                    continue;
+                }
+                JSONArray arr = p.manifest.contributes.optJSONArray("ui");
+                if (arr == null) {
+                    continue;
+                }
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject r = arr.optJSONObject(i);
+                    if (r == null) {
+                        continue;
+                    }
+                    r.put("__plugin", p.id);   // 后面取图片要用
+                    out.add(r);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    // ---------------------------------------------------------------- 匹配与应用
+
+    private static boolean pageMatch(String rulePage, String cls, Context c) {
+        if (TextUtils.isEmpty(rulePage) || "*".equals(rulePage)) {
+            return true;
+        }
+        if (rulePage.equalsIgnoreCase(cls)) {
+            return true;
+        }
+        String mapped = ALIAS.get(rulePage.toLowerCase());
+        return mapped != null && mapped.equalsIgnoreCase(cls);
+    }
+
+    private static void applyFind(View root, JSONObject rule) {
+        JSONObject find = rule.optJSONObject("find");
+        JSONObject set = rule.optJSONObject("set");
+        String icon = rule.optString("icon", "");
+        if (find == null || find.length() == 0) {
+            return;
+        }
+        // 旧写法兼容：{"slot":"title","text":"..."} → find.tag = slot:title
+        walk(root, find, set, icon, rule, 0);
+    }
+
+    private static void walk(View v, JSONObject find, JSONObject set, String icon,
+                             JSONObject rule, int depth) {
+        if (depth > 60) {
+            return;
+        }
+        if (matches(v, find)) {
+            if (set != null) {
+                applySet(v, set);
+            }
+            if (!icon.isEmpty() && v instanceof ImageView) {
+                Context c = v.getContext();
+                Drawable d = drawableForPlugin(c, rule.optString("__plugin"), icon);
+                if (d != null) {
+                    ((ImageView) v).setImageDrawable(d);
+                }
+            }
+            applyAddRule(v, rule.opt("add"), rule.optString("__plugin"));
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                walk(g.getChildAt(i), find, set, icon, rule, depth + 1);
+            }
+        }
+    }
+
+    private static boolean matches(View v, JSONObject find) {
+        try {
+            String tag = find.optString("tag", "");
+            if (!tag.isEmpty()) {
+                Object t = v.getTag();
+                if (t instanceof String && ((String) t).startsWith(tag)) {
+                    return true;
+                }
+                // 也支持旧写法 slot:xxx 直接匹配 "slot:xxx"
+                return t instanceof String && ("slot:" + tag).equals(t);
+            }
+            String text = find.optString("text", "");
+            if (!text.isEmpty()) {
+                if (v instanceof TextView) {
+                    CharSequence cs = ((TextView) v).getText();
+                    return cs != null && cs.toString().contains(text);
+                }
+                return false;
+            }
+            String cls = find.optString("cls", "");
+            if (!cls.isEmpty()) {
+                return v.getClass().getName().contains(cls);
+            }
+            String idName = find.optString("id", "");
+            if (!idName.isEmpty()) {
+                int id = v.getResources().getIdentifier(idName, "id", v.getContext().getPackageName());
+                return id != 0 && v.getId() == id;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** add 既可以是单个对象，也可以是数组（一次插多个控件）。 */
+    private static void applyAddRule(View v, Object add, String pluginId) {
+        if (add == null) return;
+        if (add instanceof JSONObject) {
+            applyAdd(v, (JSONObject) add, pluginId);
+            return;
+        }
+        if (add instanceof JSONArray) {
+            JSONArray arr = (JSONArray) add;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null) applyAdd(v, o, pluginId);
+            }
+        }
+    }
+
+    /**
+     * 在命中的控件旁边插入一个新控件 —— 让插件能"加按钮 / 加卡片"，不只是改已有控件。
+     *
+     * <p>支持字段：text / textSize / textColor / bgColor / corner / padding / bold /
+     * where（append=加进命中容器末尾｜prepend=容器开头｜before=插在命中控件前面｜after=后面）/
+     * click（url:… ｜ service:… ｜ close）。
+     * 同一规则重复套用（每次 resume）不会叠出一堆按钮：插入的控件带固定 tag，已存在就跳过。
+     */
+    private static void applyAdd(View v, JSONObject add, String pluginId) {
+        try {
+            Context c = v.getContext();
+            String tag = "aff_add:" + (pluginId == null ? "" : pluginId) + ":"
+                    + Integer.toHexString(add.toString().hashCode());
+            ViewGroup parent = null;
+            if (v instanceof ViewGroup) {
+                parent = (ViewGroup) v;
+            } else if (v.getParent() instanceof ViewGroup) {
+                parent = (ViewGroup) v.getParent();
+            }
+            if (parent == null) return;
+            if (parent.findViewWithTag(tag) != null || v.findViewWithTag(tag) != null) return;
+
+            TextView tv = new TextView(c);
+            tv.setTag(tag);
+            tv.setText(add.optString("text", "插件"));
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, (float) add.optDouble("textSize", 13));
+            tv.setTextColor(Color.parseColor(add.optString("textColor", "#2F6BFF")));
+            if (add.optBoolean("bold", false)) {
+                tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
+            }
+            int p = (int) dp(c, add.optDouble("padding", 10));
+            tv.setPadding(p, p, p, p);
+            if (add.has("bgColor") || add.has("corner")) {
+                GradientDrawable gd = new GradientDrawable();
+                gd.setCornerRadius(dp(c, add.optDouble("corner", 0)));
+                gd.setColor(add.has("bgColor")
+                        ? Color.parseColor(add.optString("bgColor"))
+                        : Color.parseColor("#142F6BFF"));
+                tv.setBackground(gd);
+            }
+            if (add.has("click")) {
+                bindClick(tv, add.optString("click", ""));
+            }
+            String where = add.optString("where", "").trim().toLowerCase();
+            if (where.isEmpty()) where = (v instanceof ViewGroup) ? "append" : "after";
+            if (v instanceof ViewGroup && ("append".equals(where) || "prepend".equals(where))) {
+                parent.addView(tv, "prepend".equals(where) ? 0 : -1);
+                return;
+            }
+            int idx = parent.indexOfChild(v);
+            if ("before".equals(where) && idx >= 0) {
+                parent.addView(tv, idx);
+            } else if ("after".equals(where) && idx >= 0) {
+                parent.addView(tv, idx + 1);
+            } else {
+                parent.addView(tv);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void bindClick(final View v, final String ck) {
+        if (ck == null || ck.trim().isEmpty()) return;
+        final String spec = ck.trim();
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                try {
+                    if (spec.startsWith("url:")) {
+                        android.content.Intent i = new android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(spec.substring(4)));
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                        view.getContext().startActivity(i);
+                    } else if (spec.startsWith("service:")) {
+                        PluginServices.call(view.getContext(), spec.substring(8), "");
+                    } else if ("close".equals(spec)) {
+                        if (view.getContext() instanceof Activity) {
+                            ((Activity) view.getContext()).finish();
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    private static void applySet(View v, JSONObject s) {
+        try {
+            Context c = v.getContext();
+            if (s.has("text") && v instanceof TextView) {
+                ((TextView) v).setText(s.optString("text", ""));
+            }
+            if (s.has("textColor") && v instanceof TextView) {
+                ((TextView) v).setTextColor(Color.parseColor(s.optString("textColor")));
+            }
+            if (s.has("textSize") && v instanceof TextView) {
+                ((TextView) v).setTextSize(TypedValue.COMPLEX_UNIT_SP,
+                        (float) s.optDouble("textSize", 14));
+            }
+            if (s.has("bgColor")) {
+                v.setBackgroundColor(Color.parseColor(s.optString("bgColor")));
+            }
+            if (s.has("corner")) {
+                GradientDrawable gd = new GradientDrawable();
+                gd.setCornerRadius(dp(c, s.optDouble("corner", 0)));
+                if (s.has("bgColor")) {
+                    gd.setColor(Color.parseColor(s.optString("bgColor")));
+                }
+                v.setBackground(gd);
+            }
+            if (s.has("visible")) {
+                v.setVisibility(s.optBoolean("visible", true) ? View.VISIBLE : View.GONE);
+            }
+            if (s.has("enabled")) {
+                v.setEnabled(s.optBoolean("enabled", true));
+            }
+            if (s.has("alpha")) {
+                v.setAlpha((float) s.optDouble("alpha", 1.0));
+            }
+            if (s.has("tint") && v instanceof ImageView) {
+                ((ImageView) v).setColorFilter(Color.parseColor(s.optString("tint")));
+            }
+            ViewGroup.LayoutParams lp = v.getLayoutParams();
+            if (lp != null && s.has("width")) {
+                lp.width = s.optInt("width", lp.width) > 0
+                        ? (int) dp(c, s.optDouble("width", 0)) : lp.width;
+                v.setLayoutParams(lp);
+            }
+            if (lp != null && s.has("height")) {
+                lp.height = s.optInt("height", lp.height) > 0
+                        ? (int) dp(c, s.optDouble("height", 0)) : lp.height;
+                v.setLayoutParams(lp);
+            }
+            if (s.has("padding") && v instanceof View) {
+                int p = (int) dp(c, s.optDouble("padding", 0));
+                v.setPadding(p, p, p, p);
+            }
+            if (s.has("rotation")) {
+                v.setRotation((float) s.optDouble("rotation", 0));
+            }
+            if (s.has("scale")) {
+                float sc = (float) s.optDouble("scale", 1.0);
+                v.setScaleX(sc);
+                v.setScaleY(sc);
+            }
+            if (s.has("elevation")) {
+                v.setElevation((float) dp(c, s.optDouble("elevation", 0)));
+            }
+            if (s.has("click")) {
+                bindClick(v, s.optString("click", ""));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ---------------------------------------------------------------- 悬浮图片
+
+    private static void applyImage(Activity a, JSONObject rule) {
+        JSONObject img = rule.optJSONObject("image");
+        if (img == null) {
+            return;
+        }
+        try {
+            String src = img.optString("src", "");
+            if (src.isEmpty()) {
+                return;
+            }
+            PluginPackage pkg = PluginManager.get(a).find(rule.optString("__plugin"));
+            Bitmap bmp = bitmap(a, pkg, src);
+            if (bmp == null) {
+                return;
+            }
+            int x = (int) dp(a, img.optDouble("x", 0));
+            int y = (int) dp(a, img.optDouble("y", 0));
+            int w = (int) dp(a, img.optDouble("w", 0));
+            int h = (int) dp(a, img.optDouble("h", 0));
+            String gravity = img.optString("gravity", "top|start");
+            PluginOverlay.add(a, bmp, x, y, w, h, gravity);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ---------------------------------------------------------------- 图片加载
+
+    private static Drawable drawableForPlugin(Context c, String pluginId, String rel) {
+        try {
+            PluginPackage pkg = PluginManager.get(c).find(pluginId);
+            Bitmap bmp = bitmap(c, pkg, rel);
+            return bmp == null ? null : new BitmapDrawable(c.getResources(), bmp);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Bitmap bitmap(Context c, PluginPackage pkg, String rel) {
+        try {
+            if (pkg == null || rel == null || rel.isEmpty()) {
+                return null;
+            }
+            File f = new File(PluginManager.get(c).pluginDir(pkg), rel);
+            if (!f.exists() || !f.isFile()) {
+                return null;
+            }
+            return BitmapFactory.decodeFile(f.getAbsolutePath());
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    static String aliasToClass(String page) {
+        if (page == null) {
+            return "";
+        }
+        String m = ALIAS.get(page.toLowerCase());
+        return m != null ? m : page;
+    }
+
+    private static float dp(Context c, double v) {
+        return (float) v * c.getResources().getDisplayMetrics().density;
+    }
+
+    /** 图标解码结果按标题缓存，避免列表滚动时反复读盘。 */
+    private static final class IconCache {
+        private static final Map<String, Drawable> CACHE = new HashMap<>();
+
+        static Drawable get(String k) {
+            return CACHE.get(k);
+        }
+
+        static void put(String k, Drawable d) {
+            CACHE.put(k, d);
+        }
+    }
+}

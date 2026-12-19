@@ -45,19 +45,11 @@ public final class MainActivity extends Activity {
     private MineImatorView glView;
     private EngineLogOverlay engineLog;
 
-    /** 激活码记账：主界面核销后带过来的 token。 */
-    private String activationToken;
-    private String activationFeature;
-    private boolean activationDone;
     private ExportWatcher exportWatcher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        activationToken = getIntent() == null ? null
-                : getIntent().getStringExtra("activation_token");
-        activationFeature = getIntent() == null ? null
-                : getIntent().getStringExtra("activation_feature");
         com.mineways.AppLog.bind(this);
         com.mineways.AppLog.init(this);
         applyLanguage();
@@ -102,7 +94,6 @@ public final class MainActivity extends Activity {
             NativeHost.nativeStart(this, assets,
                     ProjectStorage.root(this).getAbsolutePath(), getCacheDir().getAbsolutePath());
 
-            finishActivation(true);   // 引擎起来了 = 这次机会用掉了
             glView = new MineImatorView(this, lowProfile);
             glView.setContentDescription(getString(com.mineways.R.string.mim_app_name));
             Keyboard.INSTANCE.attach(glView);
@@ -272,18 +263,8 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
 
-    /** 记账：成功=true 扣次，false 只是释放；重复调用只算一次。 */
-    private void finishActivation(boolean success) {
-        if (activationDone || activationToken == null || activationToken.length() == 0) {
-            return;
-        }
-        activationDone = true;
-        com.mineways.ActivationDialog.finish(this, activationFeature, activationToken, success);
-    }
-
     @Override
     protected void onDestroy() {
-        finishActivation(false);   // 没走到核销就被杀掉 → 释放，不扣次
         if (exportWatcher != null) {
             exportWatcher.stop();
         }

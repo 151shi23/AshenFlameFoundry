@@ -896,6 +896,8 @@ object MwTokens {
         }
         // 用户主题的色板先落到令牌上，再建 Spec —— 页面里所有 MwTokens.xxx 都跟着变。
         applyTheme(theme)
+        val hiddenSections = theme.sectionHidden.split(',')
+                .map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
         return Spec(
                 accent = accentColor,
                 radius = theme.radius.dp,
@@ -911,12 +913,12 @@ object MwTokens {
                 showTopBar = UiFlags.show(UiFlags.TOPBAR) && theme.showTopBar,
                 showSearch = UiFlags.show(UiFlags.SEARCH) && theme.showSearch,
                 showAi = UiFlags.show(UiFlags.AI) && theme.showAi,
-                showQuick = UiFlags.show(UiFlags.QUICK) && theme.showQuick,
-                showCats = UiFlags.show(UiFlags.CATS) && theme.showCats,
-                showIntro = UiFlags.show(UiFlags.INTRO) && theme.showIntro,
-                showFooter = UiFlags.show(UiFlags.FOOTER) && theme.showFooter,
-                showStory = UiFlags.show(UiFlags.STORY) && theme.showStory,
-                showVideo = UiFlags.show(UiFlags.VIDEO) && theme.showVideo,
+                showQuick = UiFlags.show(UiFlags.QUICK) && theme.showQuick && "quick" !in hiddenSections,
+                showCats = UiFlags.show(UiFlags.CATS) && theme.showCats && "cats" !in hiddenSections,
+                showIntro = UiFlags.show(UiFlags.INTRO) && theme.showIntro && "intro" !in hiddenSections,
+                showFooter = UiFlags.show(UiFlags.FOOTER) && theme.showFooter && "footer" !in hiddenSections,
+                showStory = UiFlags.show(UiFlags.STORY) && theme.showStory && "story" !in hiddenSections,
+                showVideo = UiFlags.show(UiFlags.VIDEO) && theme.showVideo && "video" !in hiddenSections,
                 showEmpty = UiFlags.show(UiFlags.EMPTY),
                 descIntro = UiFlags.desc(UiFlags.INTRO, ""),
                 descFooter = UiFlags.desc(UiFlags.FOOTER, ""),

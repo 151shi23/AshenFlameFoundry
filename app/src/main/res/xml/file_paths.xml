@@ -32,4 +32,8 @@
     <!-- MagicLoader：游戏库、光影包与预览缓存 -->
     <cache-path name="magic_cache" path="magic/" />
     <external-files-path name="magic_games" path="games/com.mojang/" />
+    <!-- ShareKit：任意应用专属外部目录 / 缓存目录里的文件都能授权分享（含转存 share/ 的兜底文件） -->
+    <external-files-path name="ext_root" path="." />
+    <cache-path name="cache_root" path="." />
+    <external-cache-path name="ext_cache_root" path="." />
 </paths>

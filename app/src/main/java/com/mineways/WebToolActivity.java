@@ -204,6 +204,7 @@ public class WebToolActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:" + host); } catch (Throwable ignored) {}
                 com.mineways.net.WebViewProxy.onPageLoaded();
                 injectDarkHint(view);
                 applyI18n(false);

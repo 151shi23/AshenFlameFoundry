@@ -27,6 +27,9 @@ class MwCell {
     /** 整段说明文字（多行、正文宽度）。和 title 同时给就是「小标题 + 一段话」。 */
     @JvmField var paragraph: String? = null
 
+    /** 插件/主题包换掉这一格图标时给的图片路径；非空就优先于 [iconRes]。 */
+    @JvmField var iconPath: String? = null
+
     /** 行尾按钮文案（"授权登录"、"立即刷新"）；null 表示整行按下走 [action]。 */
     @JvmField var actionLabel: String? = null
     @JvmField var primary: Boolean = false
@@ -74,6 +77,8 @@ class MwBlock {
 /** 页签头部信息。 */
 class MwTabMeta {
     @JvmField var title: String = ""
+    /** 首页大标题覆盖（插件/主题包）；null 走原来的「工具箱 / 页签名」。 */
+    @JvmField var heroTitle: String? = null
     @JvmField var hint: String = ""
     @JvmField var stats: String = ""
     @JvmField var searchHint: String = "搜索功能、站点、分类"
@@ -133,6 +138,15 @@ interface MwUiHost {
 
         /** 关于页「诊断与日志」：AppLog.bundle 全量日志，可复制/分享。 */
         const val ACTION_LOG = 21
+
+        /** 关于页「快捷入口 → 任务中心」（入口只在这里，首页工具表不再重复登记）。 */
+        const val ACTION_JOBS = 22
+
+        /** 关于页「快捷入口 → 消息中心」（公告 / 任务结果 / 更新提示聚合）。 */
+        const val ACTION_INBOX = 23
+
+        /** 关于页「快捷入口 → 本地功能层（LocalFeatures）」：url 传细节点的 key。 */
+        const val ACTION_LOCAL_FEATURE = 24
     }
 
     /** 界面参数（云控可覆盖）。 */

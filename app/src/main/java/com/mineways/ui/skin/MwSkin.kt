@@ -162,6 +162,10 @@ data class MwTheme(
         val titleWeight: String = "inherit",
         /** 工具卡副标题（说明文字）显隐：关掉后一行只留标题，一屏多露两行。 */
         val showSub: Boolean = true,
+        /** 首页区块顺序：逗号分隔的 section key（intro/story/video/quick/cats/tools/footer）；空 = 出厂顺序。 */
+        val sectionOrder: String = "",
+        /** 首页隐藏的区块：逗号分隔的 section key；支持主题包 / 布局覆盖。 */
+        val sectionHidden: String = "",
         /** 每个页签的独立强调色（0 = 跟随主题）。页签顺序：全部/免费/白名单/限制。 */
         val tabAccent0: Int = 0,
         val tabAccent1: Int = 0,
@@ -406,6 +410,8 @@ data class MwTheme(
             "title_font_file" to titleFontFile,
             "title_weight" to titleWeight,
             "show_sub" to (if (showSub) "1" else "0"),
+            "section_order" to sectionOrder,
+            "section_hidden" to sectionHidden,
             "tab_accent0" to argb(tabAccent0),
             "tab_accent1" to argb(tabAccent1),
             "tab_accent2" to argb(tabAccent2),
@@ -821,7 +827,7 @@ object MwSkin {
     fun resolve(ctx: Context, cloud: MwCloudTheme): MwTheme {
         val defTheme = if (isLightActive(ctx)) daylight() else factory()
         if (!allowed(ctx)) {
-            return applyCloud(defTheme, cloud)
+            return pluginOverlay(ctx, applyCloud(defTheme, cloud))
         }
         var t = load(ctx)
         if (locked(ctx, "accent")) {
@@ -835,7 +841,17 @@ object MwSkin {
                     topbarStyle = "stack",
             )
         }
-        return applyCloud(t, cloud)
+        return pluginOverlay(ctx, applyCloud(t, cloud))
+    }
+
+    /** 插件主题包全局覆盖：选中主题包后，其色板/圆角/间距/字体/玻璃同时作用于宿主全部界面。 */
+    private fun pluginOverlay(ctx: Context, base: MwTheme): MwTheme {
+        return try {
+            val m = com.mineways.plugin.PluginThemes.overlayMap(ctx)
+            if (m == null || m.isEmpty()) base else applyMap(base, m)
+        } catch (e: Throwable) {
+            base
+        }
     }
 
     private fun applyCloud(t: MwTheme, cloud: MwCloudTheme): MwTheme {
@@ -959,6 +975,8 @@ object MwSkin {
                 titleWeight = s("title_weight", base.titleWeight,
                         "inherit", "normal", "medium", "bold"),
                 showSub = b("show_sub", base.showSub),
+                sectionOrder = (m["section_order"] ?: base.sectionOrder).take(200),
+                sectionHidden = (m["section_hidden"] ?: base.sectionHidden).take(200),
                 tabAccent0 = c("tab_accent0", base.tabAccent0),
                 tabAccent1 = c("tab_accent1", base.tabAccent1),
                 tabAccent2 = c("tab_accent2", base.tabAccent2),

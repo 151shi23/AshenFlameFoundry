@@ -98,7 +98,7 @@ public final class LoginAccess {
      * 这个功能现在能不能用。
      *
      * @param gateSpec 云控的 gate 原文（{@code FeatureGate.gateOf(key)}）
-     * @param kind     该功能的档位（{@link FeatureGate#KIND_FREE} / {@code KIND_LIMIT} / {@code KIND_PAID}）；
+     * @param kind     该功能的档位（{@link FeatureGate#KIND_FREE} / {@link FeatureGate#KIND_PAID}）；
      *                 没有 gate 时只有 {@code KIND_PAID} 才退回旧的白名单判定，
      *                 免费功能绝不能因为「这条没配门禁」被误判成要登录
      */
@@ -148,7 +148,7 @@ public final class LoginAccess {
 
     /**
      * 这台机器现在算不算「白名单用户」：任一登录身份命中了名单（共享名单或自己那一档）。
-     * 用在那些<b>不与具体功能绑定</b>的地方 —— 页签副标题、以及「白名单账号用限制功能不用再扣激活码」。
+     * 用在那些<b>不与具体功能绑定</b>的地方 —— 页签副标题。
      */
     public static boolean whitelistUser(Context c) {
         if (c == null) {

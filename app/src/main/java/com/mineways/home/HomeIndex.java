@@ -16,6 +16,7 @@ import com.mineways.SparseFileActivity;
 import com.mineways.BlueprintActivity;
 import com.mineways.SkinStudioActivity;
 import com.mineways.GifActivity;
+import com.mineways.InboxActivity;
 import com.mineways.gjgjx.GjgjxActivity;
 import com.mineways.LandscapeEnhanceActivity;
 import com.mineways.MiniGameActivity;
@@ -429,9 +430,6 @@ public final class HomeIndex {
 		if (t.contains("paid")) {
 			return FeatureGate.KIND_PAID;
 		}
-		if (t.contains("limit")) {
-			return FeatureGate.KIND_LIMIT;
-		}
 		return FeatureGate.KIND_FREE;
 	}
 
@@ -439,9 +437,6 @@ public final class HomeIndex {
 		String t = FeatureCatalog.norm(tier);
 		if (FeatureCatalog.TIER_WHITELIST.equals(t)) {
 			return FeatureGate.KIND_PAID;
-		}
-		if (FeatureCatalog.TIER_LIMITED.equals(t)) {
-			return FeatureGate.KIND_LIMIT;
 		}
 		return FeatureGate.KIND_FREE;
 	}
@@ -477,6 +472,11 @@ public final class HomeIndex {
 	/** 图标键 → drawable。与登记表第三个字段同一套写法；云端可以用 {@code icon=} 换。 */
 	public static int iconFor(String key) {
 		String k = FeatureCatalog.norm(key);
+		// 本地功能层（LocalFeatures）声明的条目：图标写在声明里，老的 47 条继续走下面的映射
+		com.mineways.localfeat.LocalFeature lf = com.mineways.localfeat.LocalFeatures.find(k);
+		if (lf != null) {
+			return lf.iconRes;
+		}
 		if ("blueprint".equals(k)) {
 			return R.drawable.ic_blueprint;
 		}
@@ -585,6 +585,12 @@ public final class HomeIndex {
 		if ("sparse".equals(k)) {
 			return R.drawable.ic_sparse;
 		}
+		if ("jobs".equals(k)) {
+			return R.drawable.ic_jobs;
+		}
+		if ("inbox".equals(k)) {
+			return R.drawable.ic_inbox;
+		}
 		if ("magicloader".equals(k)) {
 			return R.drawable.ic_magicloader;
 		}
@@ -600,6 +606,11 @@ public final class HomeIndex {
 			return webIntent(ctx, r.title, urlOverride);
 		}
 		String k = FeatureCatalog.norm(r.iconKey);
+		// 本地功能层声明的条目：Intent 写在声明里（Activity 类或自定义 IntentFactory）
+		com.mineways.localfeat.LocalFeature lf = com.mineways.localfeat.LocalFeatures.find(k);
+		if (lf != null) {
+			return lf.intent(ctx);
+		}
 		if ("png2model".equals(k)) {
 			return new Intent(ctx, PngToModelActivity.class);
 		}
@@ -742,6 +753,12 @@ public final class HomeIndex {
 		if ("sparse".equals(k)) {
 			return new Intent(ctx, SparseFileActivity.class);
 		}
+		if ("jobs".equals(k)) {
+			return new Intent(ctx, com.mineways.jobs.JobCenterActivity.class);
+		}
+		if ("inbox".equals(k)) {
+			return new Intent(ctx, InboxActivity.class);
+		}
 		if ("magicloader".equals(k)) {
 			return new Intent(ctx, com.mineways.magicloader.MagicLoaderActivity.class);
 		}
@@ -779,7 +796,7 @@ public final class HomeIndex {
 				"RealWorldActivity", "ExportActivity", "FormatConvertActivity", "BlenderActivity",
 				"PackConvertActivity", "StoryWallActivity", "PanoActivity", "VaultActivity",
 				"SparseFileActivity", "MagicLoaderActivity", "SkinStudioActivity",
-				"BlueprintActivity",
+				"BlueprintActivity", "StorageCenterActivity",
 		};
 		boolean named = false;
 		for (String a : allowed) {

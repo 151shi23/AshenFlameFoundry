@@ -29,4 +29,26 @@ object MwLayout {
             MwSection.TOOLS,
             MwSection.FOOTER,
     )
+
+    /** 主题 / 插件下发的区块顺序（逗号分隔 key）；非法项忽略，去重。 */
+    fun parseOrder(raw: String?): List<MwSection> {
+        if (raw.isNullOrBlank()) return emptyList()
+        val out = ArrayList<MwSection>()
+        for (part in raw.split(',')) {
+            val k = part.trim().lowercase()
+            if (k.isEmpty()) continue
+            val s = MwSection.values().firstOrNull { it.key == k } ?: continue
+            if (!out.contains(s)) out.add(s)
+        }
+        return out
+    }
+
+    /** 最终顺序：自定义顺序在前（只保留合法的），未列出的区块按出厂顺序补在后面。 */
+    fun orderFor(raw: String?): List<MwSection> {
+        val custom = parseOrder(raw)
+        if (custom.isEmpty()) return DEFAULT_ORDER
+        val out = ArrayList<MwSection>(custom)
+        for (s in DEFAULT_ORDER) if (!out.contains(s)) out.add(s)
+        return out
+    }
 }

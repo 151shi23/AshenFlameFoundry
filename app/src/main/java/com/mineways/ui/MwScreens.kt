@@ -105,21 +105,47 @@ fun MwTabScreen(host: MwUiHost, index: Int, bottomPad: Dp) {
             onAsk = onAsk)
 }
 
+/**
+ * 关于页二级菜单分组：标题 → 概览 / 社区 / 诊断 / 鸣谢。
+ * 只按标题判定（标题由 aboutBlocks 固定，云控只改说明不改标题），缺省进「鸣谢」，
+ * 这样以后新增的鸣谢板块不会漏掉。
+ */
+private fun aboutSectionOf(title: String?): Int = when (title) {
+    "关于本应用", "快捷入口", "设置分享", "登录与身份", "个性化" -> 0
+    "说明与社区", "开发者", "贡献者", "友链" -> 1
+    "诊断与日志", "云端配置" -> 2
+    else -> 3
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
+    val context = LocalContext.current
     val isDark = MwTokens.syncComposeTheme()
-    // 键里带上主题版本号与深浅色状态：切主题或系统深浅色时 spec 必须重算
-    val spec = remember(host, MwFestival.version, isDark) { host.spec() }
-    val meta = remember(host) { host.aboutMeta() }
+    // 键里带上主题版本号（皮肤 / 主题切换）、节日版本与深浅色：切主题或系统深浅色时
+    // spec 必须重算，否则在「界面与主题」里改完回到关于页还是旧配色（同 MwTabScreen）。
+    val skinVer = try {
+        com.mineways.ui.skin.MwSkin.version(context)
+    } catch (t: Throwable) {
+        0
+    }
+    val spec = remember(host, MwFestival.version, skinVer, isDark) { host.spec() }
+    val meta = remember(host, skinVer) { host.aboutMeta() }
     val blocks = remember(host) { host.aboutBlocks() }
+    // 二级菜单：关于页四大组；计数随云控下架实时变化，切换状态跨重组保存
+    val sections = remember { listOf("概览", "社区", "诊断", "鸣谢") }
+    var section by rememberSaveable("about_section") { mutableStateOf(0) }
+    val counts = remember(blocks) {
+        intArrayOf(0, 0, 0, 0).also { arr ->
+            for (b in blocks) arr[aboutSectionOf(b.title)]++
+        }
+    }
     val tier = rememberMwTier(LocalContext.current)
     val tilt = rememberMwTilt(spec.motion)
     val listState = rememberLazyListState()
     val navDp by MwInsets.bottomNavDp
     val navPad = if (navDp > 0) navDp.dp else bottomPad
     val played = remember { HashSet<Int>() }
-    val context = LocalContext.current
     val photoVer = remember { com.mineways.cloud.CloudAssets.backgroundVersion() }
 
     val sceneBd = rememberLayerBackdrop()
@@ -173,9 +199,38 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                         top = if (spec.showTopBar) 80.dp else 24.dp,
                         bottom = navPad + 24.dp),
         ) {
+            // 身份卡：应用图标 + 应用名 + 版本 / 工具数（原来版本号只藏在顶栏之外，关于页没有入口）
+            item(key = "about-hero") {
+                Column(Modifier.then(rememberMwEnter(0, spec.motion, played, spec.theme.motionScale))) {
+                    MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
+                            quality = MwGlassQuality.LITE, radius = spec.radius) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Image(
+                                    painter = painterResource(R.mipmap.ic_launcher_foreground),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(54.dp))
+                            Column(Modifier.weight(1f)) {
+                                BasicText(context.getString(R.string.app_name),
+                                        style = MwType.headline.copy(fontSize = 19.sp,
+                                                color = MwTokens.ink, shadow = textShadow()),
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(3.dp))
+                                BasicText(meta.hint,
+                                        style = MwType.caption.copy(fontSize = 11.5.sp,
+                                                color = MwTokens.ink.copy(alpha = 0.62f)),
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
             if (spec.showIntro && spec.descVisible && spec.descAbout.isNotBlank()) {
                 item(key = "about-intro") {
-                    Column(Modifier.then(rememberMwEnter(0, spec.motion, played, spec.theme.motionScale))) {
+                    Column(Modifier.then(rememberMwEnter(1, spec.motion, played, spec.theme.motionScale))) {
                         BasicText(spec.descAbout.ifEmpty { meta.hint },
                                 style = MwType.body.copy(fontSize = 12.5.sp,
                                         color = MwTokens.ink.copy(alpha = 0.72f), shadow = textShadow()),
@@ -184,27 +239,47 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                     }
                 }
             }
-            itemsIndexed(blocks, key = { i, b -> "a" + i + "-" + (b.title ?: "") }) { i, block ->
-                val enter = if (i < 3) rememberMwEnter(2 + i, spec.motion, played, spec.theme.motionScale) else Modifier
-                Column(Modifier.then(enter)) {
-                    if (block.cells.isNotEmpty()) {
-                        MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
-                                quality = MwGlassQuality.LITE, radius = spec.radius) {
-                            Column(Modifier.fillMaxWidth()) {
-                                MwPanelHeader(block.title ?: "", null, null,
-                                        null, spec.accent)
-                                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                    for (j in block.cells.indices) {
-                                        if (j > 0) {
-                                            MwDivider(inset = if (block.cells[j].iconRes != 0) 68.dp else 16.dp)
-                                        }
-                                        MwAboutCell(block.cells[j], host, spec, tier, sceneBd)
-                                    }
+            // 二级菜单：四枚玻璃胶囊，选中的走强调色实底（与首页分类导轨同一套视觉）
+            item(key = "about-rail") {
+                Column(Modifier.then(rememberMwEnter(2, spec.motion, played, spec.theme.motionScale))) {
+                    Row(Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (i in sections.indices) {
+                            val selected = i == section
+                            MwGlassPanel(sceneBd, spec, tier,
+                                    Modifier.weight(1f).height(38.dp),
+                                    quality = MwGlassQuality.LITE, radius = 100.dp,
+                                    onClick = { section = i }) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    BasicText(sections[i] + " " + counts[i],
+                                            style = MwType.headline.copy(fontSize = 11.5.sp,
+                                                    color = if (selected) spec.accent
+                                                    else MwTokens.ink.copy(alpha = 0.66f)),
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
                     }
                     Spacer(Modifier.height(12.dp))
+                }
+            }
+            val visible = blocks.filter { aboutSectionOf(it.title) == section }
+            if (visible.isEmpty()) {
+                item(key = "about-empty") {
+                    MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),
+                            quality = MwGlassQuality.LITE, radius = spec.radius) {
+                        BasicText("这一组暂时没有内容。",
+                                style = MwType.body.copy(fontSize = 12.5.sp,
+                                        color = MwTokens.ink.copy(alpha = 0.62f)),
+                                modifier = Modifier.fillMaxWidth().padding(16.dp))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+            itemsIndexed(visible, key = { i, b -> "a" + section + "-" + i + "-" + (b.title ?: "") }) { i, block ->
+                val enter = if (i < 3) rememberMwEnter(3 + i, spec.motion, played, spec.theme.motionScale) else Modifier
+                Column(Modifier.then(enter)) {
+                    MwAboutBlock(block, host, spec, tier, sceneBd)
                 }
             }
             if (spec.showFooter && spec.descVisible && spec.descFooter.isNotBlank()) {
@@ -240,6 +315,45 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
 
         // 统一登录面板：与顶栏同一层 backdrop，所以它折射的是背后真实的页面，不是半透明黑块
         MwLoginSheet(host, spec, tier, chromeBd, tilt)
+    }
+}
+/**
+ * 关于页的一块玻璃面板。长清单（云端配置 / 鸣谢 / 收录网站）默认折叠成前 4 行 + 数量提示，
+ * 点面板右上角或底部胶囊展开；短块直接整块显示。
+ */
+@Composable
+private fun MwAboutBlock(block: MwBlock, host: MwUiHost, spec: MwTokens.Spec,
+        tier: MwTier, bd: Backdrop?) {
+    val all = block.cells
+    if (all.isEmpty()) return
+    val collapsible = block.expandable && all.size > 5
+    var expanded by remember(block.title, all.size) { mutableStateOf(!collapsible) }
+    val shown = if (collapsible && !expanded) all.subList(0, 4) else all
+    val toggle: () -> Unit = { expanded = !expanded }
+    Column(Modifier.fillMaxWidth()) {
+        MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
+                quality = MwGlassQuality.LITE, radius = spec.radius) {
+            Column(Modifier.fillMaxWidth()) {
+                MwPanelHeader(block.title ?: "", null,
+                        if (collapsible) (if (expanded) "收起" else "全部 " + all.size + " 项") else null,
+                        if (collapsible) toggle else null, spec.accent)
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    for (j in shown.indices) {
+                        if (j > 0) {
+                            MwDivider(inset = if (shown[j].iconRes != 0) 68.dp else 16.dp)
+                        }
+                        MwAboutCell(shown[j], host, spec, tier, bd)
+                    }
+                }
+            }
+        }
+        if (collapsible) {
+            Spacer(Modifier.height(8.dp))
+            MwGlassButton(if (expanded) "收起" else "展开全部 · " + all.size + " 项",
+                    false, spec, tier, bd,
+                    Modifier.fillMaxWidth().height(40.dp), toggle)
+        }
+        Spacer(Modifier.height(12.dp))
     }
 }
 /**
@@ -401,22 +515,41 @@ private fun MwAboutCell(cell: MwCell, host: MwUiHost, spec: MwTokens.Spec,
                 .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 标题与值按比例分宽：值再长也会换行，不会把标题挤成一列单字
             BasicText(cell.title, style = MwType.headline.copy(fontSize = 13.5.sp),
-                    maxLines = 2, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.weight(1f))
+                    maxLines = 2, modifier = Modifier.weight(1f))
             BasicText(value, style = MwType.body.copy(fontSize = 12.sp,
-                    textAlign = TextAlign.End), maxLines = 5)
+                    textAlign = TextAlign.End), maxLines = 8,
+                    modifier = Modifier.weight(1.35f))
         }
 
-        else -> Column(Modifier.fillMaxWidth()
+        else -> Row(Modifier.fillMaxWidth()
                 .then(if (click != null) Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null, onClick = click) else Modifier)
-                .padding(horizontal = 16.dp, vertical = 12.dp)) {
-            BasicText(cell.title, style = MwType.headline.copy(fontSize = 14.sp))
-            if (cell.sub.isNotEmpty()) {
-                BasicText(cell.sub, style = MwType.caption,
-                        modifier = Modifier.padding(top = 2.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BasicText(cell.title, style = MwType.headline.copy(fontSize = 14.sp),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false))
+                    val badge = cell.badge
+                    if (!badge.isNullOrEmpty()) {
+                        // 徽标跟随主题墨色：以前固定灰蓝在浅色主题下对比度不够
+                        MwBadge(badge, MwTokens.ink.copy(alpha = 0.60f))
+                    }
+                }
+                if (cell.sub.isNotEmpty()) {
+                    BasicText(cell.sub, style = MwType.caption,
+                            modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+            if (click != null && !cell.url.isNullOrEmpty()) {
+                BasicText("↗", style = MwType.caption.copy(fontSize = 11.sp,
+                        color = MwTokens.ink.copy(alpha = 0.36f)))
             }
         }
     }

@@ -159,6 +159,7 @@ public class FourDGenActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:fourdgen"); } catch (Throwable ignored) {}
                 pageUrl = url;
                 if (com.mineways.open.WebOpenBridge.hasPending()) {
                     view.postDelayed(() -> com.mineways.open.WebOpenBridge.tryAutoTrigger(view), 800);

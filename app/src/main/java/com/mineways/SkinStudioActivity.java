@@ -226,6 +226,7 @@ public class SkinStudioActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:skin"); } catch (Throwable ignored) {}
                 super.onPageFinished(view, url);
                 // WebGL 首帧比 onPageFinished 晚，遮罩多留一会儿避免闪一下空白
                 main.postDelayed(SkinStudioActivity.this::hideLoading, 700);

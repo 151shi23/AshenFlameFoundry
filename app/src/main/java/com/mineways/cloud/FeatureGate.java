@@ -18,9 +18,9 @@ import java.util.Set;
  * <p>刻意不做成单例持有 Context：这里只有纯数据，安卓侧（缓存、SharedPreferences、
  * 拉取线程）在 {@code CloudCatalog} 里，这样整套判定在开发机上就能用 javac 直接断言。
  *
- * <p><b>档位常量只有一份</b>（{@link #KIND_FREE}/{@link #KIND_LIMIT}/{@link #KIND_PAID}），
- * 首页必须用这三个数。以前 {@code MainActivity} 自己另写了一套 1=白名单、2=限制，
- * 与这里的 1=限制、2=白名单 正好相反，于是云端每改一次档位都会落到错误的页签上。
+ * <p><b>档位常量只有一份</b>（{@link #KIND_FREE}/{@link #KIND_PAID}），首页必须用这两个数。
+ * 「限制（激活码）」档已整体移除，云端 {@code tier=limited} 也不再被接受；
+ * 旧代码另写过一套 1=白名单、2=限制，与门面相反，早已统一到这里。
  *
  * <p>合并规则（安全优先）：
  * <ul>
@@ -34,7 +34,7 @@ import java.util.Set;
 public final class FeatureGate {
 
 	public static final int KIND_FREE = 0;
-	public static final int KIND_LIMIT = 1;
+	/** 1 号位原为「限制（每次扣 1 个激活码）」档，已随限制功能一起移除，保留空位不复用。 */
 	public static final int KIND_PAID = 2;
 
 	// ============================================================ 本机功能清单
@@ -468,7 +468,7 @@ public final class FeatureGate {
 		return out;
 	}
 
-	/** 功能档位（普通/限制/白名单），云端没改过就用 {@code fallback}。 */
+	/** 功能档位（普通/白名单），云端没改过就用 {@code fallback}。 */
 	public int kindOf(String key, int fallback) {
 		if (!active() || key == null) {
 			return fallback;
@@ -481,9 +481,6 @@ public final class FeatureGate {
 		}
 		if (FeatureCatalog.TIER_WHITELIST.equals(tier)) {
 			return KIND_PAID;
-		}
-		if (FeatureCatalog.TIER_LIMITED.equals(tier)) {
-			return KIND_LIMIT;
 		}
 		return KIND_FREE;
 	}
@@ -965,6 +962,6 @@ public final class FeatureGate {
 		if (kind == KIND_PAID) {
 			return FeatureCatalog.TIER_WHITELIST;
 		}
-		return kind == KIND_LIMIT ? FeatureCatalog.TIER_LIMITED : FeatureCatalog.TIER_FREE;
+		return FeatureCatalog.TIER_FREE;
 	}
 }

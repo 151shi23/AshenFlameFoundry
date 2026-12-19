@@ -153,23 +153,8 @@ public class BrandScrubActivity extends Activity {
         String where;
     }
 
-    /** 限制功能（激活码）：从 MainActivity 带进来的本次令牌，白名单账号进来时这两个是 null。 */
-    private String activationToken;
-    private String activationFeature;
-    private boolean activationDone;
-
-    private void finishActivation(boolean success) {
-        if (activationDone) {
-            return;
-        }
-        activationDone = true;
-        ActivationDialog.finish(this, activationFeature, activationToken, success);
-    }
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        activationToken = getIntent() != null ? getIntent().getStringExtra("activation_token") : null;
-        activationFeature = getIntent() != null ? getIntent().getStringExtra("activation_feature") : null;
         super.onCreate(savedInstanceState);
         setContentView(buildUi());
         refreshSettings();
@@ -1134,8 +1119,6 @@ public class BrandScrubActivity extends Activity {
             dn.file = dst;
             dn.name = outName(cd.name);
             dn.where = where;
-            // 写进相册才算真用掉一次（多文件时只核销一次，后面的靠 activationDone 挡住）
-            finishActivation(true);
             finishOk(cd, detail(r), dn, r.writeSkipped);
         } catch (Throwable e) {
             if (dst != null) {
@@ -1292,7 +1275,6 @@ public class BrandScrubActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        finishActivation(false);   // 没成功就退出 → release，不扣次
         clearCards();
         super.onDestroy();
     }

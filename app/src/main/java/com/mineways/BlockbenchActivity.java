@@ -495,6 +495,7 @@ public class BlockbenchActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                try { com.mineways.plugin.PluginInjector.applyTo(view.getContext(), view, null, "web:blockbench"); } catch (Throwable ignored) {}
                 super.onPageFinished(view, url);
                 if (com.mineways.open.WebOpenBridge.hasPending()) {
                     // bbmodel 走专用通道：原生把 Uri 读进来直接调内核 load，

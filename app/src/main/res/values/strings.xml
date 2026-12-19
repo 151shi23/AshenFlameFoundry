@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">AshenFlame Foundry</string>
     <!-- 防泄密水印文案：平铺在原生界面底层（见 WatermarkView） -->
-    <string name="app_watermark">烬火社-123出品\n寂零策划</string>
+    <string name="app_watermark">123（抖音:32811719925）开发</string>
 
     <string name="tab_world">世界</string>
 
@@ -272,9 +272,9 @@
     <string name="shizuku_not_installed">未检测到 Shizuku。请先安装 Shizuku 并开启其服务。</string>
     <string name="shizuku_requesting">正在申请 Shizuku 授权…</string>
     <string name="about_title">关于 AshenFlame Foundry</string>
-    <string name="about_body">AshenFlame Foundry（Minecraft 存档导出与创作工具箱）是把桌面版 Mineways 搬到手机上：读档、面剔除、OBJ/MTL 导出都用原版 C++ 代码，算法没改，只是换了套手机上的界面。在这之上加了基岩转 Java 的转换器、离线种子地图、颜色代码、GIF 工具，以及首页那批网页工具。\n\n感谢原作者 Eric Haines（erich666）把 Mineways 开源；也感谢 Hive Games 团队开源 Chunker，Java 版和基岩版之间才能互相转换。\n\n由「方块烬火社·烬火社区」123 开发，由「方块烬火社」ZERO寂零 策划移植。</string>
-    <string name="about_join_btn">加入我们</string>
-    <string name="about_join_url">https://qm.qq.com/q/6mxOaslq7e</string>
+    <string name="about_body">151shi123 个人移植开发工具，不属于任何团队与组织。</string>
+    <string name="about_join_btn">抖音主页</string>
+    <string name="about_join_url">https://www.douyin.com/search/32811719925</string>
 
     <string-array name="file_types">
         <item>OBJ（Wavefront，含纹理）</item>

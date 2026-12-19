@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>BB 预览</title>
+<style>
+  html,body{margin:0;height:100%;background:#12141a;overflow:hidden;
+    font-family:-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;color:#e8ebf2}
+  #cv{display:block;width:100%;height:100%;touch-action:none}
+  #hud{position:fixed;left:14px;top:12px;padding:6px 12px;border-radius:999px;
+    background:rgba(24,27,35,.62);backdrop-filter:blur(8px);font-size:12px;color:#c9d2e3;
+    pointer-events:none;z-index:5}
+  #msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:12px;background:#12141a;z-index:9;text-align:center;padding:24px;font-size:14px;line-height:1.7}
+  #msg.hide{display:none}
+  .spin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.14);
+    border-top-color:#7fb2ff;animation:r .9s linear infinite}
+  @keyframes r{to{transform:rotate(360deg)}}
+  #err{color:#ff9b9b;max-width:520px;white-space:pre-wrap}
+  button{margin-top:8px;padding:9px 20px;border:0;border-radius:10px;background:#3d6fd6;color:#fff;font-size:14px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">拖动旋转 · 双指缩放</div>
+<div id="msg"><div class="spin"></div><div id="tip">正在加载模型…</div><div id="err"></div></div>
+<script src="/objviewer/lib/three.min.js"></script>
+<script src="/objviewer/lib/OrbitControls.js"></script>
+<script>
+(function () {
+  var msg = document.getElementById('msg');
+  var tip = document.getElementById('tip');
+  var errBox = document.getElementById('err');
+  function fail(t) {
+    tip.textContent = '预览失败';
+    errBox.textContent = t;
+    var b = document.createElement('button');
+    b.textContent = '重试';
+    b.onclick = function () { location.reload(); };
+    msg.appendChild(b);
+    msg.classList.remove('hide');
+  }
+  if (!window.THREE || !THREE.OrbitControls) {
+    fail('three.js 加载失败，安装包可能不完整，请重新安装。');
+    return;
+  }
+
+  var cv = document.getElementById('cv');
+  var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding !== undefined ? THREE.sRGBEncoding : renderer.outputEncoding;
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x12141a);
+
+  var camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 20000);
+  camera.position.set(40, 36, 56);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x2a3040, 1.05));
+  var key = new THREE.DirectionalLight(0xffffff, 0.85);
+  key.position.set(1, 1.6, 1.2);
+  scene.add(key);
+  var fill = new THREE.DirectionalLight(0x9fc0ff, 0.35);
+  fill.position.set(-1.2, -0.6, -0.8);
+  scene.add(fill);
+
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.enablePan = true;
+
+  // 方块模型每个面：按“从外面看”的左上、右上、右下、左下顺序给坐标
+  function quadCorners(f, a, b) {
+    var x1 = a[0], y1 = a[1], z1 = a[2], x2 = b[0], y2 = b[1], z2 = b[2];
+    switch (f) {
+      case 'north': return [[x2, y2, z1], [x1, y2, z1], [x1, y1, z1], [x2, y1, z1]];
+      case 'south': return [[x1, y2, z2], [x2, y2, z2], [x2, y1, z2], [x1, y1, z2]];
+      case 'east':  return [[x2, y2, z2], [x2, y2, z1], [x2, y1, z1], [x2, y1, z2]];
+      case 'west':  return [[x1, y2, z1], [x1, y2, z2], [x1, y1, z2], [x1, y1, z1]];
+      case 'up':    return [[x1, y2, z1], [x2, y2, z1], [x2, y2, z2], [x1, y2, z2]];
+      case 'down':  return [[x1, y1, z2], [x2, y1, z2], [x2, y1, z1], [x1, y1, z1]];
+    }
+    return null;
+  }
+
+  function build() {
+    fetch('/model/model.bbmodel', { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('读取模型失败：HTTP ' + r.status);
+      return r.json();
+    }).then(function (model) {
+      tip.textContent = '正在构建几何体…';
+      renderModel(model);
+    }).catch(function (e) {
+      fail((e && e.message) ? e.message : String(e));
+    });
+  }
+
+  function renderModel(model) {
+    var textures = model.textures || [];
+    var materials = textures.map(function (t) {
+      var mat = new THREE.MeshStandardMaterial({
+        color: 0xffffff, roughness: 0.86, metalness: 0.02, side: THREE.DoubleSide,
+        alphaTest: 0.5
+      });
+      var src = t.source || t.java_texture || '';
+      if (src && src.indexOf('data:') === 0) {
+        var tex = new THREE.TextureLoader().load(src);
+        tex.flipY = false;
+        if (!t.uv_width) t.uv_width = t.width || 16;
+        if (!t.uv_height) t.uv_height = t.height || 16;
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps = true;
+        mat.map = tex;
+        mat.needsUpdate = true;
+      }
+      mat.userData.uvw = t.uv_width || t.width || 16;
+      mat.userData.uvh = t.uv_height || t.height || 16;
+      return mat;
+    });
+    var gray = new THREE.MeshStandardMaterial({
+      color: 0x8b93a3, roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide,
+      alphaTest: 0.5
+    });
+
+    var groups = {};
+    var elements = model.elements || [];
+    var elementIndex = {};
+    elements.forEach(function (el, i) {
+      elementIndex[el.uuid || ('e' + i)] = el;
+    });
+
+    var root = new THREE.Group();
+
+    function meshOf(el) {
+      var geo = new THREE.BufferGeometry();
+      var pos = [], uv = [], groups = [];
+      var idx = 0;
+      var base = el.from, to = el.to;
+      ['north', 'south', 'east', 'west', 'up', 'down'].forEach(function (f) {
+        var face = el.faces && el.faces[f];
+        if (!face) return;
+        var pts = quadCorners(f, base, to);
+        if (!pts) return;
+        var mat = materials[face.texture] || gray;
+        var uw = mat.userData ? mat.userData.uvw : 16;
+        var uh = mat.userData ? mat.userData.uvh : 16;
+        var u = face.uv || [0, 0, uw, uh];
+        var uc = [
+          [u[0] / uw, u[1] / uh],
+          [u[2] / uw, u[1] / uh],
+          [u[2] / uw, u[3] / uh],
+          [u[0] / uw, u[3] / uh]
+        ];
+        var rot = ((face.rotation || 0) / 90) % 4;
+        if (rot) uc = uc.map(function (_, i) { return uc[(i + rot) % 4]; });
+        var order = [0, 1, 2, 0, 2, 3];
+        var gStart = idx;
+        order.forEach(function (k) {
+          pos.push(pts[k][0], pts[k][1], pts[k][2]);
+          uv.push(uc[k][0], uc[k][1]);
+          idx++;
+        });
+        groups.push({ start: gStart, count: 6, mat: materials.indexOf(mat) });
+      });
+      if (!pos.length) return null;
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.computeVertexNormals();
+      var mesh = new THREE.Mesh(geo, materials.length ? materials : [gray]);
+      var used = {};
+      groups.forEach(function (g) {
+        if (g.mat < 0) g.mat = 0;
+        used[g.mat] = true;
+        geo.addGroup(g.start, g.count, g.mat);
+      });
+      if (Object.keys(used).length === 0) mesh.material = gray;
+      return mesh;
+    }
+
+    function place(el, parent) {
+      var mesh = meshOf(el);
+      if (!mesh) return;
+      var rot = el.rotation || [0, 0, 0];
+      var org = el.origin || [0, 0, 0];
+      var needsPivot = rot[0] || rot[1] || rot[2];
+      if (!needsPivot) {
+        parent.add(mesh);
+        return;
+      }
+      var pivot = new THREE.Group();
+      pivot.position.set(org[0], org[1], org[2]);
+      pivot.rotation.set(THREE.MathUtils.degToRad(rot[0]),
+                         THREE.MathUtils.degToRad(rot[1]),
+                         THREE.MathUtils.degToRad(rot[2]));
+      mesh.position.set(-org[0], -org[1], -org[2]);
+      pivot.add(mesh);
+      parent.add(pivot);
+    }
+
+    function groupNode(g, parent) {
+      var rot = g.rotation || [0, 0, 0];
+      var org = g.origin || [0, 0, 0];
+      var needsPivot = rot[0] || rot[1] || rot[2];
+      var holder = new THREE.Group();
+      var inner = holder;
+      if (needsPivot) {
+        holder.position.set(org[0], org[1], org[2]);
+        holder.rotation.set(THREE.MathUtils.degToRad(rot[0]),
+                            THREE.MathUtils.degToRad(rot[1]),
+                            THREE.MathUtils.degToRad(rot[2]));
+        inner = new THREE.Group();
+        inner.position.set(-org[0], -org[1], -org[2]);
+        holder.add(inner);
+      }
+      (g.children || []).forEach(function (c) {
+        if (typeof c === 'string') {
+          var el = elementIndex[c];
+          if (el) place(el, inner);
+        } else if (c && c.children) {
+          groupNode(c, inner);
+        }
+      });
+      parent.add(holder);
+    }
+
+    var outlined = {};
+    (model.outliner || []).forEach(function (o) {
+      if (typeof o === 'string') {
+        var el = elementIndex[o];
+        if (el) { place(el, root); outlined[o] = true; }
+      } else {
+        groupNode(o, root);
+        (o.children || []).forEach(function (c) { if (typeof c === 'string') outlined[c] = true; });
+      }
+    });
+    // outliner 没覆盖到的散件也补上，避免“模型缺块”
+    elements.forEach(function (el, i) {
+      var k = el.uuid || ('e' + i);
+      if (!outlined[k]) place(el, root);
+    });
+
+    scene.add(root);
+    var box = new THREE.Box3().setFromObject(root);
+    if (box.isEmpty()) { fail('模型没有可见几何体。'); return; }
+    var size = box.getSize(new THREE.Vector3());
+    var center = box.getCenter(new THREE.Vector3());
+    var radius = Math.max(size.x, size.y, size.z) * 0.5 || 1;
+    var dist = radius / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * 1.65;
+    controls.target.copy(center);
+    camera.position.set(center.x + dist * 0.62, center.y + dist * 0.5, center.z + dist * 0.78);
+    camera.near = radius / 100;
+    camera.far = radius * 200;
+    camera.updateProjectionMatrix();
+    controls.update();
+    msg.classList.add('hide');
+    document.getElementById('hud').textContent = '拖动旋转 · 双指缩放 · 共 ' + elements.length + ' 个立方体';
+  }
+
+  build();
+
+  function tick() {
+    requestAnimationFrame(tick);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  tick();
+
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+</body>
+</html>

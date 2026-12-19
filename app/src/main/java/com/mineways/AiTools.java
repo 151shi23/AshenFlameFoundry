@@ -33,7 +33,7 @@ import java.util.Locale;
  * 免得模型凭记忆调一个已经关掉的工具。
  *
  * <p><b>不绕门禁</b>：打开功能一律走 {@link MainActivity#launchTool}，与点卡片同一条路
- * —— 激活码、专业版、云端「先问一句」一个都不跳过。
+ * —— 门禁、专业版、云端「先问一句」一个都不跳过。
  */
 public final class AiTools {
 
@@ -510,9 +510,6 @@ public final class AiTools {
     private static String tierName(int kind) {
         if (kind == FeatureGate.KIND_PAID) {
             return "需要白名单账号登录";
-        }
-        if (kind == FeatureGate.KIND_LIMIT) {
-            return "需要激活码（每用一次扣 1 次机会）";
         }
         return "免费";
     }
