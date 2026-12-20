@@ -1038,6 +1038,9 @@ public class ExportActivity extends AppCompatActivity {
         resRow.addView(shareRes, slp2);
         c4.addView(resRow);
 
+        // 必须保留老布局里的控件 id：onCreate 里用 findViewById(R.id.page_export) 取回它，
+        // 缺了 id 会取到 null，随后 showPage() 直接 NPE（2026-12-20 真机崩溃栈）。
+        scroll.setId(R.id.page_export);
         return scroll;
     }
 
@@ -1149,6 +1152,8 @@ public class ExportActivity extends AppCompatActivity {
         tip3.setPadding(0, MwViews.dp(this, 12), 0, 0);
         c3.addView(tip3);
 
+        // 同 page_export：onCreate 靠 R.id.page_convert 取回本页，缺 id 会 NPE。
+        scroll.setId(R.id.page_convert);
         return scroll;
     }
 
