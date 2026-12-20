@@ -242,12 +242,12 @@ public class MusicActivity extends AppCompatActivity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(6), 0, dp(6), 0);
-        bar.setBackgroundColor(0xF20A0A0C);
+        bar.setBackgroundColor(com.mineways.ui.MwViews.isDark(this) ? 0xF20A0A0C : 0xF2F4F6FA);
 
         TextView back = new TextView(this);
         back.setText("‹");
         back.setTextSize(26);
-        back.setTextColor(Color.WHITE);
+        back.setTextColor(com.mineways.ui.MwViews.text(this));
         back.setGravity(Gravity.CENTER);
         back.setPadding(dp(8), 0, dp(12), dp(2));
         back.setOnClickListener(v -> onBackPressed());
@@ -257,11 +257,11 @@ public class MusicActivity extends AppCompatActivity {
         titles.setOrientation(LinearLayout.VERTICAL);
         TextView title = new TextView(this);
         title.setText("音乐");
-        title.setTextColor(Color.WHITE);
+        title.setTextColor(com.mineways.ui.MwViews.text(this));
         title.setTextSize(15);
         titles.addView(title);
         status = new TextView(this);
-        status.setTextColor(0x99FFFFFF);
+        status.setTextColor(com.mineways.ui.MwViews.text2(this));
         status.setTextSize(10);
         status.setSingleLine(true);
         status.setEllipsize(TextUtils.TruncateAt.MIDDLE);
@@ -272,7 +272,7 @@ public class MusicActivity extends AppCompatActivity {
         // 换源入口：只在云控下发的那几条里改「先用哪一条」，不新增音源、不改集合
         srcChip = new TextView(this);
         srcChip.setTextSize(11);
-        srcChip.setTextColor(Color.WHITE);
+        srcChip.setTextColor(com.mineways.ui.MwViews.text(this));
         srcChip.setGravity(Gravity.CENTER);
         srcChip.setPadding(dp(9), 0, dp(9), 0);
         srcChip.setSingleLine(true);
@@ -285,7 +285,7 @@ public class MusicActivity extends AppCompatActivity {
         TextView menu = new TextView(this);
         menu.setText("⋯");
         menu.setTextSize(22);
-        menu.setTextColor(Color.WHITE);
+        menu.setTextColor(com.mineways.ui.MwViews.text(this));
         menu.setGravity(Gravity.CENTER);
         menu.setOnClickListener(this::showMenu);
         bar.addView(menu, new LinearLayout.LayoutParams(dp(46), dp(40)));
@@ -816,7 +816,7 @@ public class MusicActivity extends AppCompatActivity {
         String pick = MusicSources.rootPick(this);
         reset.setText(pick.length() == 0 ? "● 按云控给的顺序（当前）" : "○ 交回云控给的顺序");
         reset.setTextSize(13);
-        reset.setTextColor(Color.WHITE);
+        reset.setTextColor(com.mineways.ui.MwViews.text(this));
         reset.setPadding(0, dp(12), 0, dp(12));
         reset.setOnClickListener(v -> applyPick("", holder[0]));
         box.addView(reset);
@@ -827,13 +827,14 @@ public class MusicActivity extends AppCompatActivity {
                 .setNegativeButton("关闭", null)
                 .create();
         holder[0].show();
+        com.mineways.ui.MwViews.styleDialog(holder[0]);
     }
 
     private TextView pickerGroup(String title) {
         TextView t = new TextView(this);
         t.setText(title);
         t.setTextSize(11);
-        t.setTextColor(0x88FFFFFF);
+        t.setTextColor(com.mineways.ui.MwViews.text2(this));
         t.setPadding(0, dp(12), 0, dp(2));
         return t;
     }
@@ -856,7 +857,7 @@ public class MusicActivity extends AppCompatActivity {
         }
         TextView col = new TextView(this);
         col.setTextSize(12);
-        col.setTextColor(Color.WHITE);
+        col.setTextColor(com.mineways.ui.MwViews.text(this));
         col.setText(head + "\n" + root.url + "\n" + (p == null ? "未探活" : p.text()));
         row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         final String name = root.name;

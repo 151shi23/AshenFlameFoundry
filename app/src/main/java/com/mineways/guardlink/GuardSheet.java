@@ -98,7 +98,7 @@ public final class GuardSheet {
         row.setPadding(0, MwViews.dp(c, 8), 0, MwViews.dp(c, 8));
 
         View dot = new View(c);
-        dot.setBackground(MwViews.round(c, dotColor, 100));
+        dot.setBackground(MwViews.round(c, MwViews.resolveTextColor(c, dotColor), 100));
         row.addView(dot, new LinearLayout.LayoutParams(MwViews.dp(c, 10), MwViews.dp(c, 10)));
 
         TextView l = MwViews.body(c, label, MwViews.TEXT_2, T_BODY);
@@ -764,7 +764,7 @@ public final class GuardSheet {
         head.setText((expanded ? "▾  " : "▸  ") + title);
         head.setTextSize(17f);
         head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        head.setTextColor(expanded ? MwViews.TEXT : MwViews.TEXT_2);
+        head.setTextColor(expanded ? MwViews.text(c) : MwViews.text2(c));
         head.setPadding(0, MwViews.dp(c, 14), 0, MwViews.dp(c, 4));
         head.setOnClickListener(tap);
         col.addView(head);
@@ -782,7 +782,7 @@ public final class GuardSheet {
         TextView t = new TextView(c);
         t.setText("· " + label);
         t.setTextSize(T_LABEL);
-        t.setTextColor(active ? MwViews.TEXT : MwViews.TEXT_2);
+        t.setTextColor(active ? MwViews.text(c) : MwViews.text2(c));
         if (active) {
             t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             t.setBackground(MwViews.outline(c, 8, MwViews.alpha(MwViews.style(c).accent, 0x40)));

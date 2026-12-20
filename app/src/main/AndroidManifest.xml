@@ -128,20 +128,27 @@
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
-        <!-- 启动闸门（唯一入口）：云控走**本仓库 AshenFlameFoundry 的 Release 正文**，
-             按关键词规则（强更/更新/日志/最低/停止/安卓/忽略/离线/倒计时/标题/说明/按钮/链接…）决定强更 / 提示 / 放行 -->
+        <!-- 工具箱主界面（启动入口）：先进主界面，再在后台静默检查更新 -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MinewaysMobile.Toolbox"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|uiMode" />
+
+        <!-- 更新详情页：后台检出新版本后，由主界面顶栏蓝色「更新」按钮拉起 -->
         <activity
             android:name=".UpdateGateActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode" />
 
-        <!-- 桌面图标：闸门本身不挂 LAUNCHER，改由两个别名提供，运行时二选一。
+        <!-- 桌面图标：主界面本身不挂 LAUNCHER，改由两个别名提供，运行时二选一。
              常规图标 / 2027 新年图标（12-31 00:00 ~ 01-07 自动换，见 IconSwitch）。
-             两个都指向 .UpdateGateActivity，所以换了图标点进去还是同一个入口。 -->
+             两个都指向 .MainActivity，启动直接进工具箱主界面，不再在启动页卡更新检查。 -->
         <activity-alias
             android:name=".IconDefault"
-            android:targetActivity=".UpdateGateActivity"
+            android:targetActivity=".MainActivity"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -155,7 +162,7 @@
 
         <activity-alias
             android:name=".IconNewYear"
-            android:targetActivity=".UpdateGateActivity"
+            android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_2027"
@@ -418,14 +425,6 @@
             android:screenOrientation="sensorLandscape"
             android:theme="@style/Theme.MinewaysMobile.WebTool"
             android:configChanges="orientation|screenSize|uiMode|keyboard|keyboardHidden" />
-
-        <!-- 工具箱主界面：底部导航 全部 / 免费功能 / 付费功能 / 限制功能 / 关于（纯 UI 外壳） -->
-        <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:theme="@style/Theme.MinewaysMobile.Toolbox"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|uiMode" />
 
         <!-- 一级页面个性化：主题令牌编辑，保存后回首页 onResume 重建一次 -->
         <activity

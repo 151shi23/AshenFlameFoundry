@@ -73,8 +73,8 @@ public class PackConvertActivity extends Activity {
     private static final int BG = 0xFF000000;
     private static final int CARD = 0x14FFFFFF;
     private static final int FIELD = 0x1FFFFFFF;
-    private static final int TEXT = 0xE6FFFFFF;
-    private static final int DIM = 0x99FFFFFF;
+    private int TEXT = 0xE6FFFFFF;
+    private int DIM = 0x99FFFFFF;
     private static final int ACCENT = 0xFFE8E8E8;
 
     private TextView tvTitle;
@@ -111,6 +111,8 @@ public class PackConvertActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         toBedrock = "java2bedrock".equals(getIntent().getStringExtra("dir"));
         setContentView(buildRoot());
         applyDirection();
@@ -264,9 +266,9 @@ public class PackConvertActivity extends Activity {
     /** 方向切换要把标题、说明、按钮文案、实测口径和自检结论一起换掉，不能只换个标题。 */
     private void applyDirection() {
         btnDirA.setBackground(round(toBedrock ? CARD : ACCENT, 999));
-        btnDirA.setTextColor(toBedrock ? DIM : 0xFF000000);
+        btnDirA.setTextColor(toBedrock ? DIM : com.mineways.ui.MwViews.onAccent(this));
         btnDirB.setBackground(round(toBedrock ? ACCENT : CARD, 999));
-        btnDirB.setTextColor(toBedrock ? 0xFF000000 : DIM);
+        btnDirB.setTextColor(toBedrock ? com.mineways.ui.MwViews.onAccent(this) : DIM);
         btnPick.setText(toBedrock ? "选择 Java 材质包（.zip / 目录）" : "选择 .mcpack / .zip");
         if (toBedrock) {
             tvTitle.setText("Java 材质包转基岩");

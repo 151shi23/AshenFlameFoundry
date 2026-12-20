@@ -64,8 +64,8 @@ public class BrandScrubActivity extends Activity {
     private static final int CARD = 0xFF15171A;
     private static final int CARD_HI = 0xFF1B1E22;
     private static final int LINE = 0x1FFFFFFF;
-    private static final int TEXT = 0xFFECEFF1;
-    private static final int DIM = 0xFF8C99A6;
+    private int TEXT = 0xFFECEFF1;
+    private int DIM = 0xFF8C99A6;
     private static final int WARN = 0xFFE6A23C;
     private static final int OK = 0xFF8FE3B0;
     private static final int ACCENT = 0xFFD9603A;
@@ -156,6 +156,8 @@ public class BrandScrubActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         setContentView(buildUi());
         refreshSettings();
         updateCounts();
