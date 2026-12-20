@@ -330,41 +330,31 @@ fun MwHomeScreen(
     }
 
     val sceneBd = rememberLayerBackdrop()
-    val contentBd = rememberLayerBackdrop()
-    // 只有 HIGH 档才把滚动内容折进顶栏：contentBd 是一层全屏录制，低端机赔不起。
-    val chromeBd = if (tier == MwTier.HIGH) {
-        rememberCombinedBackdrop(sceneBd, contentBd)
-    } else {
-        sceneBd
-    }
-    val contentModifier = if (tier == MwTier.HIGH) {
-        Modifier.layerBackdrop(contentBd)
-    } else {
-        Modifier
-    }
+    // 顶栏 / 搜索条直接用静态场景背板（sceneBd）。
+    // 以前 HIGH 档给整条 LazyColumn 套 layerBackdrop(contentBd) + combinedBackdrop(sceneBd, contentBd)：
+    // 滚动时每一帧都要重录整屏列表、再和场景混合给顶栏做 blur/lens —— 这是首页滑动「特别卡」的大头。
+    // 场景背板（照片/渐变）不再随滚动或传感器逐帧变化，各玻璃面板只采样一张静态图，
+    // 液态玻璃的 vibrancy / blur / lens / 高光 / 内阴影全部保留不变。
+    val chromeBd = sceneBd
+    val contentModifier = Modifier
 
     val theme = spec.theme
     val bgMode = theme.bgMode
     val isDark = MwTokens.syncComposeTheme()
     val useLightBackdrop = !isDark && theme.bgImage.isEmpty() && bgMode == "auto"
+    val isPhoto = bgMode == "image" || (bgMode == "auto" && spec.flow)
+    val gyroLight = useLightBackdrop && theme.bgParallax && spec.flow
+    val gyroPhoto = isPhoto && theme.bgParallax
     // 背景三档（照片 / 纯色 / 渐变 / 本地图）的绘制统一走这里；
     // 浅色默认模式铺日光柔和渐变与柔色光斑，让液态玻璃透镜能真正折射色彩。
     Box(Modifier.fillMaxSize().background(if (isDark) Color(theme.bg) else MwTokens.bg)) {
         Box(Modifier.fillMaxSize().layerBackdrop(sceneBd)) {
-            val isPhoto = bgMode == "image" || (bgMode == "auto" && spec.flow)
             if (useLightBackdrop) {
                 MwLightSceneBackdrop(spec, photoVer, context)
-                if (theme.bgParallax && spec.flow) {
-                    MwGyroGlow(tilt, spec.motion)
-                }
             } else if (isPhoto) {
-                MwBackdropImage(theme, tier, context, photoVer,
-                        Modifier.fillMaxSize()
-                                .then(if (spec.motion) {
-                                    Modifier.mwScrollParallax(listState, MwTokens.parallaxBg)
-                                } else {
-                                    Modifier
-                                }))
+                // 背景照片不再挂滚动视差：每帧平移会让 sceneBd 重录、所有玻璃跟着重采样，
+                // 观感只是背景慢了 3.6%，代价却是整屏掉帧，直接去掉。
+                MwBackdropImage(theme, tier, context, photoVer, Modifier.fillMaxSize())
                 // 深色用暗幕保对比；浅色自定义照片用轻薄雾面保字色清晰
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                         if (isDark) listOf(
@@ -384,9 +374,6 @@ fun MwHomeScreen(
                                         + listState.firstVisibleItemScrollOffset).toFloat()
                             })
                 }
-                if (theme.bgParallax) {
-                    MwGyroGlow(tilt, spec.motion)
-                }
             } else {
                 Box(Modifier.fillMaxSize().background(
                         MwBackgroundBrush(theme, spec.accent, theme.bgFollowAccent)))
@@ -400,6 +387,11 @@ fun MwHomeScreen(
                             })
                 }
             }
+        }
+        // 陀螺仪高光挪到场景背板之外：加速度计 50Hz 更新只动这一层，
+        // 不再让 sceneBd 每 20ms 重录一次（那会让所有玻璃面板跟着每秒重采样 50 次）。
+        if (gyroLight || gyroPhoto) {
+            MwGyroGlow(tilt, spec.motion)
         }
 
         // ② 落雪：MwSnowOverlay 现在挂到 Activity 的独立 Window，

@@ -632,11 +632,32 @@ public class MocapActivity extends AppCompatActivity {
         }
     }
 
+    /** 离开页面时若相机/MediaPipe 还在跑，回来要自动重新拉起采集界面。 */
+    private boolean resumeCapture = false;
+
     @Override
     protected void onPause() {
         super.onPause();
         if (sensorRunning) {
             cancelSensor("已停止传感器采集（离开页面）");
+        }
+        // 切后台/锁屏/被别的页面盖住时必须停掉相机与 MediaPipe：
+        // 以前只在 onDestroy 停，按 Home 或切走时桥还活着，相机帧 + 模型推理一直在后台跑，
+        // 整机发烫变卡，回主界面后点本地功能也慢得像打不开。
+        if (bridge != null) {
+            stopBridge();
+            resumeCapture = !isFinishing();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (resumeCapture && !isFinishing()) {
+            resumeCapture = false;
+            if (bridge == null) {
+                showCaptureNow();
+            }
         }
     }
 

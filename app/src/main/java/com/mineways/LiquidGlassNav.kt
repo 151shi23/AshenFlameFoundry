@@ -1,10 +1,16 @@
 package com.mineways
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Choreographer
+import android.view.PixelCopy
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -68,11 +74,17 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
     private var onTabSelectedListener: OnTabSelectedListener? = null
     private var backdropSource: View? = null
 
-    // 玻璃背景：每帧把内容快照成一张离屏位图（0.5 倍缩放，只取栏周围一条）
+    // 玻璃背景：只在「背后内容真的重画了」时，用 PixelCopy 硬件抓栏周围一条（不再软件重画整棵视图树）
     private var backdropBitmap: Bitmap? = null
+    private val backdropBuffers = arrayOfNulls<Bitmap>(2)
+    private var backdropBufIdx = 0
     private var bitmapOrigin = Offset.Zero
     private val navLocation = IntArray(2)
-    private val sourceLocation = IntArray(2)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var contentDirty = true
+    private var framePosted = false
+    private var captureInFlight = false
+    private var captureReqId = 0
 
     // 长按 / 拖动
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -86,17 +98,35 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
         }
     }
 
+    /**
+     * 背后内容被重画（滚动 / 切页 / 布局变化）时由 NavHost 通知。
+     * 空闲时一次都不抓：以前 Choreographer 每帧无条件软件重画整棵视图树 + invalidate，
+     * 待机也把 CPU 吃满，是所有页面都「特别卡」的头号元凶。
+     */
+    fun markContentDirty() {
+        contentDirty = true
+        scheduleCapture()
+    }
+
+    private fun scheduleCapture() {
+        if (framePosted || captureInFlight || !isAttachedToWindow) {
+            return
+        }
+        framePosted = true
+        Choreographer.getInstance().postFrameCallback(frameCallback)
+    }
+
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            if (!isAttachedToWindow) {
+            framePosted = false
+            if (!isAttachedToWindow || !isShown) {
                 return
             }
-            // 抓帧发生在 TRAVERSAL 之前：先快照内容，再让玻璃按同一帧重画 —— 真·实时
-            if (isShown) {
-                snapshotBackdrop()
-                composeView.invalidate()
+            if (!contentDirty || captureInFlight) {
+                return
             }
-            Choreographer.getInstance().postFrameCallback(this)
+            contentDirty = false
+            snapshotBackdrop()
         }
     }
 
@@ -110,7 +140,7 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
         val backdrop = ViewBackdrop(
             bitmap = { backdropBitmap },
             bitmapOriginInWindow = { bitmapOrigin },
-            bitmapScale = { SNAPSHOT_SCALE },
+            bitmapScale = { 1f },
             // 库要在栏外一圈取像素做折射/模糊：这里的单位是像素，必须按密度换算，
             // 否则 3x 屏上 48px 只剩 16dp，比快照的 48dp 窄得多，折射边缘会糊成暗缝
             paddingPx = PADDING_DP * resources.displayMetrics.density
@@ -210,8 +240,21 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
 
     /** 玻璃后面要采样的那块内容（现在是承载 NavHost 的 FrameLayout）。 */
     fun setBackdropSource(content: View?) {
+        val old = backdropSource
+        if (old != null && old !== content) {
+            old.removeOnLayoutChangeListener(layoutDirty)
+        }
         backdropSource = content
+        if (content != null) {
+            content.addOnLayoutChangeListener(layoutDirty)
+        }
+        contentDirty = true
+        scheduleCapture()
         composeView.invalidate()
+    }
+
+    private val layoutDirty = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        markContentDirty()
     }
 
     fun setSelected(index: Int, animate: Boolean) {
@@ -220,6 +263,7 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
 
     /** 内容变了（切页、滚动）→ 让玻璃重新采一次背后的画面。 */
     fun refreshBackdrop() {
+        markContentDirty()
         composeView.invalidate()
     }
 
@@ -318,11 +362,15 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         composeView.setPadding(0, 0, 0, bottomInset())
-        Choreographer.getInstance().postFrameCallback(frameCallback)
+        contentDirty = true
+        scheduleCapture()
     }
 
     override fun onDetachedFromWindow() {
         Choreographer.getInstance().removeFrameCallback(frameCallback)
+        framePosted = false
+        captureInFlight = false
+        mainHandler.removeCallbacksAndMessages(null)
         removeCallbacks(longPressRunnable)
         super.onDetachedFromWindow()
     }
@@ -347,6 +395,14 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
      * DisplayList，再进去会抛 "Recording currently in progress"。软件 Canvas 不走 RenderNode，
      * 所以安全；失败就退化成"只有底色"，不会把应用带崩。
      */
+    /**
+     * 把栏周围一条区域硬件抓帧给玻璃用。
+     *
+     * <p>为什么从软件 `source.draw(canvas)` 换成 PixelCopy：
+     *  · 软件画布每次都要遍历整棵视图树（含首页整屏 Compose 内容），每帧几十毫秒，滑动必卡；
+     *  · PixelCopy 走系统 GPU 合成结果，只抓栏周围一小条，并异步回调，主线程几乎零开销；
+     *  · 代价是背板比内容晚 1 帧，玻璃本身有模糊+折射，肉眼看不出来。
+     */
     private fun snapshotBackdrop() {
         val source = backdropSource ?: return
         if (width <= 0 || height <= 0 || source.width <= 0 || source.height <= 0) {
@@ -355,37 +411,47 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
         if (!source.isAttachedToWindow) {
             return
         }
+        if (Build.VERSION.SDK_INT < 26) {
+            return
+        }
+        val win = (context as? Activity)?.window ?: return
         try {
             val density = resources.displayMetrics.density
-            val padPx = PADDING_DP * density
+            val padPx = (PADDING_DP * density).toInt()
             getLocationInWindow(navLocation)
-            source.getLocationInWindow(sourceLocation)
-            val bitmapWidth = ((width + padPx * 2f) * SNAPSHOT_SCALE).toInt().coerceAtLeast(1)
-            val bitmapHeight = ((height + padPx * 2f) * SNAPSHOT_SCALE).toInt().coerceAtLeast(1)
-            var bitmap = backdropBitmap
-            if (bitmap == null || bitmap.isRecycled ||
-                bitmap.width != bitmapWidth || bitmap.height != bitmapHeight
-            ) {
-                bitmap?.recycle()
-                bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
-                backdropBitmap = bitmap
+            val decor = win.decorView
+            val left = (navLocation[0] - padPx).coerceAtLeast(0)
+            val top = (navLocation[1] - padPx).coerceAtLeast(0)
+            val right = (navLocation[0] + width + padPx).coerceAtMost(decor.width)
+            val bottom = (navLocation[1] + height + padPx).coerceAtMost(decor.height)
+            if (right <= left || bottom <= top) {
+                return
             }
-            // 先铺场景最底色再画内容：若未显式设过主题底色则跟随当前深浅色，避免浅色模式底部发黑
-            val fallbackBg = com.mineways.ui.MwViews.bg(context)
-            val fillBg = if (sceneColor.intValue == 0xFF07080D.toInt()) fallbackBg
-            else (sceneColor.intValue or 0xFF000000.toInt())
-            bitmap.eraseColor(fillBg)
-            val canvas = Canvas(bitmap)
-            canvas.scale(SNAPSHOT_SCALE, SNAPSHOT_SCALE)
-            canvas.translate(
-                -(navLocation[0] - sourceLocation[0] - padPx),
-                -(navLocation[1] - sourceLocation[1] - padPx)
-            )
-            source.draw(canvas)
-            bitmapOrigin = Offset(navLocation[0] - padPx, navLocation[1] - padPx)
+            val rw = right - left
+            val rh = bottom - top
+            var bmp = backdropBuffers[backdropBufIdx]
+            if (bmp == null || bmp.isRecycled || bmp.width != rw || bmp.height != rh) {
+                bmp = Bitmap.createBitmap(rw, rh, Bitmap.Config.ARGB_8888)
+                backdropBuffers[backdropBufIdx] = bmp
+            }
+            val target = bmp
+            val rect = Rect(left, top, right, bottom)
+            captureInFlight = true
+            val id = ++captureReqId
+            PixelCopy.request(win, rect, target, { result ->
+                captureInFlight = false
+                if (result == PixelCopy.SUCCESS && id == captureReqId) {
+                    backdropBitmap = target
+                    bitmapOrigin = Offset(left.toFloat(), top.toFloat())
+                    backdropBufIdx = 1 - backdropBufIdx
+                    composeView.invalidate()
+                }
+                if (contentDirty) {
+                    scheduleCapture()
+                }
+            }, mainHandler)
         } catch (t: Throwable) {
-            backdropBitmap?.recycle()
-            backdropBitmap = null
+            captureInFlight = false
         }
     }
 

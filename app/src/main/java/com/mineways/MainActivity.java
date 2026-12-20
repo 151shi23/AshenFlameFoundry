@@ -971,7 +971,33 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         content.setBackgroundColor(com.mineways.ui.MwViews.bg(this));
         FragmentContainerView host = new FragmentContainerView(this);
         host.setId(R.id.nav_host);          // 固定 id：进程恢复时能找回原来的 NavHost
-        content.addView(host, new FrameLayout.LayoutParams(
+        // 套一层可重写的 FrameLayout：内容每被重画一次（滚动 / 切页 / 数据变化）就通知底部玻璃导航栏，
+        // 只在那时才抓一帧背板。以前导航栏自己用 Choreographer 每帧软件重画整棵内容树，待机也吃满 CPU。
+        FrameLayout hostWrap = new FrameLayout(this) {
+            // 只监听「内容子树真的失效了」（Compose 滚动/重绘会走到这里）；
+            // 不能用 dispatchDraw——父级每次遍历都会调它，导航栏自身重画也会误触发无限抓帧循环。
+            @Override
+            public void onDescendantInvalidated(android.view.View child, android.view.View target) {
+                super.onDescendantInvalidated(child, target);
+                LiquidGlassNav nav = glassNav;
+                if (nav != null) {
+                    nav.markContentDirty();
+                }
+            }
+
+            @Override
+            public android.view.ViewParent invalidateChildInParent(int[] location,
+                    android.graphics.Rect dirty) {
+                LiquidGlassNav nav = glassNav;
+                if (nav != null) {
+                    nav.markContentDirty();
+                }
+                return super.invalidateChildInParent(location, dirty);
+            }
+        };
+        hostWrap.addView(host, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        content.addView(hostWrap, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // 底部导航是原生 View：云控 ui_show_nav=0 / ui_hide=nav 时整条不创建，
@@ -982,7 +1008,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             glassNav = new LiquidGlassNav(this);
             // 背板源必须是 NavHost，不是 content：content 里还装着导航栏自己，
             // 把父容器整个画进快照 = 玻璃把自己的上一帧又采一遍，边缘会发暗、发死。
-            glassNav.setBackdropSource(host);
+            glassNav.setBackdropSource(hostWrap);
             // ui_accent 也要管到导航栏：选中态用它，未选中随深浅色自适应
             glassNav.setColors(navAccent(), com.mineways.ui.MwViews.text3(this));
             // 主题里的「玻璃浓度」与页面底色：浓度真正接到玻璃上，兜底色跟随页面，
