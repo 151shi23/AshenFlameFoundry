@@ -63,6 +63,31 @@ public final class PluginScript {
         }
     }
 
+    /**
+     * 唤醒插件脚本运行时（不执行任何具体调用）：让带 script 的插件把
+     * {@code AFF.defineSetting(...)} / {@code AFF.registerService(...)} / {@code AFF.provide(...)}
+     * 这些"加载时登记"的东西先登记一遍，插件设置页 / 服务调用才看得到它们。
+     */
+    public static void wake(Context c, PluginPackage p) {
+        try {
+            if (c == null || p == null || p.manifest == null) return;
+            if (p.manifest.script == null || p.manifest.script.isEmpty()) return;
+            PluginManager mgr = PluginManager.get(c);
+            // 只要求插件存在且总开关打开：停用的插件进设置页时也允许唤醒脚本登记设置项（值仍可查看）
+            if (!PluginManager.systemOn()) return;
+            PluginScript s = PluginScript.get(c, p);
+            if (s.ready) return;
+            CountDownLatch l = new CountDownLatch(1);
+            if (!s.ensure(p, l)) {
+                try {
+                    l.await(3, TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** 停用/卸载/云控下架时调用：销毁运行时，之后任何调用都会被拒绝。 */
     public static void invalidate(String id) {
         PluginScript s;
@@ -376,6 +401,12 @@ public final class PluginScript {
 
         @JavascriptInterface
         public void provide(String point, String id, String title, String desc) {
+            provide2(point, id, title, desc, null);
+        }
+
+        /** provide 的扩展版：带组件 JSON（声明式组件）与图标规格（SVG / 图片 / URL）。 */
+        @JavascriptInterface
+        public void provide2(String point, String id, String title, String desc, String componentJson) {
             if (!ok()) return;
             try {
                 PluginExt.Entry e = new PluginExt.Entry();
@@ -384,7 +415,8 @@ public final class PluginScript {
                 e.id = String.valueOf(id);
                 e.title = String.valueOf(title);
                 e.desc = String.valueOf(desc);
-                e.action = "open:page";
+                e.action = (componentJson != null && !componentJson.isEmpty()) ? "component" : "open:page";
+                if (componentJson != null && !componentJson.isEmpty()) e.json = componentJson;
                 PluginExt.register(e);
             } catch (Throwable ignored) {
             }
@@ -523,6 +555,7 @@ public final class PluginScript {
             + "  info: function() { try { return JSON.parse(AFFHost.info()); } catch (e) { return {}; } },\n"
             + "  theme: function() { try { return JSON.parse(AFFHost.theme()); } catch (e) { return {}; } },\n"
             + "  provide: function(point, id, title, desc) { try { AFFHost.provide(String(point), String(id), String(title || ''), String(desc || '')); } catch (e) {} },\n"
+            + "  provideComponent: function(point, id, title, desc, comp) { try { AFFHost.provide2(String(point), String(id), String(title || ''), String(desc || ''), typeof comp === 'string' ? comp : JSON.stringify(comp)); } catch (e) {} },\n"
             + "  registerService: function(name, fn) { this._svc[name] = fn; try { AFFHost.registerService(String(name)); } catch (e) {} },\n"
             + "  callService: function(name, args) { try { return AFFHost.callService(String(name), args == null ? '' : String(args)); } catch (e) { return '{\"ok\":false}'; } },\n"
             + "  getSetting: function(k, d) { try { return String(AFFHost.getSetting(String(k), d == null ? '' : String(d))); } catch (e) { return d == null ? '' : String(d); } },\n"

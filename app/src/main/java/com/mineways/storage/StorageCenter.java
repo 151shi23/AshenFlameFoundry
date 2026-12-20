@@ -326,6 +326,7 @@ public final class StorageCenter {
 
     static String cacheLabel(String name) {
         if ("plaza-img".equals(name)) return "资源广场图片缓存";
+        if ("kgm_src".equals(name)) return "KGM 音频缓存";
         if ("aiops".equals(name)) return "AI 运算缓存";
         if ("uniextract".equals(name)) return "资源提取缓存";
         if ("packconv_tmp".equals(name)) return "材质包转换临时文件";

@@ -60,10 +60,10 @@ public final class LoginPolicy {
      */
     public static final String MS = "ms";
     public static final String GOOGLE = "google";
-    /** 手机验证码登录档位（本仓库不包含该通道实现）。 */
+    /** 酷狗手机号验证码登录（真实酷狗登录态，见 {@code KugouAuth}）。 */
     public static final String KUGOU = "kugou";
     /**
-     * 手机验证码备用通道档位。
+     * 网易云手机号验证码登录（{@code NeteaseAuth}）—— 酷狗那条路的<b>备用通道</b>。
      * 它是真实身份（能过 {@code gate=login} / {@code wl:netease}），但<b>不单独占面板一行</b>：
      * 入口在酷狗那一档的弹窗里，见 {@link #PANEL}。
      */

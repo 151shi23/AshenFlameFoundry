@@ -72,14 +72,29 @@ public final class PluginThemes {
         PluginManager mgr = PluginManager.get(c);
         for (PluginPackage p : mgr.all()) {
             if (!mgr.enabled(p) || p.manifest == null) continue;
+            // 单主题：contributes.theme = {file,name}；多主题：contributes.themes = [{file,name}, …]
+            // 两者可共存；同一文件只列一次（以先出现的 name 为准）。
+            java.util.LinkedHashMap<String, JSONObject> entries = new java.util.LinkedHashMap<>();
             JSONObject t = p.manifest.contributes.optJSONObject("theme");
-            if (t == null) continue;
-            String rel = t.optString("file", "").trim();
-            if (rel.isEmpty()) continue;
-            Theme th = readTheme(c, p, rel);
-            if (th == null) continue;
-            th.name = t.optString("name", th.name);
-            out.add(th);
+            if (t != null) {
+                String rel = t.optString("file", "").trim();
+                if (!rel.isEmpty()) entries.put(rel, t);
+            }
+            JSONArray arr = p.manifest.contributes.optJSONArray("themes");
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    String rel = o.optString("file", "").trim();
+                    if (!rel.isEmpty() && !entries.containsKey(rel)) entries.put(rel, o);
+                }
+            }
+            for (java.util.Map.Entry<String, JSONObject> e : entries.entrySet()) {
+                Theme th = readTheme(c, p, e.getKey());
+                if (th == null) continue;
+                th.name = e.getValue().optString("name", th.name + " · " + e.getKey());
+                out.add(th);
+            }
         }
         return out;
     }
@@ -101,6 +116,85 @@ public final class PluginThemes {
     public static void select(Context c, Theme th) {
         String v = th == null ? "" : (th.pluginId + "|" + th.file);
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(K_SELECTED, v).apply();
+        // 主题切换可能带来新的导航/功能图标：清图标缓存并让界面重建（MwSkin.bump → onResume recreate）
+        try { PluginIcons.clearCache(); } catch (Throwable ignored) {}
+        try { com.mineways.ui.skin.MwSkin.bump(c); } catch (Throwable ignored) {}
+    }
+
+    /** 主题文件里的 icons 对象缓存：pluginId|file|mtime -> JSONObject。 */
+    private static volatile String iconKey = "";
+    private static volatile JSONObject iconCache;
+
+    /**
+     * 当前选中主题包里的图标覆盖：{@code "icons": { "全部": "icons/all.svg", "免费": "https://…/free.png" }}。
+     * 键可以是内置页签名（全部/免费/白名单功能/关于/资源）、内置图标名（ic_nav_all）或功能条目标题。
+     * 返回 null 表示没配或读失败。
+     */
+    public static String themeIcon(Context c, Theme th, String key) {
+        try {
+            if (c == null || th == null || key == null || key.isEmpty()) return null;
+            PluginManager mgr = PluginManager.get(c);
+            PluginPackage p = mgr.find(th.pluginId);
+            if (p == null || !mgr.enabled(p)) return null;
+            File f = new File(mgr.pluginDir(p), PluginManifest.cleanRel(th.file));
+            if (!f.isFile()) return null;
+            String k = th.pluginId + "|" + th.file + "|" + f.lastModified() + "|" + f.length();
+            JSONObject o;
+            if (k.equals(iconKey) && iconCache != null) {
+                o = iconCache;
+            } else {
+                byte[] b = PluginInstaller.readEntry(new FileInputStream(f), 512 * 1024);
+                if (b == null) return null;
+                JSONObject all = new JSONObject(new String(b, "UTF-8"));
+                o = all.optJSONObject("icons");
+                iconKey = k;
+                iconCache = o;
+            }
+            if (o == null) return null;
+            String v = o.optString(key, "");
+            if (v.isEmpty()) v = o.optString(com.mineways.plugin.PluginIcons.titleForKey(key), "");
+            return v.isEmpty() ? null : v;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * 读主题包里的节庆覆盖对象（{@code "festival": {…}}），没有就返回 null。
+     * 支持 style / accent / accentLight / gilt / giltLight / flow / petal / wash / intensity / motif / snow。
+     */
+    public static JSONObject readFestival(Context c, Theme th) {
+        if (c == null || th == null || th.pluginId == null) return null;
+        try {
+            PluginManager mgr = PluginManager.get(c);
+            PluginPackage p = mgr.find(th.pluginId);
+            if (p == null || p.manifest == null) return null;
+            File mf = new File(mgr.pluginDir(p), PluginManifest.cleanRel(th.file));
+            if (!mf.exists()) return null;
+            byte[] b = PluginInstaller.readEntry(new FileInputStream(mf), 512 * 1024);
+            if (b == null) return null;
+            JSONObject o = new JSONObject(new String(b, "UTF-8"));
+            return o.optJSONObject("festival");
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
+     * 应用主题包自带的节庆覆盖：写入覆盖并刷新节庆状态。
+     * 取消主题时传 null → 自动 {@link com.mineways.newyear.FestivalApi#clearOverride}。
+     */
+    public static void applyFestival(Context c, Theme th) {
+        try {
+            JSONObject f = readFestival(c, th);
+            if (f == null) {
+                com.mineways.newyear.FestivalApi.clearOverride(c);
+            } else {
+                com.mineways.newyear.FestivalApi.setOverride(c, th.pluginId, f);
+            }
+            com.mineways.newyear.FestivalApi.refresh(c);
+        } catch (Throwable ignored) {
+        }
     }
 
     private static Theme readTheme(Context c, PluginPackage p, String rel) {

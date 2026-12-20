@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>教程识别探针</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; line-height: 1.7;
+         background: linear-gradient(180deg,#0B1424,#12213C); color: #EAF2FF; }
+  .card { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+          border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: #9FB6D9; }
+  code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; }
+</style>
+<h1>教程识别探针</h1>
+<div class="card">
+  <h2>它做什么</h2>
+  <p>官方文档首页的「识别当前功能并看教程」按钮会唤起本插件。宿主只提供通用协议通道与状态读取，
+     是否回调、回调到哪里，全部由 <code>probe.js</code> 判定。</p>
+</div>
+<div class="card">
+  <h2>白名单与功能表</h2>
+  <p>回调域名白名单、支持的功能与对应教程，都在本插件 <code>manifest.json</code> 的
+     <code>contributes.probe</code> 里声明，改这里即可，不用动 App。</p>
+</div>

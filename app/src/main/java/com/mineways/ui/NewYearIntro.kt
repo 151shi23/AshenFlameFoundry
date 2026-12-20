@@ -16,16 +16,21 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
@@ -224,27 +229,30 @@ private class NewYearIntroOverlay(
 @Composable
 private fun IntroContent(year: Int, onSkip: () -> Unit) {
     val tier = MwDevice.tier(androidx.compose.ui.platform.LocalContext.current)
-    val accent = Color(com.mineways.newyear.FestivalTheme.accent())
+    val light = !MwTokens.isDark
+    // 朱砂 · 鎏金：年份用鎏金高光（黑底 12:1 / 宣纸 6:1），印章与落款压朱砂
+    val cinnabar = Color(com.mineways.newyear.FestivalTheme.accent(!light))
+    val giltHi = Color(com.mineways.newyear.FestivalTheme.giltHi())
+    val gilt = Color(com.mineways.newyear.FestivalTheme.gilt(!light))
     val enter = remember { Animatable(0f) }
     val exit = remember { Animatable(0f) }
     val skipped = remember { booleanArrayOf(false) }
 
     LaunchedEffect(Unit) {
-        enter.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+        enter.animateTo(1f, tween(820, easing = FastOutSlowInEasing))
     }
     LaunchedEffect(Unit) {
-        delay(1700)
-        exit.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        delay(1500)
+        exit.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
         if (!skipped[0]) {
             skipped[0] = true
             onSkip()
         }
     }
 
-    // 浅色主题下黑底开场会像"另一个 App"：主界面是云白，点进来突然全黑。
-    // 所以底也跟着深浅色走 —— 深色仍是纯黑（极光才压得住），浅色换成云白。
-    val light = !MwTokens.isDark
-    val introBg = if (light) Color(0xFFF2F5FA) else Color.Black
+    // 玄黑 / 宣纸：与主界面同一套底，不再「点进来突然换一个 App」
+    val introBg = if (light) Color(com.mineways.newyear.FestivalTheme.BG_LIGHT)
+    else Color(com.mineways.newyear.FestivalTheme.BG_DARK)
     Box(
             modifier = Modifier
                     .fillMaxSize()
@@ -259,10 +267,27 @@ private fun IntroContent(year: Int, onSkip: () -> Unit) {
                     },
             contentAlignment = Alignment.Center) {
 
-        AuroraField(accent, true, tier, 12, Modifier.fillMaxSize())
+        // 暖幕：春节走「灯会」版（朱漆暖红 + 上沿金粉），元旦走暖金版
+        if (newYearSpring) {
+            SpringVeil(0, true, Modifier.fillMaxSize())
+            SpringTopTrim(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(10.dp),
+                    alpha = 0.55f)
+            // 春节开场：成串红灯笼（中间大两边小）垂在上沿，比元旦的两盏更有灯会感
+            SpringLanternString(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(130.dp)
+                            .padding(top = 2.dp),
+                    count = 5, maxD = 44.dp, sway = true, alpha = 1f)
+        } else {
+            NewYearWarmVeil(0, true, Modifier.fillMaxSize())
+            NewYearTopHairline(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(2.dp))
+            NewYearLanterns(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(120.dp)
+                            .padding(top = 6.dp),
+                    diameter = 46.dp, sway = true, alpha = 1f)
+        }
 
         val alpha = enter.value * (1f - exit.value)
-        val scale = 0.92f + 0.08f * enter.value
+        val scale = 0.94f + 0.06f * enter.value
 
         Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -271,18 +296,44 @@ private fun IntroContent(year: Int, onSkip: () -> Unit) {
                         alpha = alpha,
                         scaleX = scale,
                         scaleY = scale)) {
+            val yearColor = if (newYearSpring) Color(com.mineways.newyear.FestivalTheme.giltHi())
+            else giltHi
+            // 上下两条极细金线 + 两端金点：给年份一个"画框"的仪式感
+            Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(4.dp).background(gilt.copy(alpha = 0.8f), RoundedCornerShape(2.dp)))
+                Box(Modifier.width(46.dp).height(1.dp).background(gilt.copy(alpha = 0.55f)))
+                Box(Modifier.size(4.dp).background(gilt.copy(alpha = 0.8f), RoundedCornerShape(2.dp)))
+            }
+            Spacer(Modifier.height(14.dp))
             Text(
                     text = year.toString(),
-                    color = accent,
+                    color = yearColor,
                     fontSize = 68.sp,
                     fontWeight = FontWeight.Light,
-                    letterSpacing = 10.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                    text = "AFF · 新年快乐",
-                    color = (if (light) Color(0xFF0E1117) else Color.White).copy(alpha = 0.62f),
-                    fontSize = 13.sp,
-                    letterSpacing = 4.sp)
+                    letterSpacing = 12.sp)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(4.dp).background(gilt.copy(alpha = 0.8f), RoundedCornerShape(2.dp)))
+                Box(Modifier.width(46.dp).height(1.dp).background(gilt.copy(alpha = 0.55f)))
+                Box(Modifier.size(4.dp).background(gilt.copy(alpha = 0.8f), RoundedCornerShape(2.dp)))
+            }
+            Spacer(Modifier.height(18.dp))
+            // 落款：春节挂「福」斗方 + 新春快乐；元旦用「春」字方印 + 新年快乐
+            Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (newYearSpring) {
+                    SpringFu(Modifier.size(24.dp), size = 24.dp)
+                } else {
+                    NewYearSeal(Modifier.size(22.dp), size = 22.dp)
+                }
+                Text(
+                        text = if (newYearSpring) "AFF · 新春快乐" else "AFF · 新年快乐",
+                        color = (if (light) Color(0xFF0E1117) else Color.White).copy(alpha = 0.62f),
+                        fontSize = 13.sp,
+                        letterSpacing = 4.sp)
+            }
         }
 
         Text(

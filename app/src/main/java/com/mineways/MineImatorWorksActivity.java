@@ -63,7 +63,7 @@ public class MineImatorWorksActivity extends Activity {
             if (android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.P
                     && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{
+                com.mineways.plugin.PluginHooks.requestPermission(this, new String[]{
                         android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 72);
             }
         } catch (Throwable ignored) {

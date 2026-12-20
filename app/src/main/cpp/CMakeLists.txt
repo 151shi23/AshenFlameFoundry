@@ -85,7 +85,33 @@ if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
         "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
 endif()
 
+# ---------------------------------------------------------------------------
+# 卤蛋臻享母带-V 自研 DSP 内核 masterdsp（本地播放器音质档）
+#   dsp_core 纯可移植 C++：Kaiser-sinc 重采样 + 7 段母带 EQ + M/S 声场 + 前视限幅 + TPDF
+#   同一份 dsp_core.cpp 还编出 mdsp_selftest 可执行（离线自检，adb 上机跑，不进 APK）
+# ---------------------------------------------------------------------------
+add_library(masterdsp SHARED
+    mastertape/dsp_core.cpp
+    mastertape/masterdsp_jni.cpp
+)
 
+target_include_directories(masterdsp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mastertape)
+target_compile_features(masterdsp PRIVATE cxx_std_17)
+target_link_libraries(masterdsp PRIVATE log m)
+
+if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
+    target_link_options(masterdsp PRIVATE
+        "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
+endif()
+
+# 离线自检工具（可执行，AGP 不打包进 APK；产物在 .cxx 里，adb push 上机跑）
+add_executable(mdsp_selftest
+    mastertape/dsp_core.cpp
+    mastertape/tools/selftest_main.cpp
+)
+
+target_include_directories(mdsp_selftest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mastertape)
+target_compile_features(mdsp_selftest PRIVATE cxx_std_17)
 
 
 # ---------------------------------------------------------------------------

@@ -1103,7 +1103,8 @@ public class PhraseToolboxActivity extends Activity {
             scanStorage();
             return;
         }
-        requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_PERM_FILES);
+        com.mineways.plugin.PluginHooks.requestPermission(this,
+                new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_PERM_FILES);
     }
 
     /** 扫存储根目录 / Download / Documents / 应用目录（各往下两层），找 .txt。 */

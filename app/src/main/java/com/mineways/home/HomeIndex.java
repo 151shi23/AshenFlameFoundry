@@ -663,6 +663,10 @@ public final class HomeIndex {
 		if ("music".equals(k)) {
 			return new Intent(ctx, com.mineways.music.MusicActivity.class);
 		}
+		// 本地播放器：KGM/KGMA/VPR 解密流 + 普通音频，无损、不落盘，带 EQ/低音/环绕/响度，可选卤蛋臻享母带-V
+		if ("localplayer".equals(k)) {
+			return new Intent(ctx, com.mineways.music.LocalPlayerActivity.class);
+		}
 		if ("gif".equals(k)) {
 			return new Intent(ctx, GifActivity.class);
 		}

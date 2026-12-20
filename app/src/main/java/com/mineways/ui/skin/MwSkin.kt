@@ -1186,6 +1186,8 @@ object MwSkin {
     @JvmStatic
     fun version(ctx: Context): Int = sp(ctx).getInt(KEY_VERSION, 0)
 
+    /** 主题变了，通知界面重算。Java 侧可直接 MwSkin.bump(ctx)。 */
+    @JvmStatic
     fun bump(ctx: Context) {
         sp(ctx).edit().putInt(KEY_VERSION, version(ctx) + 1).apply()
         dirty = true

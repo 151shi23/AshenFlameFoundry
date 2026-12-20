@@ -381,7 +381,8 @@ public class JobCenterActivity extends Activity implements JobCenter.Listener {
             try {
                 if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 91);
+                    com.mineways.plugin.PluginHooks.requestPermission(JobCenterActivity.this,
+                            new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 91);
                 }
             } catch (Throwable ignored) {
             }

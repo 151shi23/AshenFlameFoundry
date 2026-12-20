@@ -262,15 +262,19 @@ public final class IconSwitch {
     private static Calendar nextBoundary(Context c) {
         int[] from = FestivalTheme.windowFrom(c);
         int[] to = FestivalTheme.windowTo(c);
+        int[] sFrom = FestivalTheme.springFrom(c);
+        int[] sTo = FestivalTheme.springTo(c);
         Calendar now = Calendar.getInstance();
         long nowMs = now.getTimeInMillis();
         Calendar best = null;
         for (int dy = 0; dy <= 1; dy++) {
             int y = now.get(Calendar.YEAR) + dy;
+            // 元旦段起止 + 春节段起止：四个边界都排进闹钟，漏一个就会卡在半套主题里
             Calendar on = atMidnight(y, from[0], from[1], 0);
-            // 窗口终点次日 0 点 = 换回常规的时刻
             Calendar off = atMidnight(y, to[0], to[1], 1);
-            for (Calendar cand : new Calendar[]{on, off}) {
+            Calendar sOn = atMidnight(y, sFrom[0], sFrom[1], 0);
+            Calendar sOff = atMidnight(y, sTo[0], sTo[1], 1);
+            for (Calendar cand : new Calendar[]{on, off, sOn, sOff}) {
                 if (cand == null) continue;
                 long ms = cand.getTimeInMillis();
                 if (ms > nowMs && (best == null || ms < best.getTimeInMillis())) {

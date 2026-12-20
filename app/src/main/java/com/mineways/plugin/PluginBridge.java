@@ -109,13 +109,33 @@ public final class PluginBridge {
         return themeJson();
     }
 
+    /**
+     * 读取宿主当前功能页状态（供「识别当前功能并看教程」探测插件自检用）。
+     * 返回 {"ok":true,"alive":true,"foreground":bool,"lastActivity":"...","lastAt":ms,"fresh":bool}。
+     * 进程能执行到本方法即说明 App 存活；lastActivity 是最后停留的 Activity 简单类名。
+     */
+    @JavascriptInterface
+    public String hostState() {
+        try {
+            String s = com.mineways.MinewaysApp.probeState(act);
+            JSONObject o = new JSONObject(s);
+            o.put("ok", true);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
     private String themeJson() {
         try {
-            JSONObject o = new JSONObject();
+            // 以 FestivalApi.tokens 为基底：节日态时插件页拿到的 accent/bg/gilt/flow/onAccent
+            // 与宿主渲染一致（朱砂 · 鎏金 / 玄黑 / 宣纸），不再各算一套。
+            JSONObject o = new JSONObject(com.mineways.newyear.FestivalApi.tokens(act));
             o.put("dark", MwViews.isDark(act));
             String accent = String.format("#%06x", MwViews.accent(act) & 0xFFFFFF);
             PluginThemes.Theme sel = PluginThemes.selected(act);
             if (sel != null && sel.accent != null && sel.accent.startsWith("#")) {
+                // 选了主题包：主题包强调色优先于节日色，但节日其余令牌（gilt/window）照旧给出
                 accent = sel.accent;
                 o.put("pluginTheme", sel.name);
             }
@@ -125,6 +145,65 @@ public final class PluginBridge {
             return o.toString();
         } catch (Throwable t) {
             return "{}";
+        }
+    }
+
+    // ---------------------------------------------------------------- 新春主题
+
+    /**
+     * 当前节庆令牌（与 theme() 同源，但更明确）：{ok, active, window, accent, onAccent,
+     * gilt, giltHi, bg, flow, intensity, petal, motif}。
+     */
+    @JavascriptInterface
+    public String festival() {
+        try {
+            JSONObject o = new JSONObject(com.mineways.newyear.FestivalApi.tokens(act));
+            o.put("ok", true);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /**
+     * 订阅节庆切换：fn 会在主题切换（进入 / 离开节日窗口、改强度）时被调用。
+     * 返回 true = 已登记；false = 当前不支持（页面没装 AFF 事件桥）。
+     */
+    @JavascriptInterface
+    public boolean festivalOn(String ev, String cb) {
+        try {
+            return com.mineways.newyear.FestivalApi.subscribe(act, m.id, ev, cb);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 插件临时改节庆强度（0~150，-1 取消覆盖）。只在本次进程有效，不改云控。 */
+    @JavascriptInterface
+    public boolean festivalIntensity(int v) {
+        if (!allowed("storage.write")) return false;
+        try {
+            com.mineways.newyear.FestivalApi.setIntensity(v);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 插件自带节庆覆盖（主题包里的 festival 对象）：JSON 字符串，空字符串 = 清除。 */
+    @JavascriptInterface
+    public boolean festivalSet(String json) {
+        if (!allowed("storage.write")) return false;
+        try {
+            if (json == null || json.trim().isEmpty()) {
+                com.mineways.newyear.FestivalApi.clearOverride(act);
+            } else {
+                com.mineways.newyear.FestivalApi.setOverride(act, m.id, new JSONObject(json));
+            }
+            com.mineways.newyear.FestivalApi.refresh(act);
+            return true;
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -563,13 +642,18 @@ public final class PluginBridge {
     /** 直接打开宿主本地功能（按 key），argsJson 会作为 Intent extras 合并进去。 */
     @JavascriptInterface
     public String openTool(String key, String argsJson) {
+        return openToolStatic(act, key, argsJson);
+    }
+
+    /** 供通用协议页（PluginLinkActivity）复用：按功能 key 打开宿主功能页。 */
+    public static String openToolStatic(android.content.Context ctx, String key, String argsJson) {
         try {
-            if (key == null || key.trim().isEmpty()) return err("BAD_KEY");
+            if (ctx == null || key == null || key.trim().isEmpty()) return err("BAD_KEY");
             Intent i = null;
             com.mineways.localfeat.LocalFeature f = com.mineways.localfeat.LocalFeatures.find(key.trim());
             if (f != null) {
-                if (!com.mineways.localfeat.LocalFeatures.on(act, f)) return err("DISABLED");
-                i = f.intent(act);
+                if (!com.mineways.localfeat.LocalFeatures.on(ctx, f)) return err("DISABLED");
+                i = f.intent(ctx);
             } else {
                 com.mineways.home.HomeIndex.Item it = com.mineways.home.HomeIndex.find(key.trim());
                 if (it == null) return err("NOT_FOUND");
@@ -592,7 +676,8 @@ public final class PluginBridge {
                 } catch (Throwable ignored) {
                 }
             }
-            act.startActivity(i);
+            if (!(ctx instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
             JSONObject o = new JSONObject();
             o.put("ok", true);
             return o.toString();

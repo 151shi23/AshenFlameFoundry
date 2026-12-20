@@ -74,14 +74,9 @@ android {
                 targets += "seedmap"
                 targets += "fmtconv"
                 targets += "packcore"
-                // mdsp_selftest 与 masterdsp 定义在 cpp/mastertape/（母带 DSP），属于不进公开
-                // 仓库的那部分组件。CMake 只认 configure 阶段真实存在的目标，写死会直接报
-                //   Unexpected native build target mdsp_selftest
-                // 让任何 clone 下来的构建在 buildCMakeDebug 阶段失败。这里按目录是否存在决定，
-                // 本地完整源码仍编自检程序，公开快照则跳过。
-                if (file("src/main/cpp/mastertape").isDirectory) {
-                    targets += "mdsp_selftest"
-                }
+                // 卤蛋臻享母带-V：DSP .so + 离线自检可执行（后者只构建不打包）
+                targets += "masterdsp"
+                targets += "mdsp_selftest"
             }
         }
     }

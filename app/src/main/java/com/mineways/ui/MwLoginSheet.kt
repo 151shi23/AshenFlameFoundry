@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.mineways.Identities
+import com.mineways.PhoneLoginDialog
 import com.mineways.LoginAccess
 import com.mineways.OAuthDialog
 import com.mineways.ProLoginDialog
@@ -187,7 +188,10 @@ private fun LoginRow(tier: MwTier, bd: Backdrop, tilt: MwTilt?,
                         changed()
                     }
                     SheetButton(bd, tier, tilt, "换一个号码", true) {
-                        toast(act, "手机验证码通道未包含在此版本中")
+                        if (act != null) {
+                            close()
+                            PhoneLoginDialog.show(act) { changed() }
+                        }
                     }
                 }
                 acc.live() -> {
@@ -218,7 +222,10 @@ private fun LoginRow(tier: MwTier, bd: Backdrop, tilt: MwTilt?,
                 }
                 kugou -> {
                     SheetButton(bd, tier, tilt, "手机号登录", true) {
-                        toast(act, "手机验证码通道未包含在此版本中")
+                        if (act != null) {
+                            close()
+                            PhoneLoginDialog.show(act) { changed() }
+                        }
                     }
                 }
                 else -> {

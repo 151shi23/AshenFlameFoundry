@@ -578,7 +578,8 @@ public class PixelmapActivity extends Activity {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
                 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1001);
+            com.mineways.plugin.PluginHooks.requestPermission(this,
+                    new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1001);
             status("先允许存储权限，再点一次下载");
             return;
         }

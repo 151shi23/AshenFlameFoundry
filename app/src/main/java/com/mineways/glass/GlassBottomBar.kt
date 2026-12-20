@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -101,6 +102,8 @@ fun GlassBottomBar(
     titles: List<String>,
     iconRes: List<Int>,
     selectedIndex: Int,
+    /** 插件/主题包用 SVG / 图片覆盖后的图标位图；与 iconRes 等长，null 表示用 iconRes。 */
+    iconBitmap: List<android.graphics.Bitmap?> = emptyList(),
     backdrop: Backdrop,
     accentColor: Color,
     dimColor: Color,
@@ -218,6 +221,7 @@ fun GlassBottomBar(
                 TabItem(
                     title = title,
                     iconRes = iconRes[index],
+                    iconBitmap = if (index < iconBitmap.size) iconBitmap[index] else null,
                     selected = index == selectedIndex,
                     accentColor = accentColor,
                     dimColor = effectiveDim,
@@ -431,6 +435,7 @@ fun GlassBottomBar(
 private fun TabItem(
     title: String,
     iconRes: Int,
+    iconBitmap: android.graphics.Bitmap? = null,
     selected: Boolean,
     accentColor: Color,
     dimColor: Color,
@@ -445,12 +450,21 @@ private fun TabItem(
         verticalArrangement = Arrangement.Center
     ) {
         if (labelMode != 2) {
-            Image(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(color),
-                modifier = Modifier.size(iconSize)
-            )
+            if (iconBitmap != null && !iconBitmap.isRecycled) {
+                Image(
+                    bitmap = iconBitmap.asImageBitmap(),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(color),
+                    modifier = Modifier.size(iconSize)
+                )
+            } else {
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(color),
+                    modifier = Modifier.size(iconSize)
+                )
+            }
             if (labelMode != 1) {
                 Spacer(Modifier.height(4.dp))
             }

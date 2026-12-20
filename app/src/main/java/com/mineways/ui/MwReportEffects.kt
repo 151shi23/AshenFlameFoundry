@@ -16,7 +16,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,6 +41,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
@@ -411,6 +416,272 @@ fun ReportHalo(
                 radius = r, center = Offset(cx, cy),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f)
             )
+        }
+    }
+}
+
+// ================================================================ 扩展图表（2026-12 年度总结增强）
+
+/**
+ * 竖向柱状图：24 小时分布 / 星期 / 月度 共用。
+ *
+ * <p>每根柱 = 底槽（中性白 8%）+ 实柱（accent 渐变）+ 顶端圆角；最高柱用亮一点的白做标记。
+ * 进场自左向右描高（progress 截断），reduced-motion 直接终态。
+ *
+ * @param values 各柱数值
+ * @param labels 与 values 等长的底部刻度标签（只画非空项，避免拥挤）
+ * @param highlight 需要高亮的柱子下标（-1 无）
+ * @param accentTint 柱子颜色（默认 accent）；次色用于柱顶高光
+ */
+@Composable
+fun ReportBarChart(
+    values: IntArray,
+    labels: List<String>,
+    accent: Color,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    highlight: Int = -1,
+    dimExtra: Boolean = false,
+    tint: Color? = null,
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(values.joinToString(), enabled) {
+        if (enabled) progress.animateTo(1f, animationSpec = tween(900, easing = QuartOut))
+        else progress.snapTo(1f)
+    }
+    val p = progress.value
+    val barColor = tint ?: accent
+    val n = values.size.coerceAtLeast(1)
+    val maxV = (values.maxOrNull() ?: 1).coerceAtLeast(1)
+    Box(modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val bottomPad = 20f
+            val topPad = 8f
+            val plotH = (h - bottomPad - topPad).coerceAtLeast(1f)
+            val slot = w / n
+            val bw = (slot * 0.58f).coerceAtLeast(2f)
+            // 基线
+            drawLine(Color.White.copy(alpha = 0.14f),
+                Offset(0f, topPad + plotH), Offset(w, topPad + plotH), 1f)
+            for (i in 0 until n) {
+                val v = values[i]
+                val ratio = v.toFloat() / maxV
+                val stage = ((p * 1.25f) - (i.toFloat() / n) * 0.25f).coerceIn(0f, 1f)
+                val eased = QuartOut.transform(stage)
+                val bh = (plotH - 2f) * ratio * eased
+                val x = i * slot + (slot - bw) / 2f
+                // 底槽
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.055f),
+                    topLeft = Offset(x, topPad),
+                    size = Size(bw, plotH),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(bw / 2f, bw / 2f)
+                )
+                if (bh > 0.5f) {
+                    val c = if (i == highlight) Color.White else barColor
+                    val a = if (i == highlight) 0.92f else (if (dimExtra && ratio < 0.2f) 0.45f else 0.88f)
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            listOf(c.copy(alpha = a), c.copy(alpha = a * 0.42f)),
+                            startY = topPad + plotH - bh, endY = topPad + plotH),
+                        topLeft = Offset(x, topPad + plotH - bh),
+                        size = Size(bw, bh),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(bw / 2f, bw / 2f)
+                    )
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter).height(18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            for (lab in labels) {
+                Text(lab, color = MwTokens.textTertiary, fontSize = 9.5.sp, maxLines = 1,
+                    modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/**
+ * 热力图：52 周 × 7 天（列 = 周，行 = 周一..周日）。
+ * 5 档强度：0 = 空槽，1..4 = accent 不同 alpha；今天所在格加一圈白边。
+ */
+@Composable
+fun ReportHeatmap(
+    heat: IntArray,          // 长度 52*7，按 [周][周几] 平铺
+    heatMax: Int,
+    accent: Color,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(heatMax, enabled) {
+        if (enabled) progress.animateTo(1f, animationSpec = tween(700, easing = QuartOut))
+        else progress.snapTo(1f)
+    }
+    val p = progress.value
+    Canvas(modifier.fillMaxSize()) {
+        val cols = 52
+        val rows = 7
+        val w = size.width
+        val h = size.height
+        val gap = 2.2f
+        val cell = minOf((w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows)
+        val totalW = cell * cols + gap * (cols - 1)
+        val totalH = cell * rows + gap * (rows - 1)
+        val ox = (w - totalW) / 2f
+        val oy = (h - totalH) / 2f
+        val rr = cell * 0.26f
+        for (c in 0 until cols) {
+            for (r in 0 until rows) {
+                val idx = c * 7 + r
+                val v = if (idx < heat.size) heat[idx] else 0
+                val alpha: Float = when {
+                    v <= 0 -> 0.06f
+                    heatMax <= 1 -> 0.85f
+                    else -> {
+                        val t = (v.toFloat() / heatMax).coerceIn(0f, 1f)
+                        val step = ceil(t * 4f) / 4f
+                        0.22f + step * 0.68f
+                    }
+                }
+                val stage = ((p * 1.3f) - (c.toFloat() / cols) * 0.3f).coerceIn(0f, 1f)
+                val x = ox + c * (cell + gap)
+                val y = oy + r * (cell + gap)
+                val col = if (v <= 0) Color.White.copy(alpha = 0.06f * stage)
+                else accent.copy(alpha = alpha * QuartOut.transform(stage))
+                drawRoundRect(
+                    color = col,
+                    topLeft = Offset(x, y),
+                    size = Size(cell, cell),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(rr, rr)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 环形进度：勋章解锁比例 / 年度目标。进度用 accent，槽用白 10%；中心留白给文字。
+ */
+@Composable
+fun ReportRing(
+    ratio: Float,
+    accent: Color,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    stroke: Float = 9f,
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(ratio, enabled) {
+        if (enabled) progress.animateTo(ratio.coerceIn(0f, 1f), animationSpec = tween(1000, easing = ExpoOut))
+        else progress.snapTo(ratio.coerceIn(0f, 1f))
+    }
+    val v = progress.value
+    Canvas(modifier.fillMaxSize()) {
+        val r = (minOf(size.width, size.height) - stroke) / 2f
+        val c = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(Color.White.copy(alpha = 0.10f), radius = r, center = c, style = Stroke(stroke))
+        if (v > 0.001f) {
+            drawArc(
+                brush = Brush.sweepGradient(listOf(accent.copy(alpha = 0.55f), accent, accent.copy(alpha = 0.75f)), c),
+                startAngle = -90f,
+                sweepAngle = 360f * v,
+                useCenter = false,
+                topLeft = Offset(c.x - r, c.y - r),
+                size = Size(r * 2f, r * 2f),
+                style = Stroke(stroke, cap = StrokeCap.Round)
+            )
+            // 弧头亮点
+            val ang = Math.toRadians((-90f + 360f * v).toDouble())
+            drawCircle(Color.White, radius = stroke * 0.42f,
+                center = Offset(c.x + (r * Math.cos(ang)).toFloat(), c.y + (r * Math.sin(ang)).toFloat()))
+        }
+    }
+}
+
+/**
+ * 月度趋势：12 个月折线 + 渐变填充（年份对比用）。高亮当月最大点。
+ */
+@Composable
+fun ReportMonthTrend(
+    points: IntArray,
+    accent: Color,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(points.joinToString(), enabled) {
+        if (enabled) progress.animateTo(1f, animationSpec = tween(1100, easing = ExpoOut))
+        else progress.snapTo(1f)
+    }
+    val p = progress.value
+    Box(modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val left = 6f
+            val right = 6f
+            val top = 12f
+            val bottom = 22f
+            val plotW = (w - left - right).coerceAtLeast(1f)
+            val plotH = (h - top - bottom).coerceAtLeast(1f)
+            val n = points.size.coerceAtLeast(2)
+            val maxV = (points.maxOrNull() ?: 1).coerceAtLeast(1)
+            // 横向虚线网格
+            val dash = PathEffect.dashPathEffect(floatArrayOf(3f, 6f), 0f)
+            for (i in 0..3) {
+                val y = top + plotH * (i / 3f)
+                drawLine(Color.White.copy(alpha = 0.10f),
+                    Offset(left, y), Offset(left + plotW, y), 1f, pathEffect = dash)
+            }
+            val xs = FloatArray(n) { left + plotW * (it.toFloat() / (n - 1)) }
+            val ys = FloatArray(n) {
+                val norm = points[it].toFloat() / maxV
+                top + plotH * (1f - (0.05f + 0.95f * norm))
+            }
+            val drawn = p * (n - 1)
+            val upto = kotlin.math.floor(drawn).toInt().coerceIn(0, n - 1)
+            val frac = drawn - upto
+            val fill = Path().apply {
+                moveTo(xs[0], top + plotH)
+                lineTo(xs[0], ys[0])
+                for (i in 1..upto) lineTo(xs[i], ys[i])
+                if (upto < n - 1) {
+                    lineTo(xs[upto] + (xs[upto + 1] - xs[upto]) * frac,
+                        ys[upto] + (ys[upto + 1] - ys[upto]) * frac)
+                }
+                lineTo(xs[upto] + (if (upto < n - 1) (xs[upto + 1] - xs[upto]) * frac else 0f), top + plotH)
+                close()
+            }
+            drawPath(fill, Brush.verticalGradient(
+                listOf(accent.copy(alpha = 0.30f), accent.copy(alpha = 0.02f)),
+                startY = top, endY = top + plotH))
+            val line = Path().apply {
+                moveTo(xs[0], ys[0])
+                for (i in 1..upto) lineTo(xs[i], ys[i])
+                if (upto < n - 1) {
+                    lineTo(xs[upto] + (xs[upto + 1] - xs[upto]) * frac,
+                        ys[upto] + (ys[upto + 1] - ys[upto]) * frac)
+                }
+            }
+            drawPath(line, accent, style = Stroke(2.6f, cap = StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            if (p > 0.95f) {
+                val maxIdx = points.indexOf(maxV)
+                if (maxIdx >= 0) {
+                    drawCircle(MwTokens.bg, 6.5f, Offset(xs[maxIdx], ys[maxIdx]))
+                    drawCircle(Color.White, 3.4f, Offset(xs[maxIdx], ys[maxIdx]))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter).height(18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            for (m in 1..12) {
+                Text("${m}月", color = MwTokens.textTertiary, fontSize = 9.sp, maxLines = 1,
+                    modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            }
         }
     }
 }

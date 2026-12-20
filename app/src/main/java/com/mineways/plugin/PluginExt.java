@@ -32,10 +32,14 @@ public final class PluginExt {
         public String title;
         public String desc;
         public String pluginId;
-        public String action;   // open:page | url:<url> | service:<name>
+        public String action;   // open:page | url:<url> | service:<name> | component
         public String url;
+        /** 声明式组件 JSON（action=component 时）：text / button / card / row / image / svg / switch / progress / spacer。 */
+        public String json;
+        /** 可选图标规格（SVG / 图片 / URL，与 PluginIcons 同一套写法）。 */
+        public String icon;
 
-        JSONObject toJson() {
+        public JSONObject toJson() {
             JSONObject o = new JSONObject();
             try {
                 o.put("point", point);
@@ -45,6 +49,8 @@ public final class PluginExt {
                 o.put("pluginId", pluginId == null ? "" : pluginId);
                 o.put("action", action == null ? "" : action);
                 o.put("url", url == null ? "" : url);
+                if (json != null && !json.isEmpty()) o.put("json", json);
+                if (icon != null && !icon.isEmpty()) o.put("icon", icon);
             } catch (Throwable ignored) {
             }
             return o;
@@ -126,6 +132,13 @@ public final class PluginExt {
                 e.desc = o.optString("desc", "");
                 e.action = o.optString("action", "open:page");
                 e.url = o.optString("url", "");
+                e.icon = o.optString("icon", "");
+                Object js = o.opt("component");
+                if (js == null) js = o.opt("json");
+                if (js != null) e.json = String.valueOf(js);
+                if (e.json != null && !e.json.isEmpty() && "open:page".equals(e.action)) {
+                    e.action = "component";
+                }
                 register(e);
             }
         } catch (Throwable ignored) {

@@ -117,11 +117,21 @@ object MwTokens {
 
     // ---------------------------------------------------------------- 色板（自适应深浅色）
 
-    /** 屏幕底色：深色纯黑 / 浅色清透云白。 */
-    val bg: Color get() = if (isDark) Color(0xFF000000) else Color(0xFFF2F5FA)
+    /** 屏幕底色：深色纯黑 / 浅色清透云白；新春主题下换成玄黑 / 宣纸。 */
+    val bg: Color
+        get() = if (com.mineways.newyear.FestivalTheme.active()) {
+            Color(com.mineways.newyear.FestivalTheme.bg(isDark))
+        } else {
+            if (isDark) Color(0xFF000000) else Color(0xFFF2F5FA)
+        }
 
     /** 顶部底色。 */
-    val bgTop: Color get() = if (isDark) Color(0xFF000000) else Color(0xFFEAF0F8)
+    val bgTop: Color
+        get() = if (com.mineways.newyear.FestivalTheme.active()) {
+            Color(com.mineways.newyear.FestivalTheme.bg(isDark))
+        } else {
+            if (isDark) Color(0xFF000000) else Color(0xFFEAF0F8)
+        }
 
     /** 墨色基准：深色为纯白，浅色为高对比墨黑，替代页面内硬编码 Color.White。 */
     val ink: Color get() = if (isDark) Color.White else Color(0xFF0E1117)
@@ -369,7 +379,9 @@ object MwTokens {
         _glassShadow = t.glassShadow.coerceIn(0, 100)
         _panelTint = t.panelTint
         _panelTintAlpha = t.panelTintAlpha.coerceIn(0, 30)
-        _flowPeak = t.flowPeak.coerceIn(0, 150)
+        // 新春主题下流光换成暖金，峰值压到 55%：金线不能像白色流光那样亮
+        _flowPeak = ((t.flowPeak.coerceIn(0, 150)
+                * com.mineways.newyear.FestivalTheme.flowScale()).toInt()).coerceIn(0, 150)
         _gyroStrength = t.gyroStrength.coerceIn(0, 150)
         _pressDim = t.pressDim.coerceIn(50, 100)
         _animEasing = t.animEasing
@@ -848,11 +860,21 @@ object MwTokens {
         } catch (t: Throwable) {
         }
         val lightTheme = MwSkin.isLightColor(theme.bg)
+        // 朱砂按底色分两档：玄黑用 #D63F35，宣纸用压深的 #B83A2E（白字 / 纸面都过 AA）
         val accentColor = parseColor(accentRaw)
-                ?: if (festival) Color(com.mineways.newyear.FestivalTheme.accent())
-                else if (userAccentSet || lightTheme) Color(theme.accent)
-                else Color(com.mineways.newyear.FestivalTheme.accent())
+                ?: if (festival) {
+                    Color(com.mineways.newyear.FestivalTheme.accent(!lightTheme))
+                } else if (userAccentSet || lightTheme) {
+                    Color(theme.accent)
+                } else {
+                    Color(com.mineways.newyear.FestivalTheme.accent())
+                }
         theme = theme.copy(accent = accentColor.toArgb())
+        // 节日态整页底色也接管：玄黑 / 宣纸。用户主题文件不动，窗口结束自动回用户底。
+        if (festival) {
+            val nyBg = com.mineways.newyear.FestivalTheme.bg(!lightTheme)
+            theme = theme.copy(bg = nyBg, bgTop = nyBg)
+        }
         /*
          * 强调二色也要跟着节日走。之前只接管了 accent，accent2 还留着用户配的颜色，
          * 节日窗口里主按钮/预览条就成了「新年蓝 → 用户白」这种缝合渐变。
@@ -862,7 +884,7 @@ object MwTokens {
         // 只在节日真正接管了 accent 时改 accent2；用户主题文件一行都不写，
         // 所以窗口一结束，accent 与 accent2 会一起回到用户自己的配色。
         if (festival && parseColor(accentRaw) == null) {
-            theme = theme.copy(accent2 = com.mineways.newyear.FestivalTheme.accent2())
+            theme = theme.copy(accent2 = com.mineways.newyear.FestivalTheme.accent2(!lightTheme))
         }
 
         var blur = theme.blur.dp

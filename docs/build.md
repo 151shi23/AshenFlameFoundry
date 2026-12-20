@@ -1,18 +1,13 @@
 # 构建
 
-[![Android CI](https://github.com/151shi23/AshenFlameFoundry/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/151shi23/AshenFlameFoundry/actions/workflows/android.yml)
-
-> 徽章反映的是**在 GitHub 上真跑过的那两条**：`:chunker-core:assemble` 与 `:app:assembleDebug -Pabi=arm64-v8a`。
-> 本机能编不代表 CI 能编，反之亦然——SDK/NDK 版本、依赖来源、ABI 都不完全一样。
-
 ## 环境要求
 
 | 项 | 值 |
 |---|---|
 | JDK | **17**（`sourceCompatibility = 17`）|
-| Android SDK | 平台 **36**（`compileSdk = 36`）、Build-Tools **36.1.0** |
+| Android SDK | 平台 **34**、Build-Tools **34.x** |
 | NDK | **26.3.11579264**（`ndkVersion`）|
-| CMake | **3.22.1**（`externalNativeBuild.cmake.version`；CI 用 `sdkmanager` 显式安装）|
+| CMake | 随 SDK 安装即可（`app/src/main/cpp/CMakeLists.txt`）|
 | Gradle | 使用仓库自带 wrapper（8.14.5）|
 | 设备 | Android **8.0+（API 26）**；ABI：`arm64-v8a`、`armeabi-v7a`、`x86_64` |
 
@@ -86,30 +81,12 @@ powershell -ExecutionPolicy Bypass -File neteasemc\tools\build_release.ps1
 | `assembleRelease` | `app/build/outputs/apk/release/app-release-unsigned.apk`（未签名） |
 | `externalNativeBuildRelease` | `.cxx/` 下的 `.so`，只编原生、不打 APK |
 
-## 持续集成（GitHub Actions）
-
-工作流：`.github/workflows/android.yml`。触发：push 到 `main`、任何 PR、手动 `workflow_dispatch`；
-改动 `docs/**`、`**.md`、`config/**` 不会触发（`paths-ignore`）。同一分支的新推送会取消旧运行（`concurrency`）。
-
-| 作业 | 跑什么 | 它证明了什么 | 超时 |
-|---|---|---|---|
-| `verify` | `./gradlew :chunker-core:assemble` | JDK 17 + wrapper 8.14.5 + 依赖解析 + 世界转换内核整包编译，**分钟级**，不碰 SDK/NDK | 15 min |
-| `android` | `./gradlew :app:assembleDebug -Pabi=arm64-v8a` | SDK 36 / NDK 26.3.11579264 / CMake 3.22.1 装齐后，含全部原生目标的 debug APK 真能出 | 60 min |
-
-几条刻意为之的取舍：
-
-- **只编 `arm64-v8a`**：三 ABI 全开会把原生编译时长拖到不可接受；要别的 ABI 本地自己编。
-- **不用 `android-actions/setup-android@v3`**：它在 runner 的 cmdline-tools 16 上会卡在 license 交互（`7 of 8 SDK package licenses not accepted` → `Review licenses (y/N)?`）。工作流改为自己 `find` 出 `sdkmanager`、`yes |` 受理后安装四个包。
-- **assimp / zstd 不进仓库**：由 CMake `FetchContent` 在 CI 内 clone 后编译，所以 CI 需要外网，首次运行比缓存后慢。
-- **产物**：`app-debug-arm64-v8a`（约 110 MB）作为 artifact 上传，可直接下载安装。
-- **公开快照没有母带 DSP**：`cpp/mastertape` 不存在，`mdsp_selftest` 目标按目录存在性自动跳过（见下节）。
-
 ## 常见构建失败
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `Android Gradle Plugin` 报路径含非法字符 | 工程路径里有中文/非 ASCII | 换到 `C://dev//MinewaysMobile` 这类纯英文路径 |
-| `Unexpected native build target xxx` | `build.gradle.kts` 的 `targets` 列了 CMakeLists 里不存在的目标 | 自己加目标时两边对齐。`mdsp_selftest`（母带 DSP 自检）已改为 `if (file("src/main/cpp/mastertape").isDirectory)` 条件添加：公开快照没有该目录就不会再触发，本地完整源码照旧编 |
+| `Unexpected native build target xxx` | `build.gradle.kts` 的 `targets` 列了 CMakeLists 里不存在的目标 | 两边对齐；本仓库历史上出过 `mdsp_selftest` 悬空引用 |
 | 资源/字体缺失但能编过 | `assets/`、`jniLibs/` 不入库（体积与再分发许可） | 见 [CONTRIBUTING.md](../CONTRIBUTING.md)，自行放入 |
 | 同一目录并行跑两个 Gradle | 锁冲突、dex 被占用 | 一个编完再编下一个；必要时 `gradle --stop` |
 | `robocopy ... being used by another process` | IDE 或 Gradle 守护进程占着沙箱里的 dex | 不影响结果；关掉 IDE 或 `gradle --stop` 后重跑 |

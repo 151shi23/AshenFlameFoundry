@@ -49,13 +49,16 @@ public final class PluginTabs {
         public final String page;
         @DrawableRes
         public final int iconRes;
+        /** 原始图标规格（SVG / 包内图片 / 外部 URL / 内置名）；空 = 用默认图标。 */
+        public final String iconSpec;
 
-        Tab(String pluginId, String pluginName, String title, String page, int iconRes) {
+        Tab(String pluginId, String pluginName, String title, String page, int iconRes, String iconSpec) {
             this.pluginId = pluginId;
             this.pluginName = pluginName;
             this.title = title;
             this.page = page;
             this.iconRes = iconRes;
+            this.iconSpec = iconSpec == null ? "" : iconSpec;
         }
     }
 
@@ -97,8 +100,9 @@ public final class PluginTabs {
                     if (page == null || page.isEmpty()) {
                         continue;
                     }
+                    String iconSpec = o.optString("icon", "").trim();
                     out.add(new Tab(p.id, p.manifest.name, title, page,
-                            icon(c, o.optString("icon", ""))));
+                            icon(c, iconSpec), iconSpec));
                 }
                 if (out.size() >= MAX_TABS) {
                     break;
@@ -109,12 +113,29 @@ public final class PluginTabs {
         return out;
     }
 
+    /**
+     * 图标资源：只有「内置 drawable 名」才解析成资源 id；SVG / 图片路径 / URL 由
+     * {@link PluginIcons} 在绘制时加载（这时返回默认图标作为占位，加载成功会被覆盖）。
+     */
     @DrawableRes
     private static int icon(Context c, String name) {
         if (name == null || name.isEmpty()) {
             return DEFAULT_ICON;
         }
+        if (!isBuiltinName(name)) {
+            return DEFAULT_ICON;
+        }
         int id = c.getResources().getIdentifier(name, "drawable", c.getPackageName());
         return id != 0 ? id : DEFAULT_ICON;
+    }
+
+    /** 是不是宿主内置 drawable 名（ic_ 开头、无路径分隔符、无协议头）。 */
+    public static boolean isBuiltinName(String name) {
+        if (name == null) return false;
+        String s = name.trim();
+        if (s.isEmpty()) return false;
+        if (s.contains("/") || s.contains("\\") || s.contains(":")) return false;
+        if (s.startsWith("<") || s.startsWith("data:")) return false;
+        return s.matches("[a-z][a-z0-9_]*");
     }
 }

@@ -487,7 +487,8 @@ public class MocapActivity extends AppCompatActivity {
 
     private void requestCamera() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM);
+            com.mineways.plugin.PluginHooks.requestPermission(this,
+                    new String[]{Manifest.permission.CAMERA}, REQ_CAM);
             return;
         }
         showCapture();

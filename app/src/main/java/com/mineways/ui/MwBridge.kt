@@ -196,4 +196,14 @@ interface MwUiHost {
 
     /** 分类导轨选中某一项时的过滤；返回过滤后的分组。 */
     fun blocksFiltered(index: Int, categoryIndex: Int): List<MwBlock>
+
+    /**
+     * 插件声明式组件：返回某个 Compose 页插槽上的条目（JSON 字符串，数组）。
+     * 每条形如 {id, title, desc, pluginId, action, url, json, icon}；没有就返回 "[]"。
+     * 组件 JSON 的 schema 见 PluginComponents。
+     */
+    fun pluginSlot(page: String, point: String): String = "[]"
+
+    /** 插件页 / 服务动作：url:… 打开链接、service:… 调服务、open:… 打开插件页。 */
+    fun pluginAction(spec: String, args: String?) {}
 }

@@ -24,6 +24,8 @@ import android.widget.TextView;
 import com.mineways.kit.FeedbackKit;
 import com.mineways.ui.MwViews;
 
+import org.json.JSONObject;
+
 import java.io.File;
 
 /**
@@ -34,6 +36,8 @@ public class PluginHostActivity extends Activity {
 
     public static final String EXTRA_ID = "plugin_id";
     public static final String EXTRA_PAGE = "plugin_page";
+    /** 整页接管模式：值为被替换的原生页面类名（仅用于显示来源 / 诊断）。 */
+    public static final String EXTRA_OVERRIDE = "plugin_override";
 
     private WebView web;
     private PluginPackage pkg;
@@ -66,6 +70,26 @@ public class PluginHostActivity extends Activity {
         applyOrientation(pkg.manifest.screenOrientation);
         setContentView(buildUi());
         loadEntry();
+        // 节庆广播入口：宿主切主题 / 改强度时，FestivalApi 通过这里把新令牌打给插件页
+        com.mineways.newyear.FestivalApi.setHostBridge(new com.mineways.newyear.FestivalApi.HostBridge() {
+            @Override
+            public void evalJs(String pluginId, final String js) {
+                if (web == null || isFinishing()) return;
+                if (pluginId != null && PluginHostActivity.this.pkg != null
+                        && !pluginId.equals(PluginHostActivity.this.pkg.id)) {
+                    return;
+                }
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            if (web != null) web.evaluateJavascript(js, null);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+            }
+        });
     }
 
     private void applyOrientation(String o) {
@@ -114,7 +138,9 @@ public class PluginHostActivity extends Activity {
         if (!pkg.manifest.hideSourceBar) {
             TextView src = new TextView(this);
             String author = pkg.manifest.authorName.isEmpty() ? "未知作者" : pkg.manifest.authorName;
-            src.setText("插件来源：" + pkg.manifest.name + " v" + pkg.manifest.version + " · " + author);
+            String ov = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_OVERRIDE);
+            src.setText("插件来源：" + pkg.manifest.name + " v" + pkg.manifest.version + " · " + author
+                    + (ov != null && !ov.isEmpty() ? " · 接管页面 " + ov : ""));
             src.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
             src.setTextColor(MwViews.text3(this));
             src.setPadding(pad, 0, pad, MwViews.dp(this, 6));
@@ -195,7 +221,9 @@ public class PluginHostActivity extends Activity {
 
     private void loadEntry() {
         try {
-            File entry = new File(PluginManager.get(this).pluginDir(pkg), pkg.manifest.entry);
+            String pageRel = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_PAGE);
+            String rel = (pageRel != null && !pageRel.isEmpty()) ? pageRel : pkg.manifest.entry;
+            File entry = new File(PluginManager.get(this).pluginDir(pkg), rel);
             if (!entry.exists()) {
                 FeedbackKit.toast(this, "缺少插件入口文件：" + pkg.manifest.entry);
                 finish();
@@ -210,10 +238,23 @@ public class PluginHostActivity extends Activity {
 
     private void pushTheme() {
         try {
-            boolean dark = MwViews.isDark(this);
-            int accent = MwViews.accent(this);
-            String js = "window.__AFF_THEME__={dark:" + dark + ",accent:'#" + String.format("%06x", accent & 0xFFFFFF) + "'};";
+            // 把整套令牌（含节庆：festival/accent/gilt/bg/flow/onAccent/intensity/petal/motif）
+            // 一次推到插件页：插件只要读 window.__AFF_THEME__ 或 AFFPlugin.theme() 就能跟随。
+            JSONObject th = new JSONObject(com.mineways.newyear.FestivalApi.tokens(this));
+            th.put("dark", MwViews.isDark(this));
+            String js = "window.__AFF_THEME__=" + th.toString()
+                    + ";window.__affTheme=window.__AFF_THEME__;"
+                    + "try{window.dispatchEvent(new CustomEvent('affthemechange',{detail:window.__AFF_THEME__}));}catch(e){}";
             web.evaluateJavascript(js, null);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void pushFestival() {
+        try {
+            JSONObject th = new JSONObject(com.mineways.newyear.FestivalApi.tokens(this));
+            web.evaluateJavascript("window.__affFestival && window.__affFestival("
+                    + th.toString() + ");", null);
         } catch (Throwable ignored) {
         }
     }
@@ -237,6 +278,8 @@ public class PluginHostActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        // 页面销毁：撤掉节庆广播桥，避免持有已死 WebView
+        com.mineways.newyear.FestivalApi.setHostBridge(null);
         if (bridge != null) {
             try { bridge.destroy(); } catch (Throwable ignored) {}
         }

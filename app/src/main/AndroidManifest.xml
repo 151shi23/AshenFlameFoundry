@@ -853,11 +853,48 @@
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
 
+        <!-- 通用插件协议路由（软件适配插件基础设施）：aff://<插件id>/<action>?参数
+             宿主只按插件 id 路由、按清单声明校验，判定逻辑全在插件 JS，不再为单个插件改原生。 -->
+        <activity
+            android:name="com.mineways.plugin.PluginLinkActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|uiMode|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aff" />
+            </intent-filter>
+            <!-- 兼容旧探测插件 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="affprobe" />
+            </intent-filter>
+        </activity>
+
+        <!-- 旧版探测页（保留兼容，新插件统一走 PluginLinkActivity） -->
+        <activity
+            android:name="com.mineways.plugin.PluginProbeActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
+
         <!-- 插件中心：导入 zip、启停、卸载、云端下架记录；入口由 LocalFeatures plugin_center 声明、云控 plugin_center_on 控制 -->
         <activity
             android:name="com.mineways.plugin.PluginCenterActivity"
             android:exported="false"
             android:label="插件中心"
+            android:theme="@style/Theme.MinewaysMobile"
+            android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
+
+        <!-- 插件设置页：由插件中心点插件卡片进入；渲染该插件声明的 contributes.settings 设置项 -->
+        <activity
+            android:name="com.mineways.plugin.PluginSettingsActivity"
+            android:exported="false"
+            android:label="插件设置"
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
 

@@ -684,7 +684,7 @@ public class ExportActivity extends AppCompatActivity {
             if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return;
             if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(
+                com.mineways.plugin.PluginHooks.requestPermission(this,
                         new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1001);
             }
         } catch (Throwable ignored) {
@@ -721,10 +721,12 @@ public class ExportActivity extends AppCompatActivity {
                 if (oldConv != null) box.removeView(oldConv);
 
                 pageExport = buildExportPage();
+                pageExport.setId(R.id.page_export);
                 box.addView(pageExport, new android.widget.FrameLayout.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT));
                 pageConvert = buildConvertPage();
+                pageConvert.setId(R.id.page_convert);
                 box.addView(pageConvert, new android.widget.FrameLayout.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT));
@@ -3187,7 +3189,8 @@ public class ExportActivity extends AppCompatActivity {
             if (Build.VERSION.SDK_INT <= 32
                     && checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, 2801);
+                com.mineways.plugin.PluginHooks.requestPermission(this,
+                        new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, 2801);
             }
         } catch (Throwable ignored) {
         }

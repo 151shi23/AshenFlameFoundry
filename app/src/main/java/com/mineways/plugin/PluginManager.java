@@ -112,7 +112,9 @@ public final class PluginManager {
         try {
             if (!root.exists()) root.mkdirs();
             cleanupTmp();
+            installBuiltins();
             load();
+            markBuiltins();   // 迁移：老 registry 里已安装的内置插件补打 builtin 标记
             enforceCloudBlock();
         } catch (Throwable ignored) {
         }
@@ -121,6 +123,132 @@ public final class PluginManager {
         } catch (Throwable ignored) {
         }
         project();
+    }
+
+    /**
+     * 安装/更新 APK 内置插件：assets/builtin_plugins/&lt;dir&gt;/ 下的插件目录。
+     *
+     * <p>内置插件随 APK 分发，首次启动或版本升级时自动复制到 files/plugins/ 并注册；
+     * 用户仍可停用、云端仍可下架（遵守插件宪法），但不可卸载。版本不降级、不覆盖用户数据目录。
+     */
+    private void installBuiltins() {
+        try {
+            String[] dirs = app.getAssets().list("builtin_plugins");
+            if (dirs == null || dirs.length == 0) return;
+            for (String dir : dirs) {
+                try {
+                    String base = "builtin_plugins/" + dir;
+                    String[] files = app.getAssets().list(base);
+                    if (files == null || files.length == 0) continue;
+                    // 读内置清单
+                    byte[] mb = readAsset(app, base + "/manifest.json");
+                    if (mb == null || mb.length > 1024 * 1024) continue;
+                    PluginManifest pm = PluginManifest.parse(new String(mb, "UTF-8"));
+                    if (pm == null || pm.id.isEmpty()) continue;
+
+                    File target = new File(root, pm.id);
+                    File mf = new File(target, "manifest.json");
+                    // 已安装且版本 >= 内置版本 → 跳过（不降级、不覆盖用户配置）
+                    if (mf.isFile()) {
+                        byte[] ob = PluginInstaller.readEntry(new FileInputStream(mf), 1024 * 1024);
+                        PluginManifest om = ob == null ? null
+                                : PluginManifest.parse(new String(ob, "UTF-8"));
+                        if (om != null && compareVer(om.version, pm.version) >= 0) continue;
+                    }
+                    // 复制内置文件到目标目录（覆盖旧版本文件，保留 plugin_data 用户数据）
+                    copyAssetTree(app, base, target);
+                    // 注册到注册表（新包或更新版本）
+                    PluginPackage p = map.get(pm.id);
+                    if (p == null) {
+                        p = new PluginPackage();
+                        p.id = pm.id;
+                        p.dir = pm.id;
+                        p.installedAt = System.currentTimeMillis();
+                    }
+                    p.name = pm.name;
+                    p.version = pm.version;
+                    p.author = pm.authorName;
+                    p.builtin = true;
+                    map.put(pm.id, p);
+                    save();
+                } catch (Throwable ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static byte[] readAsset(Context c, String path) {
+        java.io.InputStream in = null;
+        try {
+            in = c.getAssets().open(path);
+            return PluginInstaller.readEntry(in, 4 * 1024 * 1024);
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private static void copyAssetTree(Context c, String assetBase, File target) {
+        try {
+            String[] files = c.getAssets().list(assetBase);
+            if (files == null) return;
+            if (!target.exists()) target.mkdirs();
+            for (String f : files) {
+                String rel = assetBase + "/" + f;
+                String[] children = c.getAssets().list(rel);
+                if (children != null && children.length > 0) {
+                    copyAssetTree(c, rel, new File(target, f));
+                } else {
+                    byte[] data = readAsset(c, rel);
+                    if (data == null) continue;
+                    File out = new File(target, f);
+                    File parent = out.getParentFile();
+                    if (parent != null && !parent.exists()) parent.mkdirs();
+                    java.io.FileOutputStream os = new java.io.FileOutputStream(out);
+                    os.write(data);
+                    os.flush();
+                    os.close();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 迁移：把 assets 里存在的内置插件在已加载注册表里补打 builtin 标记（老版本 registry 无此字段）。 */
+    private void markBuiltins() {
+        try {
+            String[] dirs = app.getAssets().list("builtin_plugins");
+            if (dirs == null || dirs.length == 0) return;
+            boolean changed = false;
+            for (String dir : dirs) {
+                try {
+                    byte[] mb = readAsset(app, "builtin_plugins/" + dir + "/manifest.json");
+                    if (mb == null) continue;
+                    PluginManifest pm = PluginManifest.parse(new String(mb, "UTF-8"));
+                    if (pm == null || pm.id.isEmpty()) continue;
+                    PluginPackage p = map.get(pm.id);
+                    if (p != null && !p.builtin) { p.builtin = true; changed = true; }
+                } catch (Throwable ignored) {}
+            }
+            if (changed) save();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 版本比较：a > b 返回正数，相等 0，a < b 返回负数。 */
+    private static int compareVer(String a, String b) {
+        try {
+            String[] x = a.split("\\."), y = b.split("\\.");
+            int n = Math.max(x.length, y.length);
+            for (int i = 0; i < n; i++) {
+                int xi = i < x.length ? Integer.parseInt(x[i]) : 0;
+                int yi = i < y.length ? Integer.parseInt(y[i]) : 0;
+                if (xi != yi) return xi - yi;
+            }
+        } catch (Throwable ignored) {
+        }
+        return 0;
     }
 
     private void cleanupTmp() {
@@ -215,6 +343,16 @@ public final class PluginManager {
         if (!systemOn()) {
             return new PluginInstaller.Result(false, "插件系统已被云端关闭", null);
         }
+        // 插件安装前钩子：可拒绝安装或强制覆盖（由已启用插件通过 script 注册）
+        try {
+            org.json.JSONObject pre = PluginHooks.installBefore(ctx, "", "");
+            if (!pre.optBoolean("allow", true)) {
+                return new PluginInstaller.Result(false,
+                        pre.optString("message", "安装已被插件拦截"), null);
+            }
+            if (pre.optBoolean("force", false)) force = true;
+        } catch (Throwable ignored) {
+        }
         // 先按未知 id 解包（需要在包内读 id）→ 已有同 id 时交给 installer 做版本判断
         PluginInstaller.Result probe = PluginInstaller.install(ctx, uri, root, null, force);
         if (!probe.ok) {
@@ -239,6 +377,7 @@ public final class PluginManager {
         save();
         project();
         invalidate();
+        try { PluginHooks.installAfter(ctx, probe.pkg); } catch (Throwable ignored) {}
         return probe;
     }
 
@@ -250,6 +389,13 @@ public final class PluginManager {
     }
 
     public synchronized boolean uninstall(String id, boolean deleteData) {
+        PluginPackage cur = map.get(id);
+        if (cur != null && cur.builtin) return false;   // 内置插件随 APK 分发，不可卸载（可停用/云控下架）
+        try {
+            org.json.JSONObject pre = PluginHooks.uninstallBefore(app, id);
+            if (!pre.optBoolean("allow", true)) return false;
+        } catch (Throwable ignored) {
+        }
         PluginPackage p = map.remove(id);
         if (p == null) return false;
         PluginInstaller.deleteTree(pluginDir(p));
@@ -258,6 +404,7 @@ public final class PluginManager {
         try { PluginServices.unregisterPlugin(id); } catch (Throwable ignored) {}
         try { PluginExt.unregisterPlugin(id); } catch (Throwable ignored) {}
                 try { PluginSettings.forget(id); } catch (Throwable ignored) {}
+                try { PluginIcons.clearCache(); } catch (Throwable ignored) {}
         if (deleteData) {
             try { PluginInstaller.deleteTree(new File(new File(app.getFilesDir(), "plugin_data"),
                     pluginPrefKey(id))); } catch (Throwable ignored) {}
@@ -276,6 +423,7 @@ public final class PluginManager {
         save();
         project();
         invalidate();
+        try { PluginHooks.uninstallAfter(app, id); } catch (Throwable ignored) {}
         return true;
     }
 
@@ -291,6 +439,7 @@ public final class PluginManager {
             try { PluginServices.unregisterPlugin(id); } catch (Throwable ignored) {}
             try { PluginExt.unregisterPlugin(id); } catch (Throwable ignored) {}
                 try { PluginSettings.forget(id); } catch (Throwable ignored) {}
+                try { PluginIcons.clearCache(); } catch (Throwable ignored) {}
         }
         save();
         project();
@@ -439,6 +588,7 @@ public final class PluginManager {
                 try { PluginServices.unregisterPlugin(id); } catch (Throwable ignored) {}
                 try { PluginExt.unregisterPlugin(id); } catch (Throwable ignored) {}
                 try { PluginSettings.forget(id); } catch (Throwable ignored) {}
+                try { PluginIcons.clearCache(); } catch (Throwable ignored) {}
                 PluginInstaller.deleteTree(pluginDir(p));
                 try {
                     app.getSharedPreferences("aff_plugin_" + pluginPrefKey(id), Context.MODE_PRIVATE)

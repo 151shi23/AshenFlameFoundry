@@ -545,6 +545,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         // 桌面图标 + 新年主题：跨过窗口边界或云控改过配置后，进一次 App 就切到位
         //（幂等，没变就零开销；变了才通知界面重组）
         try {
+            // 插件节庆覆盖先装回（主题包里的 festival 对象 / AFFPlugin.festivalSet 写的）
+            com.mineways.newyear.FestivalApi.boot(this);
             boolean applied = com.mineways.newyear.IconSwitch.apply(this);
             /*
              * 闹钟可能在后台进程里已经把 FestivalTheme 的静态 sOn 改了，此时 apply
@@ -622,7 +624,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             if (android.os.Build.VERSION.SDK_INT >= 33
                     && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(
+                com.mineways.plugin.PluginHooks.requestPermission(this,
                         new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 9133);
             }
         } catch (Throwable ignored) {
@@ -803,6 +805,53 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     }
 
     /** 主题切换后让原生 View 那一半立刻跟上（Compose 那半靠 MwFestival.bump 重组）。 */
+    /**
+     * 底部导航栏图标覆盖：插件 / 主题包用 SVG / 包内图片 / 外部 URL 定义的导航图标。
+     * 对每个页签依次取「内置图标名」「页签名」两种键去查 {@link com.mineways.plugin.PluginIcons}；
+     * 命中就换成位图，未命中（或加载失败）保持内置 drawable，绝不影响原图标。
+     *
+     * <p>在后台线程解码（外部 URL 可能要下载），回主线程灌给 glassNav。
+     */
+    private void applyNavIconOverrides() {
+        if (glassNav == null) return;
+        final int n = tabTitles.size();
+        if (n <= 0) return;
+        final java.util.List<String> titles = new ArrayList<>(tabTitles);
+        final java.util.List<Integer> icons = new ArrayList<>(tabIcons);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final java.util.List<android.graphics.Bitmap> out = new ArrayList<>();
+                for (int i = 0; i < n; i++) {
+                    android.graphics.Bitmap b = null;
+                    try {
+                        String iconName = "";
+                        try {
+                            iconName = getResources().getResourceEntryName(icons.get(i));
+                        } catch (Throwable ignored) {
+                        }
+                        if (!iconName.isEmpty()) {
+                            b = com.mineways.plugin.PluginIcons.bitmapFor(MainActivity.this, iconName);
+                        }
+                        if (b == null) {
+                            b = com.mineways.plugin.PluginIcons.bitmapFor(MainActivity.this, titles.get(i));
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    out.add(b);
+                }
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (glassNav != null && !isFinishing()) {
+                            glassNav.setIconBitmaps(out);
+                        }
+                    }
+                });
+            }
+        }, "nav-icon-override").start();
+    }
+
     private void refreshThemeViews() {
         try {
             com.mineways.ui.MwViews.restyle(this);
@@ -817,6 +866,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                         com.mineways.ui.skin.MwSkin.glassTintArgb(th));
                 glassNav.setSizes(th.getNavHeight(), th.getNavIconSize(), th.getNavLabelSize());
                 glassNav.setColors(navAccent(), com.mineways.ui.MwViews.text3(this));
+                applyNavIconOverrides();
             }
         } catch (Throwable ignored) {
         }
@@ -971,33 +1021,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         content.setBackgroundColor(com.mineways.ui.MwViews.bg(this));
         FragmentContainerView host = new FragmentContainerView(this);
         host.setId(R.id.nav_host);          // 固定 id：进程恢复时能找回原来的 NavHost
-        // 套一层可重写的 FrameLayout：内容每被重画一次（滚动 / 切页 / 数据变化）就通知底部玻璃导航栏，
-        // 只在那时才抓一帧背板。以前导航栏自己用 Choreographer 每帧软件重画整棵内容树，待机也吃满 CPU。
-        FrameLayout hostWrap = new FrameLayout(this) {
-            // 只监听「内容子树真的失效了」（Compose 滚动/重绘会走到这里）；
-            // 不能用 dispatchDraw——父级每次遍历都会调它，导航栏自身重画也会误触发无限抓帧循环。
-            @Override
-            public void onDescendantInvalidated(android.view.View child, android.view.View target) {
-                super.onDescendantInvalidated(child, target);
-                LiquidGlassNav nav = glassNav;
-                if (nav != null) {
-                    nav.markContentDirty();
-                }
-            }
-
-            @Override
-            public android.view.ViewParent invalidateChildInParent(int[] location,
-                    android.graphics.Rect dirty) {
-                LiquidGlassNav nav = glassNav;
-                if (nav != null) {
-                    nav.markContentDirty();
-                }
-                return super.invalidateChildInParent(location, dirty);
-            }
-        };
-        hostWrap.addView(host, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        content.addView(hostWrap, new FrameLayout.LayoutParams(
+        content.addView(host, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // 底部导航是原生 View：云控 ui_show_nav=0 / ui_hide=nav 时整条不创建，
@@ -1008,7 +1032,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             glassNav = new LiquidGlassNav(this);
             // 背板源必须是 NavHost，不是 content：content 里还装着导航栏自己，
             // 把父容器整个画进快照 = 玻璃把自己的上一帧又采一遍，边缘会发暗、发死。
-            glassNav.setBackdropSource(hostWrap);
+            glassNav.setBackdropSource(host);
             // ui_accent 也要管到导航栏：选中态用它，未选中随深浅色自适应
             glassNav.setColors(navAccent(), com.mineways.ui.MwViews.text3(this));
             // 主题里的「玻璃浓度」与页面底色：浓度真正接到玻璃上，兜底色跟随页面，
@@ -1034,6 +1058,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                 navIcons[i] = tabIcons.get(i);
             }
             glassNav.setTabs(navIcons, tabTitles.toArray(new String[0]));
+            applyNavIconOverrides();
             glassNav.setSelected(currentTab, false);
             // 手指拖动高亮块松手 → 切页（玄戒 onDragStopped → onTabSelected）
             glassNav.setOnTabSelectedListener(index -> selectTab(index, true));
@@ -2694,12 +2719,52 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                 && com.mineways.ui.MwSharedView.start(this, intent, 18f)) {
             return;
         }
+        // 插件整页接管（通用入口）：任何走 startActivity 的内置页面，命中 contributes.pages
+        // 的 override 规则就改走插件页；未命中 / 插件停用 / 入口缺失时保持原 Intent。
+        try {
+            if (options == null) {
+                Intent ov = com.mineways.plugin.PluginPages.overrideIntent(this, intent);
+                if (ov != null) {
+                    intent = ov;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        // 插件页（WebView）里点 file:// 私有目录的图片/文件时，Android 7+ 不允许把
+        // file:// Uri 交给外部应用，否则 FileUriExposedException 直接崩。
+        // 统一在这里换成 FileProvider 的 content:// URI 并授权读权限。
+        try {
+            if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction())) {
+                Uri u = intent.getData();
+                if (u != null && "file".equalsIgnoreCase(u.getScheme())) {
+                    java.io.File f = new java.io.File(u.getPath());
+                    if (f.isFile()) {
+                        Uri content = androidx.core.content.FileProvider.getUriForFile(
+                                this, getPackageName() + ".fileprovider", f);
+                        intent.setDataAndType(content, intent.getType() != null
+                                ? intent.getType() : "application/octet-stream");
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // 转不了就原样放行（非本应用路径等），交由系统判断
+        }
         super.startActivity(intent, options);
     }
 
     /** 真正跳转；失败要说清是哪一个打不开（真机上只看得到界面，看不到 log）。 */
     private void openItem(HomeIndex.Item tool, Intent route) {
         try {
+            // 插件整页接管：命中 contributes.pages 的 override 规则时改走插件页，未命中/停用保持原生
+            Intent ov = com.mineways.plugin.PluginPages.overrideIntent(this, route);
+            if (ov != null) {
+                startActivity(ov);
+                String fid0 = tool.feature != null && !tool.feature.isEmpty()
+                        ? tool.feature : tool.key;
+                com.mineways.stats.FeatureUsage.opened(this, fid0, tool.title);
+                return;
+            }
             // 一镜到底：优先原生共享元素（B 站同款），金标 SharedView Kit 仅作后备。
             boolean shared = false;
             try {
@@ -2762,7 +2827,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
          */
         try {
             if (com.mineways.newyear.FestivalTheme.active()) {
-                return com.mineways.newyear.FestivalTheme.accent();
+                // 底栏压在页面根底上：玄黑用亮朱砂、宣纸用压深朱砂
+                return com.mineways.newyear.FestivalTheme
+                        .accent(com.mineways.ui.MwViews.isDark(this));
             }
         } catch (Throwable ignored) {
         }
@@ -3576,6 +3643,86 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     public void refreshAfterLogin() {
         mwFx();
         recreate();
+    }
+
+    // ---------------------------------------------------------------- 插件声明式组件 / 动作
+
+    /**
+     * Compose 页插槽：把插件往某个点登记的条目（{@code contributes.slots} / {@code AFF.provide}）
+     * 序列化给 Compose 渲染。返回 JSON 数组字符串；没有就返回 "[]"。
+     *
+     * @param page  页面键（home / about / report / settings / plugins / plugin-settings …）
+     * @param point 扩展点名（不带 slot: 前缀，如 home.header / home.afterQuick）
+     */
+    @Override
+    public String pluginSlot(String page, String point) {
+        try {
+            String full = (point == null || point.startsWith("slot:")) ? point : ("slot:" + point);
+            java.util.List<com.mineways.plugin.PluginExt.Entry> list =
+                    com.mineways.plugin.PluginExt.entries(this, full);
+            org.json.JSONArray out = new org.json.JSONArray();
+            for (com.mineways.plugin.PluginExt.Entry e : list) {
+                out.put(e.toJson());
+            }
+            return out.toString();
+        } catch (Throwable t) {
+            return "[]";
+        }
+    }
+
+    /**
+     * 插件动作：由 Compose 插槽里渲染的按钮 / 条目点击时回调。
+     * {@code url:…} 打开链接，{@code service:…} 调插件服务，{@code open:…} 打开插件页。
+     */
+    @Override
+    public void pluginAction(String spec, String args) {
+        try {
+            if (spec == null) return;
+            String s = spec.trim();
+            if (s.startsWith("url:")) {
+                openUrl(s.substring(4));
+            } else if (s.startsWith("service:")) {
+                String r = com.mineways.plugin.PluginServices.call(this, s.substring(8), args == null ? "" : args);
+                if (r != null && !r.isEmpty()) toast(r);
+            } else if (s.startsWith("open:")) {
+                String rest = s.substring(5);
+                String pid = rest, pageKey = null;
+                int bar = rest.indexOf('/');
+                if (bar > 0) {
+                    pid = rest.substring(0, bar);
+                    pageKey = rest.substring(bar + 1);
+                }
+                com.mineways.plugin.PluginManager mgr = com.mineways.plugin.PluginManager.get(this);
+                com.mineways.plugin.PluginPackage p = mgr.find(pid);
+                if (p == null) {
+                    toast("插件不存在：" + pid);
+                } else {
+                    String target = pageKey;
+                    if (target == null || target.isEmpty()) {
+                        // 插件页签声明了 page 时优先打开它声明的入口
+                        try {
+                            org.json.JSONArray tabs = p.manifest.contributes.optJSONArray("tabs");
+                            if (tabs != null && tabs.length() > 0) {
+                                org.json.JSONObject t0 = tabs.optJSONObject(0);
+                                if (t0 != null) target = t0.optString("page", null);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    startActivity(com.mineways.plugin.PluginHostActivity.intent(this, pid, target));
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        try {
+            com.mineways.plugin.PluginHooks.permissionResult(this, permissions, grantResults);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override

@@ -92,13 +92,3 @@ app/src/main/assets/rhinelab/
 
 # 第三方预编译二进制（.so）
 app/src/main/jniLibs/
-
-# ---- 公开快照额外排除（与远端既有口径保持一致）----
-*.idsig
-.cmake-cache/
-.plaza-repo/
-app/src/main/assets/
-app/src/main/magicloader/
-config/
-tools/asset-backup/
-tools/backup_so/

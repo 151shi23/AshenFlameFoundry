@@ -196,13 +196,6 @@ fun MwHomeScreen(
 ) {
     val context = LocalContext.current
     val tier = rememberMwTier(context)
-    // 主题切换（常规 ↔ 2027）用 600ms 颜色插值，避免整页「啪」一下换色；
-    // 只作用于节日装饰层，不动卡片与文字的令牌，换色期间不会出现半截配色。
-    val festiveAccent by androidx.compose.animation.animateColorAsState(
-            targetValue = spec.accent,
-            animationSpec = androidx.compose.animation.core.tween(
-                    (MwTokens.animDuration * 2.5f).toInt().coerceIn(200, 1200)),
-            label = "festive_accent")
     val tilt = rememberMwTilt(spec.motion)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -366,26 +359,62 @@ fun MwHomeScreen(
                                 Color(0xFFF7FAFF).copy(alpha = 0.46f),
                                 Color(0xFFEAF0FA).copy(alpha = 0.68f)))))
                 if (spec.festival) {
-                    AuroraField(festiveAccent, spec.motion, tier,
-                            com.mineways.newyear.FestivalTheme.washPercent(),
-                            Modifier.fillMaxSize(),
-                            parallax = {
-                                (listState.firstVisibleItemIndex * 600f
-                                        + listState.firstVisibleItemScrollOffset).toFloat()
-                            })
+                    if (newYearSpring) {
+                        SpringVeil(
+                                com.mineways.newyear.FestivalTheme.washPercent(),
+                                spec.motion,
+                                Modifier.fillMaxSize(),
+                                parallax = {
+                                    (listState.firstVisibleItemIndex * 600f
+                                            + listState.firstVisibleItemScrollOffset).toFloat()
+                                })
+                    } else {
+                        NewYearWarmVeil(
+                                com.mineways.newyear.FestivalTheme.washPercent(),
+                                spec.motion,
+                                Modifier.fillMaxSize(),
+                                parallax = {
+                                    (listState.firstVisibleItemIndex * 600f
+                                            + listState.firstVisibleItemScrollOffset).toFloat()
+                                })
+                    }
                 }
             } else {
                 Box(Modifier.fillMaxSize().background(
                         MwBackgroundBrush(theme, spec.accent, theme.bgFollowAccent)))
                 if (spec.festival) {
-                    AuroraField(festiveAccent, spec.motion, tier,
-                            (com.mineways.newyear.FestivalTheme.washPercent() * 0.7f).toInt(),
-                            Modifier.fillMaxSize(),
-                            parallax = {
-                                (listState.firstVisibleItemIndex * 600f
-                                        + listState.firstVisibleItemScrollOffset).toFloat()
-                            })
+                    if (newYearSpring) {
+                        SpringVeil(
+                                (com.mineways.newyear.FestivalTheme.washPercent() * 0.7f).toInt(),
+                                spec.motion,
+                                Modifier.fillMaxSize(),
+                                parallax = {
+                                    (listState.firstVisibleItemIndex * 600f
+                                            + listState.firstVisibleItemScrollOffset).toFloat()
+                                })
+                    } else {
+                        NewYearWarmVeil(
+                                (com.mineways.newyear.FestivalTheme.washPercent() * 0.7f).toInt(),
+                                spec.motion,
+                                Modifier.fillMaxSize(),
+                                parallax = {
+                                    (listState.firstVisibleItemIndex * 600f
+                                            + listState.firstVisibleItemScrollOffset).toFloat()
+                                })
+                    }
                 }
+            }
+            // 新春态：多点梅枝环境层（上方左右两枝 + 两侧中段 + 底部两角，共 4~5 枝；纯 Canvas 无指针声明，触摸穿透）
+            if (spec.festival && query.isBlank() && MwFestival.version >= 0) {
+                NewYearAmbientPlum(
+                        spring = newYearSpring,
+                        motion = spec.motion,
+                        navPad = navPad,
+                        modifier = Modifier.fillMaxSize())
+            }
+            // 新春态：背景撒金（静态金点 + 极慢明暗）
+            if (spec.festival && tier != MwTier.FLAT) {
+                NewYearGoldDust(Modifier.fillMaxSize())
             }
         }
         // 陀螺仪高光挪到场景背板之外：加速度计 50Hz 更新只动这一层，
@@ -394,10 +423,34 @@ fun MwHomeScreen(
             MwGyroGlow(tilt, spec.motion)
         }
 
-        // ② 落雪：MwSnowOverlay 现在挂到 Activity 的独立 Window，
-        // 带 FLAG_NOT_TOUCHABLE。视觉在按钮/卡片上方，触摸直接穿透给主窗口。
+        // ② 落梅 / 金屑：取代原先的物理雪堆（雪堆是独立 Window + 高度场，会压在卡片与文字上）。
+        //    现在是背景层 Canvas，慢、淡、不碰触摸；ui_motion=0 或 petal=0 整层不画。
+        //    位置在内容层之前（背景），所以不会盖住任何文字。
         if (spec.festival && spec.theme.snowOn && tier != MwTier.FLAT) {
-            MwSnowOverlay(spec, tier, Modifier.fillMaxSize(), listState)
+            NewYearPetals(
+                    com.mineways.newyear.FestivalTheme.petalCount(),
+                    spec.motion,
+                    Modifier.fillMaxSize())
+        }
+        // ②b 顶沿金线（带一道 12s 掠光）
+        //    宫灯不挂首页：顶栏是通宽玻璃胶囊，挂上沿会被吃掉或压住标题；灯挂到开场与祝福弹窗。
+        if (spec.festival && query.isBlank()) {
+            if (newYearSpring) {
+                // 春节：两道金线 + 等距金点（灯会门楼描金）
+                SpringTopTrim(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(10.dp),
+                        alpha = 0.5f)
+            } else {
+                NewYearTopHairline(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(2.dp))
+            }
+        }
+        // ②c 春节专属：右上角垂下一串鞭炮 + 中部右侧一枚斗方「福」（不挡内容；搜索态不挂）
+        if (spec.festival && query.isBlank()) {
+            if (newYearSpring) {
+                SpringFirecrackers(
+                        Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp)
+                                .size(56.dp, 104.dp),
+                        length = 92.dp, alpha = 0.85f)
+            }
         }
 
         // ③ 内容层：从顶栏下面滚过去
@@ -524,6 +577,9 @@ fun MwHomeScreen(
                         }
                     }
                     com.mineways.ui.skin.MwSection.TOOLS -> {
+                        item(key = "slot-home-header") {
+                            PluginSlotList(host, spec, "home", "home.header")
+                        }
                         item(key = "tools-title") {
                             Column(Modifier.then(rememberMwEnter(
                                     section.animOrder, spec.motion, played,
@@ -550,7 +606,9 @@ fun MwHomeScreen(
                                                 } else {
                                                     null
                                                 },
-                                                accent = spec.accent)
+                                                accent = spec.accent,
+                                                // 首页头部那一个面板挂朱红方印（全页唯一一块高饱和红面）
+                                                seal = index == 0 && rail == 0 && query.isBlank())
                                     }
                                 }
                                 Spacer(Modifier.height(MwTokens.panelGap))
@@ -585,7 +643,10 @@ fun MwHomeScreen(
                             }
                         }
                     }
-                    com.mineways.ui.skin.MwSection.FOOTER ->
+                    com.mineways.ui.skin.MwSection.FOOTER -> {
+                        item(key = "slot-home-footer") {
+                            PluginSlotList(host, spec, "home", "home.footer")
+                        }
                         if (spec.showFooter && spec.descVisible && spec.descFooter.isNotBlank()) {
                             item(key = "footer") {
                                 Spacer(Modifier.height(4.dp))
@@ -602,6 +663,7 @@ fun MwHomeScreen(
                                 }
                             }
                         }
+                    }
                 }
             }
         }
@@ -644,6 +706,15 @@ fun MwHomeScreen(
                             spec, tier, chromeBd, searchFocus)
                 }
             }
+        }
+
+        // ③b 顶部梅枝层：从屏幕上沿两角垂下（画在界面之上、AI 之下）。
+        //     纯 Canvas、不声明任何指针事件 —— 触摸天然穿透到顶栏 / 搜索框 / 卡片。
+        if (spec.festival && query.isBlank() && MwFestival.version >= 0) {
+            NewYearPlumCrown(
+                    spring = newYearSpring,
+                    motion = spec.motion,
+                    modifier = Modifier.fillMaxSize())
         }
 
         // ④ AI 入口：暗场 + 液态玻璃水波纹 + 悬浮输入框（画在最上层，压住顶栏与列表）
@@ -759,6 +830,11 @@ internal fun MwTopBar(
                         }
                     }
                 }
+            }
+            // 新春态：顶栏四角回纹角标（只四角，中间留白）
+            if (MwFestival.active) {
+                NewYearCorner(Modifier.matchParentSize().padding(7.dp),
+                        corner = 9.dp, alpha = 0.34f)
             }
         }
         return
@@ -929,6 +1005,11 @@ private fun MwSearchField(
                     IconVec(Icons.Rounded.Close, MwTokens.ink.copy(alpha = 0.6f), 14.dp)
                 }
             }
+        }
+        // 新春态：搜索框四角回纹角标
+        if (MwFestival.active) {
+            NewYearCorner(Modifier.matchParentSize().padding(6.dp),
+                    corner = 8.dp, alpha = 0.34f)
         }
     }
     }
@@ -1217,65 +1298,85 @@ internal fun MwGroupPanel(
      *  · list    —— 64dp 行 + 分隔线 + 右侧箭头。信息量最大，长标题最友好。
      *  · compact —— 50dp 行、无分隔线、图标缩到 32dp。一屏多塞两行。
      *  · grid    —— 双列方块，图标居中、标题一行。视觉上最"App 抽屉"，适合图标好认的清单。
-     * 三态都在同一块玻璃面板里，切换只换内层排布，不重建面板（避免切换时闪一下）。
+     *
+     * 为什么分组要拆成多块玻璃再叠放（见 CHUNK 常量）：
+     * 一块 glass 面板 = 一个带 RenderEffect（blur + lens）的图层。46 个本地工具全展开时整块面板
+     * 高约 9000px（3x 屏），超过 GPU 单图层 8192px 上限：后半段（动作捕捉以下 / GIF 工具以下）
+     * 既画不出来也点不动，而且整块大图层每帧做模糊/折射会拖垮滚动。
+     * 拆成每块 ≤8 行的小玻璃：层级高度回到安全范围，每一行都可见可点，玻璃观感一致。
      */
     val style = spec.theme.cardStyle
+    val chunkSize = 8
 
-    MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
-            quality = MwGlassQuality.FULL, radius = spec.radius) {
+    if (style == "grid") {
+        val cols = MwTokens.gridCols.coerceIn(2, 3)
+        val rowList = cells.chunked(cols)
+        val rowChunks = rowList.chunked(4)   // 每块至多 4 行瓦片 = 8~12 格
         Column(Modifier.fillMaxWidth()) {
-        if (MwTokens.showPanelHeader) {
-            MwPanelHeader(block.title ?: "", null, null, null, spec.accent)
-        }
-        if (style == "grid") {
-            // 列数由主题 grid_cols 决定（2–3）。三列适合标题短的清单。
-            val cols = MwTokens.gridCols.coerceIn(2, 3)
-            Column(Modifier.fillMaxWidth()
-                    .padding(horizontal = (MwTokens.panelPad - 4.dp).coerceAtLeast(4.dp),
-                            vertical = 6.dp)
-                    .animateContentSize(spring(dampingRatio = MwTokens.enterDamping.coerceIn(0.6f, 1f),
-                            stiffness = 320f / (spec.theme.motionScale.coerceIn(50, 150) / 100f))),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                var j = 0
-                while (j < cells.size) {
-                    Row(Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (k in 0 until cols) {
-                            val c = cells.getOrNull(j + k)
-                            Box(Modifier.weight(1f)
-                                    .then(if (c != null) {
-                                        rememberMwItemEnter(j + k, spec.motion, rowPlayed,
-                                                spec.theme.motionScale)
-                                    } else {
-                                        Modifier
-                                    })) {
-                                if (c != null) {
-                                    MwToolTile(c, onCell, onAsk, motion = spec.motion)
+            rowChunks.forEachIndexed { ci, chunkRows ->
+                if (ci > 0) Spacer(Modifier.height(8.dp))
+                MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
+                        quality = MwGlassQuality.FULL, radius = spec.radius) {
+                    Column(Modifier.fillMaxWidth()) {
+                        if (ci == 0 && MwTokens.showPanelHeader) {
+                            MwPanelHeader(block.title ?: "", null, null, null, spec.accent)
+                        }
+                        Column(Modifier.fillMaxWidth()
+                                .padding(horizontal = (MwTokens.panelPad - 4.dp).coerceAtLeast(4.dp),
+                                        vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            chunkRows.forEachIndexed { ri, rowCells ->
+                                val baseIdx = ci * 4 * cols + ri * cols
+                                Row(Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (k in 0 until cols) {
+                                        val c = rowCells.getOrNull(k)
+                                        Box(Modifier.weight(1f)
+                                                .then(if (c != null) {
+                                                    rememberMwItemEnter(baseIdx + k, spec.motion,
+                                                            rowPlayed, spec.theme.motionScale)
+                                                } else {
+                                                    Modifier
+                                                })) {
+                                            if (c != null) {
+                                                MwToolTile(c, onCell, onAsk, motion = spec.motion)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    j += cols
                 }
             }
-        } else {
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    .animateContentSize(spring(dampingRatio = MwTokens.enterDamping.coerceIn(0.6f, 1f),
-                            stiffness = 320f / (spec.theme.motionScale.coerceIn(50, 150) / 100f)))) {
-                for (j in cells.indices) {
-                    val cell = cells[j]
-                    if (j > 0 && style != "compact") {
-                        MwDivider(inset = MwTokens.dividerInset)
-                    }
-                    Box(Modifier.then(rememberMwItemEnter(j, spec.motion, rowPlayed,
-                            spec.theme.motionScale))) {
-                        MwToolRow(cell, onCell, onAsk,
-                                dense = style == "compact", motion = spec.motion)
+        }
+    } else {
+        val chunks = cells.chunked(chunkSize)
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            chunks.forEachIndexed { ci, chunk ->
+                if (ci > 0) Spacer(Modifier.height(8.dp))
+                MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
+                        quality = MwGlassQuality.FULL, radius = spec.radius) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        if (ci == 0 && MwTokens.showPanelHeader) {
+                            MwPanelHeader(block.title ?: "", null, null, null, spec.accent)
+                        }
+                        for (k in chunk.indices) {
+                            val j = ci * chunkSize + k
+                            val cell = chunk[k]
+                            if (k > 0 && style != "compact") {
+                                MwDivider(inset = MwTokens.dividerInset)
+                            }
+                            Box(Modifier.then(rememberMwItemEnter(j, spec.motion, rowPlayed,
+                                    spec.theme.motionScale))) {
+                                MwToolRow(cell, onCell, onAsk,
+                                        dense = style == "compact", motion = spec.motion)
+                            }
+                        }
                     }
                 }
             }
         }
-    }
     }
     if (collapsed) {
         Spacer(Modifier.height(8.dp))
@@ -1693,11 +1794,14 @@ internal fun MwPanelHeader(
         trailing: String? = null,
         onTrailing: (() -> Unit)? = null,
         accent: Color = MwTokens.accentDefault,
+        /** 新春态：标题行右侧加一枚朱红方印（只在首页头部那一个面板传 true）。 */
+        seal: Boolean = false,
 ) {
     // show_panel_header 关掉后卡片直接从第一行开始。
     if (!MwTokens.showPanelHeader) {
         return
     }
+    val festival = MwFestival.active
     Row(Modifier.fillMaxWidth().padding(
             start = MwTokens.panelPad, end = 10.dp, top = 12.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -1708,6 +1812,20 @@ internal fun MwPanelHeader(
                     .background(accent, RoundedRectangle(2.dp)))
         }
         Spacer(Modifier.width(8.dp))
+        // 新春态：面板标题右侧挂一枚极小的回纹折角，给面板一个"线装书"的落款感
+        if (festival) {
+            NewYearCorner(Modifier.size(10.dp), corner = 5.dp, alpha = 0.45f)
+            Spacer(Modifier.width(6.dp))
+        }
+        if (seal && festival) {
+            if (newYearSpring) {
+                // 春节：斗方「福」（菱形朱红金边）
+                SpringFu(Modifier.size(22.dp), size = 22.dp)
+            } else {
+                NewYearSeal(Modifier.size(20.dp), size = 20.dp)
+            }
+            Spacer(Modifier.width(8.dp))
+        }
         Column(Modifier.weight(1f)) {
             BasicText(title, style = MwType.title.copy(fontSize = 15.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2051,6 +2169,45 @@ internal fun textShadow(): TextShadow = if (MwTokens.isDark) {
 /** 浅色模式背板：柔和天光渐变 + 三团低饱和淡彩光斑 + 轻薄景色纹理，让液态玻璃透镜产生真实折射。 */
 @Composable
 internal fun MwLightSceneBackdrop(spec: MwTokens.Spec, photoVer: Long, context: Context) {
+    // 新春态：浅色背景换成「宣纸 + 朱砂 / 鎏金暖晕」，不再铺冷蓝天光与三团蓝紫青
+    if (spec.festival) {
+        val cinnabar = Color(com.mineways.newyear.FestivalTheme.accent(false))
+        val gilt = Color(com.mineways.newyear.FestivalTheme.gilt(false))
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                    Color(0xFFF6F1E7),
+                    Color(0xFFFBF7EF),
+                    Color(0xFFF2EBDD)))))
+            Box(Modifier.fillMaxSize().drawBehind {
+                drawCircle(
+                        brush = Brush.radialGradient(
+                                listOf(cinnabar.copy(alpha = 0.10f), Color.Transparent),
+                                center = Offset(size.width * 0.14f, size.height * 0.10f),
+                                radius = size.width * 0.74f),
+                        center = Offset(size.width * 0.14f, size.height * 0.10f),
+                        radius = size.width * 0.74f)
+                drawCircle(
+                        brush = Brush.radialGradient(
+                                listOf(gilt.copy(alpha = 0.13f), Color.Transparent),
+                                center = Offset(size.width * 0.88f, size.height * 0.34f),
+                                radius = size.width * 0.68f),
+                        center = Offset(size.width * 0.88f, size.height * 0.34f),
+                        radius = size.width * 0.68f)
+                drawCircle(
+                        brush = Brush.radialGradient(
+                                listOf(cinnabar.copy(alpha = 0.07f), Color.Transparent),
+                                center = Offset(size.width * 0.30f, size.height * 0.88f),
+                                radius = size.width * 0.72f),
+                        center = Offset(size.width * 0.30f, size.height * 0.88f),
+                        radius = size.width * 0.72f)
+            })
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                    Color(0xFFF8F3E9).copy(alpha = 0.34f),
+                    Color(0xFFFCF8F0).copy(alpha = 0.18f),
+                    Color(0xFFF1E9D9).copy(alpha = 0.38f)))))
+        }
+        return
+    }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
                 Color(0xFFDDE9FA),
@@ -2431,7 +2588,15 @@ fun MwGlassPanel(
                 onDrawSurface = surface,
         )
     }
-    Box(m.then(click), content = content)
+    Box(m.then(click)) {
+        content()
+        // 新春态：面板上沿一道 1dp 鎏金饰线（中央小云头 + 两端回纹收口）。
+        // 只做「上沿」不做整圈边框 —— 整圈会像红框发票；饰线不拦触摸。
+        if (spec.festival && radius < 100.dp && newYearMotifOn) {
+            NewYearPanelTrim(Modifier.fillMaxWidth(), shapeRadius = radius,
+                    alpha = if (dark) 0.30f else 0.24f)
+        }
+    }
 }
 
 /**

@@ -293,10 +293,16 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
                 }
             }
+            item(key = "slot-about-top") {
+                PluginSlotList(host, spec, "about", "about.top")
+            }
             // 最底部：已接入的联盟 / 官方标准声明（图标为官方原始素材，不是自绘）
             item(key = "about-standard") {
                 Spacer(Modifier.height(4.dp))
                 MwStandardBadge(spec, tier, sceneBd, context)
+            }
+            item(key = "slot-about-footer") {
+                PluginSlotList(host, spec, "about", "about.footer")
             }
         }
         }

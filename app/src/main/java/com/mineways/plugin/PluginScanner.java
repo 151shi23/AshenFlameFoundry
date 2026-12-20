@@ -46,9 +46,12 @@ public final class PluginScanner {
             "PackageManager.getPackageInfo",
             // 宿主核心
             "MagicLoaderActivity",
+            "KgmCore",
+            "KgmStreamServer",
             "NeteaseDecryptor",
             "NeteaseSaveExporter",
             "NeteaseWorldScanner",
+            "KugouSsa",
             // 危险反射 / 二次加载
             "java/lang/Runtime",
             "java.lang.Runtime",

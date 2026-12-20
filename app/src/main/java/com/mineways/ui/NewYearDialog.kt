@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -161,7 +163,11 @@ object NewYearDialog {
 @Composable
 private fun DialogContent(onClose: () -> Unit, onReport: () -> Unit) {
     val context = LocalContext.current
-    val accent = Color(com.mineways.newyear.FestivalTheme.accent())
+    val accent = Color(com.mineways.newyear.FestivalTheme.accent(true))
+    val giltHi = Color(com.mineways.newyear.FestivalTheme.giltHi())
+    val gilt = Color(com.mineways.newyear.FestivalTheme.gilt(true))
+    val cardTop = Color(0xF2160F10)
+    val cardBottom = Color(0xF20A0809)
     val title = remember { runCatching { NewYearGreeting.title(context) }.getOrDefault("新年快乐") }
     val body = remember {
         runCatching { NewYearGreeting.text(context) }
@@ -197,29 +203,55 @@ private fun DialogContent(onClose: () -> Unit, onReport: () -> Unit) {
                             indication = null) { onClose() },
             contentAlignment = Alignment.Center) {
 
-        Column(
+        // 弹窗背后：春节走「灯会」版暖幕 + 成串灯笼，元旦走左右两盏宫灯
+        if (newYearSpring) {
+            SpringVeil(0, true, Modifier.fillMaxSize())
+            SpringTopTrim(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(10.dp),
+                    alpha = 0.5f)
+            SpringLanternString(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(126.dp)
+                            .padding(top = 8.dp),
+                    count = 5, maxD = 38.dp, sway = true, alpha = 0.95f)
+        } else {
+            NewYearWarmVeil(0, true, Modifier.fillMaxSize())
+            NewYearLanterns(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(120.dp)
+                            .padding(top = 10.dp),
+                    diameter = 40.dp, sway = true, alpha = 0.95f)
+        }
+
+        Box(
                 modifier = Modifier
                         .fillMaxWidth(0.86f)
                         .graphicsLayer(alpha = enter.value, translationY = (1f - enter.value) * 28f)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Brush.verticalGradient(listOf(
-                                Color(0xF20B1424),
-                                Color(0xF205070C))))
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Brush.verticalGradient(listOf(cardTop, cardBottom)))
                         .border(
                                 width = 1.dp,
-                                color = accent.copy(alpha = 0.26f),
-                                shape = RoundedCornerShape(28.dp))
+                                color = gilt.copy(alpha = 0.42f),
+                                shape = RoundedCornerShape(24.dp))
                         // 卡片自己吃掉点击，避免点正文就关掉
                         .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null) { }
-                        .padding(22.dp),
+                        .padding(22.dp)) {
+        // 四角回纹角标（压在卡片内沿，金线 0.34）
+        NewYearCorner(Modifier.matchParentSize().padding(6.dp), corner = 12.dp, alpha = 0.34f)
+        Column(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally) {
 
+            // 落款：春节挂斗方「福」，元旦用「春」字方印
+            if (newYearSpring) {
+                SpringFu(Modifier.size(34.dp), size = 34.dp)
+            } else {
+                NewYearSeal(Modifier.size(30.dp), size = 30.dp)
+            }
+            Spacer(Modifier.height(14.dp))
             if (remain > 0) {
                 Text(
                         text = formatRemain(remain),
-                        color = accent,
+                        color = giltHi,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 42.sp,
                         fontWeight = FontWeight.Light,
@@ -227,14 +259,16 @@ private fun DialogContent(onClose: () -> Unit, onReport: () -> Unit) {
             } else {
                 Text(
                         text = years.toString(),
-                        color = accent,
+                        color = giltHi,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 46.sp,
                         fontWeight = FontWeight.Light,
                         letterSpacing = 6.sp)
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.width(40.dp).height(1.dp).background(gilt.copy(alpha = 0.55f)))
+            Spacer(Modifier.height(12.dp))
             Text(
                     text = title,
                     color = Color.White,
@@ -269,7 +303,7 @@ private fun DialogContent(onClose: () -> Unit, onReport: () -> Unit) {
                             .fillMaxWidth()
                             .height(20.dp)
                             .background(Brush.verticalGradient(listOf(
-                                    Color(0x0005070C), Color(0xF205070C)))))
+                                    Color(0x000A0809), cardBottom))))
                 }
             }
             Spacer(Modifier.height(22.dp))
@@ -289,6 +323,7 @@ private fun DialogContent(onClose: () -> Unit, onReport: () -> Unit) {
                         onClick = onReport)
             }
         }
+        }
     }
 }
 
@@ -300,22 +335,25 @@ private fun DialogButton(
         modifier: Modifier = Modifier,
         onClick: () -> Unit,
 ) {
+    // 主按钮：朱砂实底 + 白字（onColorFor 按亮度选黑/白，朱砂亮度过阈值会用白字）
+    // 次按钮：透明底 + 鎏金细线描边，文字用墨色
+    val gilt = Color(com.mineways.newyear.FestivalTheme.gilt(true))
     Box(
             modifier = modifier
                     .height(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(
-                            if (primary) accent else Color.White.copy(alpha = 0.06f))
+                            if (primary) accent else Color.Transparent)
                     .border(
                             width = 1.dp,
                             color = if (primary) Color.Transparent
-                            else Color.White.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(14.dp))
+                            else gilt.copy(alpha = 0.42f),
+                            shape = RoundedCornerShape(12.dp))
                     .clickable { onClick() },
             contentAlignment = Alignment.Center) {
         Text(
                 text = text,
-                color = if (primary) Color.Black else Color.White.copy(alpha = 0.86f),
+                color = if (primary) MwTokens.onColorFor(accent) else Color.White.copy(alpha = 0.86f),
                 fontSize = 14.sp,
                 fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1)

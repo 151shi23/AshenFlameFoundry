@@ -1,5 +1,6 @@
 package com.mineways.ui.skin
 
+import com.mineways.ui.PluginSlotRaw
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -392,16 +393,19 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("当前生效", color = LocalSkinInk.current.copy(alpha = 0.52f), fontSize = 10.5.sp)
-                    // 这两块是「实际渲染用的」颜色，不是用户正在编辑的颜色 ——
-                    // 节日期间 accent/accent2 被接管，得让人一眼看到最终效果。
+                    // 这三块是「实际渲染用的」颜色：朱砂 / 鎏金 / 玄黑或宣纸底
+                    val darkNow = !com.mineways.ui.skin.MwSkin.isLightActive(act)
                     for (c in listOf(
-                            com.mineways.newyear.FestivalTheme.accent(),
-                            com.mineways.newyear.FestivalTheme.accent2())) {
+                            com.mineways.newyear.FestivalTheme.accent(darkNow),
+                            com.mineways.newyear.FestivalTheme.gilt(darkNow),
+                            com.mineways.newyear.FestivalTheme.bg(darkNow))) {
                         Box(Modifier.size(16.dp).clip(RoundedCornerShape(8.dp))
                                 .background(Color(c))
                                 .border(1.dp, line, RoundedCornerShape(8.dp)))
                     }
-                    Text("新年强调色 → 渐变二色", color = sub, fontSize = 10.5.sp)
+                    Text(if (com.mineways.newyear.FestivalTheme.blueStyle())
+                        "旧版蓝 · 主题回退中" else "朱砂 · 鎏金 · 底",
+                            color = sub, fontSize = 10.5.sp)
                 }
             }
         }
@@ -1197,63 +1201,14 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                 reset = { theme = theme.copy(pressScale = fac.pressScale) }) {
             theme = theme.copy(pressScale = it.toInt())
         }
-        SwitchRow("节日落雪", theme.snowOn,
+        // 新春「落梅」：取代旧版物理雪堆（雪堆已移除）。这里只留总开关；
+        // 粒数走云控 newyear_theme_petal（0~24），主题页不再重复放滑块。
+        SwitchRow("节日落梅", theme.snowOn,
                 reset = { theme = theme.copy(snowOn = fac.snowOn) }) {
             theme = theme.copy(snowOn = it)
         }
-        // 落雪的物理参数：只在开雪时出现，否则六个滑块全是死的。
         if (theme.snowOn) {
-            SliderRow("雪量 ${theme.snowDensity}%", theme.snowDensity.toFloat(), 0f, 200f,
-                    reset = { theme = theme.copy(snowDensity = fac.snowDensity) }) {
-                theme = theme.copy(snowDensity = it.toInt())
-            }
-            SliderRow("风力 ${theme.snowWind}%", theme.snowWind.toFloat(), 0f, 100f,
-                    reset = { theme = theme.copy(snowWind = fac.snowWind) }) {
-                theme = theme.copy(snowWind = it.toInt())
-            }
-            SliderRow("雪花泛光 ${theme.snowBloom}%",
-                    theme.snowBloom.toFloat(), 0f, 150f,
-                    reset = { theme = theme.copy(snowBloom = fac.snowBloom) }) {
-                theme = theme.copy(snowBloom = it.toInt())
-            }
-            SliderRow("物理强度 ${theme.snowPhysics}%",
-                    theme.snowPhysics.toFloat(), 0f, 200f,
-                    reset = { theme = theme.copy(snowPhysics = fac.snowPhysics) }) {
-                theme = theme.copy(snowPhysics = it.toInt())
-            }
-            SwitchRow("积雪堆积", theme.snowPile,
-                    reset = { theme = theme.copy(snowPile = fac.snowPile) }) {
-                theme = theme.copy(snowPile = it)
-            }
-            SwitchRow("随机阵风", theme.snowGust,
-                    reset = { theme = theme.copy(snowGust = fac.snowGust) }) {
-                theme = theme.copy(snowGust = it)
-            }
-            SwitchRow("卡片也接雪", theme.snowCoverCards,
-                    reset = { theme = theme.copy(snowCoverCards = fac.snowCoverCards) }) {
-                theme = theme.copy(snowCoverCards = it)
-            }
-            SliderRow("雪檐长度 ${theme.snowEave}%",
-                    theme.snowEave.toFloat(), 0f, 200f,
-                    reset = { theme = theme.copy(snowEave = fac.snowEave) }) {
-                theme = theme.copy(snowEave = it.toInt())
-            }
-            SliderRow("雪面闪光 ${theme.snowSparkle}%",
-                    theme.snowSparkle.toFloat(), 0f, 200f,
-                    reset = { theme = theme.copy(snowSparkle = fac.snowSparkle) }) {
-                theme = theme.copy(snowSparkle = it.toInt())
-            }
-            SliderRow("融化速度 ${theme.snowMelt}%",
-                    theme.snowMelt.toFloat(), 0f, 200f,
-                    reset = { theme = theme.copy(snowMelt = fac.snowMelt) }) {
-                theme = theme.copy(snowMelt = it.toInt())
-            }
-            SliderRow("雪堆不透明 ${theme.snowPileAlpha}%",
-                    theme.snowPileAlpha.toFloat(), 60f, 100f,
-                    reset = { theme = theme.copy(snowPileAlpha = fac.snowPileAlpha) }) {
-                theme = theme.copy(snowPileAlpha = it.toInt())
-            }
-            Text("物理强度控制落雪冲击凹陷、表面波纹、溅射与雪崩；雪堆不透明调到 90 左右能让玻璃边缘高光透出来。",
+            Text("新春主题下为 ≤24 粒落梅 / 金屑，只在背景层、不盖文字；旧版雪堆与物理参数已移除。",
                     color = LocalSkinInk.current.copy(alpha = 0.42f), fontSize = 10.5.sp,
                     modifier = Modifier.padding(top = 6.dp))
         }
@@ -2095,6 +2050,7 @@ private fun PluginSettingsSection(act: Activity, fg: Color, sub: Color, line: Co
         com.mineways.plugin.PluginExt.entries(act, "slot:settings.extra")
     }
     Label("插件设置", sub)
+    PluginSlotRaw(com.mineways.ui.MwTokens.spec(act), "settings", "settings.top")
     for (it in plugItems) {
         val owner = if (it.pluginName.isNotEmpty() && it.pluginName != it.pluginId)
             it.title + "  ·  " + it.pluginName else it.title

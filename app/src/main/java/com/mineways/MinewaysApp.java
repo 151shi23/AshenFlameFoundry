@@ -43,6 +43,39 @@ import java.io.Writer;
  */
 public class MinewaysApp extends Application {
 
+    // ── 插件「识别当前功能并看教程」用：记录最后停留的功能页与前后台状态 ─────────
+    /** 最后 resume 的 Activity 简单类名（如 ExportActivity）。 */
+    public static volatile String lastActivity = "";
+    /** 主进程是否有 Activity 处于 resumed（前台）。 */
+    public static volatile boolean foreground = false;
+    /** 状态写入时间（毫秒），用于判断是否为「刚离开」的有效状态。 */
+    public static volatile long lastActivityAt = 0L;
+    private static final String PROBE_PREFS = "aff_probe_state";
+    private static final String K_LAST_ACTIVITY = "last_activity";
+    private static final String K_LAST_AT = "last_at";
+
+    /** 供插件桥读取：当前功能页状态（进程存活即 true，last 为最后停留页）。 */
+    public static String probeState(android.content.Context c) {
+        String last = lastActivity;
+        long at = lastActivityAt;
+        if (last.isEmpty() && c != null) {
+            android.content.SharedPreferences sp =
+                    c.getSharedPreferences(PROBE_PREFS, MODE_PRIVATE);
+            last = sp.getString(K_LAST_ACTIVITY, "");
+            at = sp.getLong(K_LAST_AT, 0L);
+        }
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            o.put("alive", true);            // 能调到这里说明进程活着
+            o.put("foreground", foreground);
+            o.put("lastActivity", last == null ? "" : last);
+            o.put("lastAt", at);
+            o.put("fresh", at > 0 && System.currentTimeMillis() - at < 30L * 60L * 1000L);
+        } catch (Throwable ignored) {
+        }
+        return o.toString();
+    }
+
     /**
      * 是否游戏进程（:game）。
      *
@@ -255,6 +288,19 @@ public class MinewaysApp extends Application {
         registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
             @Override
             public void onActivityResumed(android.app.Activity activity) {
+                // 插件「识别当前功能」状态：记录最后停留页与前后台
+                try {
+                    // 记全类名：不同包可能有同名 Activity（如 com.mineways.MainActivity 与
+                    // com.mineimator.app.MainActivity），simpleName 会误判。插件侧兼容取最后一段。
+                    String name = activity.getClass().getName();
+                    lastActivity = name;
+                    lastActivityAt = System.currentTimeMillis();
+                    foreground = true;
+                    getSharedPreferences(PROBE_PREFS, MODE_PRIVATE).edit()
+                            .putString(K_LAST_ACTIVITY, name)
+                            .putLong(K_LAST_AT, lastActivityAt).apply();
+                } catch (Throwable ignored) {
+                }
                 /*
                  * 任何入口（更新门槛页/云控页/首页/工具页）第一次回到前台时，
                  * 把上一轮没看过的错误日志弹出来并自动复制 —— 不依赖具体哪个 Activity。
@@ -295,6 +341,7 @@ public class MinewaysApp extends Application {
 
             @Override
             public void onActivityPaused(android.app.Activity activity) {
+                foreground = false;
             }
 
             @Override
@@ -319,6 +366,8 @@ public class MinewaysApp extends Application {
                 Thread.getDefaultUncaughtExceptionHandler();
 
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
+            // 0) 插件崩溃钩子：先给插件一次记录 / 上报的机会（异步、尽力而为，不阻断原流程）
+            try { com.mineways.plugin.PluginHooks.crash(this, throwable, thread); } catch (Throwable ignored) {}
             // 0) 落盘：闪退后用户还能在应用里看到堆栈（剪贴板会被别的东西覆盖）
             writeCrashToFile(throwable, thread);
 

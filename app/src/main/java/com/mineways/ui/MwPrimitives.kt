@@ -327,8 +327,15 @@ fun MwDivider(inset: Dp = 52.dp, modifier: Modifier = Modifier) {
         })
         return
     }
+    // 新春态：分隔线换成鎏金细线（只换色，不加装饰；祥云线只在空态 / 头部用）
+    val lineColor = if (com.mineways.newyear.FestivalTheme.active() &&
+            com.mineways.newyear.FestivalTheme.motifOn()) {
+        Color(com.mineways.newyear.FestivalTheme.gilt(MwTokens.isDark)).copy(alpha = 0.22f)
+    } else {
+        MwTokens.hairline
+    }
     Box(modifier.fillMaxWidth().height(1.dp).padding(start = inset)
-            .background(MwTokens.hairline))
+            .background(lineColor))
 }
 
 /** 一行小灰字说明。 */

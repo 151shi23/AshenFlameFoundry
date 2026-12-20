@@ -158,8 +158,8 @@ public final class LoginDialog {
             return;
         }
         if (LoginPolicy.KUGOU.equals(scope)) {
-            // 该通道已从本仓库移除
-            toast(a, "手机验证码通道未包含在此版本中");
+            // 酷狗档：手机号 + 短信验证码，拿的是真实酷狗登录态（不走 OAuth）
+            PhoneLoginDialog.show(a, account -> close(cb, a));
             return;
         }
         if (!SocialLogin.available(scope)) {

@@ -121,7 +121,13 @@ public final class MwViews {
         return onColor(S.accent);
     }
 
-    public static int bg(Context c) { return isDark(c) ? 0xFF07080D : BG_LIGHT; }
+    public static int bg(Context c) {
+        boolean dark = isDark(c);
+        if (com.mineways.newyear.FestivalTheme.active()) {
+            return com.mineways.newyear.FestivalTheme.bg(dark);
+        }
+        return dark ? 0xFF07080D : BG_LIGHT;
+    }
     public static int surface(Context c) { return isDark(c) ? SURFACE : SURFACE_LIGHT; }
     public static int surfaceHigh(Context c) { return isDark(c) ? SURFACE_HIGH : SURFACE_HIGH_LIGHT; }
     public static int text(Context c) { return isDark(c) ? TEXT : TEXT_LIGHT; }
@@ -180,7 +186,7 @@ public final class MwViews {
         if (accentRaw != null && accentRaw.trim().length() > 0) {
             S.accent = parseColor(accentRaw, dark ? ACCENT : ACCENT_LIGHT);
         } else if (com.mineways.newyear.FestivalTheme.active()) {
-            S.accent = com.mineways.newyear.FestivalTheme.accent();
+            S.accent = com.mineways.newyear.FestivalTheme.accent(dark);
         } else {
             S.accent = com.mineways.ui.skin.MwSkin.accent(ctx);
         }
@@ -600,8 +606,14 @@ public final class MwViews {
         gd.setCornerRadius(dp(c, fix(radiusDp)));
         if (gradient) {
             gd.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-            int to = st.dark ? GRAD_TO : GRAD_TO_LIGHT;
-            gd.setColors(new int[]{st.accent, blend(st.accent, to, 0.55f)});
+            if (com.mineways.newyear.FestivalTheme.active()) {
+                // 朱砂态：朱砂 → 鎏金（金只占末端，才能是"点缀"而不是红金渐变）
+                int gilt = com.mineways.newyear.FestivalTheme.gilt(st.dark);
+                gd.setColors(new int[]{st.accent, blend(st.accent, gilt, 0.38f)});
+            } else {
+                int to = st.dark ? GRAD_TO : GRAD_TO_LIGHT;
+                gd.setColors(new int[]{st.accent, blend(st.accent, to, 0.55f)});
+            }
         } else {
             gd.setColor(st.accent);
         }

@@ -68,6 +68,7 @@ public final class PluginUi {
     private static final Map<String, String> ALIAS = new HashMap<>();
 
     static {
+        ALIAS.put("local-player", "LocalPlayerActivity");
         ALIAS.put("music", "MusicActivity");
         ALIAS.put("plaza", "PlazaActivity");
         ALIAS.put("plugin-center", "PluginCenterActivity");
@@ -242,6 +243,11 @@ public final class PluginUi {
             if (!PluginManager.systemOn()) {
                 return null;
             }
+            // SVG / 包内图片 / 外部 URL / 主题包 icons：统一由 PluginIcons 解析并落成 PNG 路径
+            String png = PluginIcons.pngPathFor(c, title);
+            if (png != null && !png.isEmpty()) {
+                return png;
+            }
             PluginManager mgr = PluginManager.get(c);
             for (PluginPackage p : mgr.enabledList()) {
                 if (p == null || p.manifest == null || p.manifest.contributes == null) {
@@ -277,6 +283,13 @@ public final class PluginUi {
         try {
             if (!PluginManager.systemOn()) {
                 return null;
+            }
+            // 先走 PluginIcons（SVG / 包内图片 / 外部 URL / 主题包 icons）
+            android.graphics.Bitmap pb = PluginIcons.bitmapFor(c, title);
+            if (pb != null) {
+                Drawable d = new BitmapDrawable(c.getResources(), pb);
+                IconCache.put(title, d);
+                return d;
             }
             PluginManager mgr = PluginManager.get(c);
             for (PluginPackage p : mgr.enabledList()) {
@@ -356,6 +369,14 @@ public final class PluginUi {
         walk(root, find, set, icon, rule, 0);
     }
 
+    /** 从匹配控件向上找最近的可改序父容器（跳过 ScrollView 这类单子容器）。 */
+    private static ViewGroup movableParent(View v) {
+        if (v == null) return null;
+        android.view.ViewParent p = v.getParent();
+        if (p instanceof ViewGroup) return (ViewGroup) p;
+        return null;
+    }
+
     private static void walk(View v, JSONObject find, JSONObject set, String icon,
                              JSONObject rule, int depth) {
         if (depth > 60) {
@@ -373,6 +394,43 @@ public final class PluginUi {
                 }
             }
             applyAddRule(v, rule.opt("add"), rule.optString("__plugin"));
+            // remove：把命中的控件从父容器摘掉
+            if (rule.optBoolean("remove", false)) {
+                try {
+                    ViewGroup p = movableParent(v);
+                    if (p != null) p.removeView(v);
+                } catch (Throwable ignored) {
+                }
+                return;
+            }
+            // replace：用新控件替换命中的控件（字段同 add）
+            JSONObject rep = rule.optJSONObject("replace");
+            if (rep != null) {
+                try {
+                    ViewGroup p = movableParent(v);
+                    if (p != null) {
+                        int idx = p.indexOfChild(v);
+                        TextView nv = buildInserted(v.getContext(), rep, rule.optString("__plugin"));
+                        if (nv != null) {
+                            ViewGroup.LayoutParams lp = v.getLayoutParams();
+                            p.removeViewAt(idx);
+                            p.addView(nv, idx, lp != null ? lp : new ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+                return;
+            }
+            // move：up / down / first / last / before:<text> / after:<text>
+            String mv = rule.optString("move", "").trim();
+            if (!mv.isEmpty()) {
+                try {
+                    ViewGroup p = movableParent(v);
+                    if (p != null) moveView(p, v, mv);
+                } catch (Throwable ignored) {
+                }
+            }
         }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
@@ -488,6 +546,76 @@ public final class PluginUi {
             } else {
                 parent.addView(tv);
             }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 构造一个可插入的新控件（add / replace 共用）。 */
+    private static TextView buildInserted(Context c, JSONObject add, String pluginId) {
+        try {
+            String tag = "aff_add:" + (pluginId == null ? "" : pluginId) + ":"
+                    + Integer.toHexString(add.toString().hashCode());
+            TextView tv = new TextView(c);
+            tv.setTag(tag);
+            tv.setText(add.optString("text", "插件"));
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, (float) add.optDouble("textSize", 13));
+            tv.setTextColor(Color.parseColor(add.optString("textColor", "#2F6BFF")));
+            if (add.optBoolean("bold", false)) {
+                tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
+            }
+            int p = (int) dp(c, add.optDouble("padding", 10));
+            tv.setPadding(p, p, p, p);
+            if (add.has("bgColor") || add.has("corner")) {
+                GradientDrawable gd = new GradientDrawable();
+                gd.setCornerRadius(dp(c, add.optDouble("corner", 0)));
+                gd.setColor(add.has("bgColor")
+                        ? Color.parseColor(add.optString("bgColor"))
+                        : Color.parseColor("#142F6BFF"));
+                tv.setBackground(gd);
+            }
+            if (add.has("click")) {
+                bindClick(tv, add.optString("click", ""));
+            }
+            return tv;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** 在同级容器里移动控件：up / down / first / last / before:<text> / after:<text>。 */
+    private static void moveView(ViewGroup p, View v, String how) {
+        try {
+            int n = p.getChildCount();
+            int cur = p.indexOfChild(v);
+            if (cur < 0 || n <= 1) return;
+            String h = how.toLowerCase(java.util.Locale.ROOT);
+            int target = cur;
+            if ("up".equals(h)) target = Math.max(0, cur - 1);
+            else if ("down".equals(h)) target = Math.min(n - 1, cur + 1);
+            else if ("first".equals(h) || "top".equals(h)) target = 0;
+            else if ("last".equals(h) || "bottom".equals(h)) target = n - 1;
+            else if (h.startsWith("before:") || h.startsWith("after:")) {
+                boolean after = h.startsWith("after:");
+                String needle = how.substring(h.indexOf(':') + 1);
+                int found = -1;
+                for (int i = 0; i < n; i++) {
+                    View c = p.getChildAt(i);
+                    if (c == v) continue;
+                    if (c instanceof TextView && ((TextView) c).getText() != null
+                            && ((TextView) c).getText().toString().contains(needle)) {
+                        found = i;
+                        break;
+                    }
+                }
+                if (found < 0) return;
+                target = after ? Math.min(n - 1, found + (cur < found ? 0 : 1)) : Math.max(0, found - (cur < found ? 1 : 0));
+                if (cur < found) target = after ? found : found - 1;
+                else target = after ? found + 1 : found;
+            }
+            if (target == cur) return;
+            p.removeViewAt(cur);
+            int insertAt = Math.max(0, Math.min(p.getChildCount(), target));
+            p.addView(v, insertAt);
         } catch (Throwable ignored) {
         }
     }
@@ -619,7 +747,9 @@ public final class PluginUi {
     private static Drawable drawableForPlugin(Context c, String pluginId, String rel) {
         try {
             PluginPackage pkg = PluginManager.get(c).find(pluginId);
-            Bitmap bmp = bitmap(c, pkg, rel);
+            // SVG / 图片 / URL 统一走 PluginIcons（按强调色着色），位图兜底老路径
+            Bitmap bmp = PluginIcons.loadSpec(c, PluginManager.get(c), pkg, rel);
+            if (bmp == null) bmp = bitmap(c, pkg, rel);
             return bmp == null ? null : new BitmapDrawable(c.getResources(), bmp);
         } catch (Throwable ignored) {
             return null;
