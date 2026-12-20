@@ -67,6 +67,14 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private int DIM2 = 0x5CFFFFFF;
     private int ACCENT = 0xFFFFFFFF;
 
+    /** 统计写盘专用单线程：点击跳转不等账本 JSON 读写。 */
+    private static final java.util.concurrent.ExecutorService USAGE_IO =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "mw-usage");
+                t.setDaemon(true);
+                return t;
+            });
+
     /**
      * 档位常量只有 {@code FeatureGate} 那一份。这里以前另写了一套 {@code 1=白名单、2=限制}，
      * 与门面的 {@code 1=限制、2=白名单} 正好相反 —— 云端每改一次档位都会落到错误的页签上。
@@ -524,7 +532,16 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         } catch (Throwable ignored) {
         }
         // 创作账本：回到首页 = 上一个功能页停留结束，结算时长（必须在 recreate 早退分支之前）
-        try { com.mineways.stats.FeatureUsage.closed(this); } catch (Throwable ignored) {}
+        // 与 opened 同一条后台单线程，FIFO 保序；不阻塞主线程
+        try {
+            final android.content.Context appCtx = getApplicationContext();
+            USAGE_IO.execute(() -> {
+                try {
+                    com.mineways.stats.FeatureUsage.closed(appCtx);
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {}
         // 桌面图标 + 新年主题：跨过窗口边界或云控改过配置后，进一次 App 就切到位
         //（幂等，没变就零开销；变了才通知界面重组）
         try {
@@ -2668,9 +2685,22 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             }
             // 创作账本：功能打开事件（新旧首页、搜索、云控条目都汇合到这里）
             // feature 用出厂稳定标识，云端改名也不会让历史统计断档
+            // 放到后台单线程写：CreationLedger 每次点击要读+写整份 JSON（最多 2000 条），
+            // 放主线程会拖慢点击响应；统计失败也不影响打开流程。
             String fid = tool.feature != null && !tool.feature.isEmpty()
                     ? tool.feature : tool.key;
-            com.mineways.stats.FeatureUsage.opened(this, fid, tool.title);
+            final String usageFid = fid;
+            final String usageTitle = tool.title;
+            final android.content.Context appCtx = getApplicationContext();
+            try {
+                USAGE_IO.execute(() -> {
+                    try {
+                        com.mineways.stats.FeatureUsage.opened(appCtx, usageFid, usageTitle);
+                    } catch (Throwable ignored) {
+                    }
+                });
+            } catch (Throwable ignored) {
+            }
         } catch (ActivityNotFoundException e) {
             toast("打不开这个功能：" + tool.title);
         }

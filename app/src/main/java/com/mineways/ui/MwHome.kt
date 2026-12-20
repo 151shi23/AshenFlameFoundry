@@ -1010,6 +1010,38 @@ internal fun MwQuickPanel(
     }
 }
 
+/**
+ * 点击瞬间把共用转场代理挪到这张卡片的位置（见 MwSharedView.armSource）。
+ *
+ * 坐标在点击时从 LayoutCoordinates 现取，列表里不再为每行挂一个 AndroidView 代理：
+ * 那 50 多个原生 ImageView 才是首页滑动卡顿的大头；同时这里不做任何截图，
+ * 同步的 decor.draw 已经不在了（截图交给 start() 里的 PixelCopy 异步完成）。
+ */
+private fun armShared(
+        ctx: android.content.Context,
+        coords: androidx.compose.ui.layout.LayoutCoordinates?,
+        out: android.graphics.Rect,
+) {
+    if (coords == null || !coords.isAttached) {
+        return
+    }
+    var c: android.content.Context? = ctx
+    while (c is android.content.ContextWrapper && c !is android.app.Activity) {
+        c = c.baseContext
+    }
+    val act = c as? android.app.Activity ?: return
+    try {
+        val pos = coords.localToWindow(Offset.Zero)
+        val x = pos.x.toInt()
+        val y = pos.y.toInt()
+        out.set(x, y, x + coords.size.width, y + coords.size.height)
+        if (!out.isEmpty) {
+            com.mineways.ui.MwSharedView.armSource(act, out)
+        }
+    } catch (t: Throwable) {
+    }
+}
+
 /** 快捷格：白色图标 + 一层很薄的底托。不再用糖果色 —— 颜色交给背后的照片。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1018,12 +1050,12 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
     // 技能 InteractiveHighlight：按压 1+4dp/h 放大、tanh 跟手、方向性拉伸
     val scope = rememberCoroutineScope()
     val hl = remember(scope, motion) { if (motion) InteractiveHighlight(scope) else null }
-    // 快捷格也要有一镜到底：代理 View + 点击时记源
-    val entryProxy = remember { arrayOfNulls<android.view.View>(1) }
+    // 快捷格也要有一镜到底：只记布局坐标，点击时把共用代理挪过来挂源（不常驻原生 View）
+    val entryCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val entryRect = remember { android.graphics.Rect() }
     val entryCtx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.foundation.layout.Box(modifier) {
-    Column(Modifier.fillMaxWidth().heightIn(min = 82.dp)
+    Column(modifier.fillMaxWidth().heightIn(min = 82.dp)
+            .onGloballyPositioned { entryCoords[0] = it }
             .graphicsLayer {
                 val h = size.height.coerceAtLeast(1f)
                 val w = size.width.coerceAtLeast(1f)
@@ -1049,10 +1081,7 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
             }
             .combinedClickable(interactionSource = null, indication = null,
                     onClick = {
-                        val bmp = (entryCtx as? android.app.Activity)?.let {
-                            MwSharedView.prepareBitmap(it, entryRect)
-                        }
-                        MwSharedView.setSourceView(entryProxy[0], bmp)
+                        armShared(entryCtx, entryCoords[0], entryRect)
                         onClick()
                     }, onLongClick = onAsk)
             .then(if (hl != null) Modifier.then(hl.modifier).then(hl.gestureModifier) else Modifier)
@@ -1072,24 +1101,7 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
                 color = ink.copy(alpha = if (dark) 0.72f else 0.80f), textAlign = TextAlign.Center),
                 maxLines = MwTokens.quickLabelLines, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp))
-    }
-        androidx.compose.ui.viewinterop.AndroidView(
-                factory = { c ->
-                    android.widget.ImageView(c).apply {
-                        transitionName = MwSharedView.TRANSITION_NAME
-                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
-                        // 平时透明，点击瞬间由 setSourceView 塞入卡片截图并置 1
-                        alpha = 0f
-                        isClickable = false
-                        isFocusable = false
-                        entryProxy[0] = this
-                    }
-                },
-                modifier = Modifier.matchParentSize().onGloballyPositioned { coords ->
-                    val r = coords.boundsInWindow()
-                    entryRect.set(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
-                })
-    }
+}
 }
 
 @Composable
@@ -1359,14 +1371,13 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
             animationSpec = spring(dampingRatio = 0.80f, stiffness = 520f),
             label = "row_dim")
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    // 这张行的窗口坐标，点击时用来截 Bitmap 和算返回落点
+    // 这张行的布局坐标：点击时现取窗口矩形，把共用代理挪过来（不再每行挂一个 AndroidView）
+    val rowCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val rowRect = remember { android.graphics.Rect() }
-    // 原生共享元素需要一个真实 View；在 Compose 行上盖一层透明 FrameLayout 当代理
-    val proxy = remember { arrayOfNulls<android.view.View>(1) }
     val dark = MwTokens.isDark
     val ink = MwTokens.ink
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
-    Row(Modifier.fillMaxWidth().heightIn(min = if (dense) 50.dp else MwTokens.rowHeight.dp)
+    Row(Modifier.fillMaxWidth().onGloballyPositioned { rowCoords[0] = it }
+            .heightIn(min = if (dense) 50.dp else MwTokens.rowHeight.dp)
             // 按压回弹只作用于绘制层，不挤动相邻行
             .mwPressScale(pressed, motion)
             .background(androidx.compose.ui.graphics.lerp(
@@ -1374,12 +1385,8 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
                     ink.copy(alpha = MwTokens.cardPress * 0.7f), dim))
             .combinedClickable(interactionSource = src, indication = null,
                     onClick = {
-                        // 先截这张卡片，作为原生共享元素的源画面
-                        val bmp = (ctx as? android.app.Activity)?.let {
-                            MwSharedView.prepareBitmap(it, rowRect)
-                        }
-                        // 原生共享元素的源 View：显示这张卡片的截图，系统才看得见
-                        MwSharedView.setSourceView(proxy[0], bmp)
+                        // 只摆共用代理并登记源；截图由 start() 里的 PixelCopy 异步抓
+                        armShared(ctx, rowCoords[0], rowRect)
                         onCell(cell)
                     },
                     onLongClick = if (cell.item == null) null else {
@@ -1444,24 +1451,6 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
             IconVec(Icons.AutoMirrored.Rounded.ArrowForwardIos,
                     ink.copy(alpha = MwTokens.cardArrowAlpha), MwTokens.cardArrowSize)
         }
-    }
-        androidx.compose.ui.viewinterop.AndroidView(
-                factory = { c ->
-                    android.widget.ImageView(c).apply {
-                        transitionName = MwSharedView.TRANSITION_NAME
-                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
-                        // 平时透明，点击瞬间由 setSourceView 塞入卡片截图并置 1
-                        alpha = 0f
-                        isClickable = false
-                        isFocusable = false
-                        proxy[0] = this
-                    }
-                },
-                modifier = Modifier.matchParentSize().onGloballyPositioned { coords ->
-                    // 落点取代理（未缩放）的窗口坐标：按下的回弹缩放不影响截图与共享元素起点
-                    val r = coords.boundsInWindow()
-                    rowRect.set(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
-                })
     }
 }
 
@@ -1606,8 +1595,11 @@ internal fun rememberMwEnter(
     val alpha = remember(order) { Animatable(if (play) 0f else 1f) }
     val shift = remember(order) { Animatable(if (play && mode == "rise") 14f * k else 0f) }
     val zoom = remember(order) { Animatable(if (play && mode == "zoom") 1f - 0.04f * k else 1f) }
+    // 动画结束就撤掉 graphicsLayer：不播的、播完的区块不再常驻一层图层（减图层数=减合成开销）
+    var active by remember(order) { mutableStateOf(play) }
     LaunchedEffect(order) {
         if (!play) {
+            active = false
             return@LaunchedEffect
         }
         played.add(order)
@@ -1637,6 +1629,10 @@ internal fun rememberMwEnter(
                         stiffness = (if (bouncy) 260f else 320f) / k))
             }
         }
+        active = false
+    }
+    if (!active) {
+        return Modifier
     }
     return Modifier.graphicsLayer {
         this.alpha = alpha.value
@@ -1663,8 +1659,11 @@ internal fun rememberMwItemEnter(
     val k = scale.coerceIn(50, 150) / 100f
     val alpha = remember(key) { Animatable(if (play) 0f else 1f) }
     val shift = remember(key) { Animatable(if (play) 10f * k else 0f) }
+    // 播完即撤图层：长分组展开时几十行各带一层 graphicsLayer 是没必要的常驻合成开销
+    var active by remember(key) { mutableStateOf(play) }
     LaunchedEffect(key) {
         if (!play) {
+            active = false
             return@LaunchedEffect
         }
         played.add(key)
@@ -1680,6 +1679,10 @@ internal fun rememberMwItemEnter(
                         stiffness = 380f / k))
             }
         }
+        active = false
+    }
+    if (!active) {
+        return Modifier
     }
     return Modifier.graphicsLayer {
         this.alpha = alpha.value
@@ -2235,16 +2238,13 @@ private fun MwStoryBanner(
         1f
     }
 
-    val storyProxy = remember { arrayOfNulls<android.view.View>(1) }
+    val storyCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val storyRect = remember { android.graphics.Rect() }
     val storyCtx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
-    MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
+    MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth()
+            .onGloballyPositioned { storyCoords[0] = it },
             quality = MwGlassQuality.LITE, radius = spec.radius, onClick = {
-                val bmp = (storyCtx as? android.app.Activity)?.let {
-                    MwSharedView.prepareBitmap(it, storyRect)
-                }
-                MwSharedView.setSourceView(storyProxy[0], bmp)
+                armShared(storyCtx, storyCoords[0], storyRect)
                 onClick()
             }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -2260,23 +2260,6 @@ private fun MwStoryBanner(
                     style = MwType.headline.copy(fontSize = 22.sp,
                             color = MwTokens.ink.copy(alpha = 0.42f)))
         }
-    }
-        androidx.compose.ui.viewinterop.AndroidView(
-                factory = { c ->
-                    android.widget.ImageView(c).apply {
-                        transitionName = MwSharedView.TRANSITION_NAME
-                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
-                        // 平时透明，点击瞬间由 setSourceView 塞入卡片截图并置 1
-                        alpha = 0f
-                        isClickable = false
-                        isFocusable = false
-                        storyProxy[0] = this
-                    }
-                },
-                modifier = Modifier.matchParentSize().onGloballyPositioned { coords ->
-                    val r = coords.boundsInWindow()
-                    storyRect.set(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
-                })
     }
 }
 

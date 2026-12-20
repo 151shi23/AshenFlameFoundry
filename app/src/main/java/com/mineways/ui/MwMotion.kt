@@ -70,7 +70,12 @@ fun Modifier.mwPressScale(pressed: Boolean, motion: Boolean = true): Modifier {
             targetValue = if (pressed && motion) MwTokens.pressScaleTarget else 1f,
             animationSpec = spring(dampingRatio = 0.80f, stiffness = 520f),
             label = "row_press")
-    return graphicsLayer {
+    // 静止（未按压）时不挂 graphicsLayer：列表几十行各常驻一层图层会白白增加合成开销；
+    // 只有按压动画期间才动态加一层，松手回到 1f 即撤掉。
+    if (s == 1f) {
+        return this
+    }
+    return this.graphicsLayer {
         scaleX = s
         scaleY = s
     }

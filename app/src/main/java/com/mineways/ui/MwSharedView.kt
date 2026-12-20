@@ -38,6 +38,14 @@ object MwSharedView {
     private val HOME_BG: Int = 0xFF05070C.toInt()
 
     private var sourceView: View? = null
+    /**
+     * 首页所有卡片共用的一枚转场代理 View（挂在 DecorView 上，平时 alpha=0）。
+     *
+     * <p>以前每行/每格/故事横幅各自用 AndroidView 挂一个 ImageView 代理：50 多个原生 View 常驻
+     * Compose 树里，滚动时每帧都要参与测量/布局与 onGloballyPositioned 回调，是首页滑动卡顿的主因。
+     * 现在列表里不再内嵌任何原生 View —— 点击时按坐标把这一枚代理挪到卡片位置即可，视觉不变。
+     */
+    private var proxyView: WeakReference<android.widget.ImageView>? = null
     @Volatile
     private var sourceActivity: WeakReference<Activity>? = null
     private var sourceGen = 0
@@ -203,6 +211,68 @@ object MwSharedView {
             // 首页玻璃是 AGSL RuntimeShader，软件画布会抛；交给 PixelCopy 兜底
             out.recycle()
             null
+        }
+    }
+
+    /**
+     * 点击瞬间把共用代理挪到卡片位置并设为本次共享源。
+     *
+     * <p>只摆位置 + 登记源，不做任何截图：真正的卡片截图由 [start] 里的 PixelCopy 异步抓，
+     * 点击路径上没有软件绘制整棵视图树的同步开销（以前 prepareBitmap 的 decor.draw 就是点击延迟的来源）。
+     *
+     * @param windowRect 卡片在窗口坐标系里的矩形（LayoutCoordinates.positionInWindow + size）
+     * @return true 表示代理已就位
+     */
+    @JvmStatic
+    fun armSource(act: Activity, windowRect: Rect): Boolean {
+        if (act.isFinishing || act.isDestroyed) {
+            return false
+        }
+        return try {
+            val decor = act.window?.decorView as? android.view.ViewGroup ?: return false
+            val loc = IntArray(2)
+            decor.getLocationInWindow(loc)
+            val w = windowRect.width().coerceAtLeast(1)
+            val h = windowRect.height().coerceAtLeast(1)
+            var iv = proxyView?.get()
+            if (iv == null || iv.parent !== decor) {
+                try {
+                    (iv?.parent as? android.view.ViewGroup)?.removeView(iv)
+                } catch (t: Throwable) {
+                }
+                iv = android.widget.ImageView(act).apply {
+                    scaleType = android.widget.ImageView.ScaleType.FIT_XY
+                    alpha = 0f
+                    isClickable = false
+                    isFocusable = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    transitionName = TRANSITION_NAME
+                }
+                decor.addView(iv, android.widget.FrameLayout.LayoutParams(w, h))
+                proxyView = WeakReference(iv)
+            }
+            val lp = iv.layoutParams as? android.widget.FrameLayout.LayoutParams
+            if (lp != null) {
+                lp.width = w
+                lp.height = h
+                lp.leftMargin = windowRect.left - loc[0]
+                lp.topMargin = windowRect.top - loc[1]
+                iv.layoutParams = lp
+            } else {
+                iv.layout(0, 0, w, h)
+                iv.x = (windowRect.left - loc[0]).toFloat()
+                iv.y = (windowRect.top - loc[1]).toFloat()
+            }
+            iv.alpha = 0f
+            iv.scaleX = 1f
+            iv.scaleY = 1f
+            iv.translationX = 0f
+            iv.translationY = 0f
+            setSourceView(iv, null)
+            true
+        } catch (t: Throwable) {
+            log("armSource 失败: " + t.javaClass.simpleName)
+            false
         }
     }
 
@@ -757,11 +827,13 @@ object MwSharedView {
         val overlay = targetOverlay?.get()
         val root = targetRoot?.get()
         val src = sourceView
+        val proxy = proxyView?.get()
         targetOverlay = null
         targetRoot = null
         targetAct = null
         sourceView = null
         sourceActivity = null
+        proxyView = null
         // 视图操作必须回主线程：预警广播是在独立线程上收到的
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             try {
@@ -774,6 +846,10 @@ object MwSharedView {
             }
             try {
                 src?.let { resetSourceView(it) }
+            } catch (t: Throwable) {
+            }
+            try {
+                (proxy?.parent as? android.view.ViewGroup)?.removeView(proxy)
             } catch (t: Throwable) {
             }
         }
