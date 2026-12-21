@@ -63,6 +63,34 @@ public final class PluginBridge {
         this.prefsName = "aff_plugin_" + PluginManager.pluginPrefKey(pkg.id);
     }
 
+    /** 当前页签顶替的内置页签索引（-1 = 不是内置页签 / 未设置）与页签标题；供 hostTab() 给插件页认领身份。 */
+    private int tabBase = -1;
+    private String tabTitle = "";
+
+    /** PluginTabView 构造后调用：告诉桥这块页面是哪个页签。 */
+    public void setTabInfo(int baseIndex, String title) {
+        this.tabBase = baseIndex;
+        this.tabTitle = title == null ? "" : title;
+    }
+
+    /**
+     * 页签身份：{@code {"ok":true,"tab":0..4,"title":"全部"}}。
+     * 多个页签共用一个页面模板时（微信主题的首页三档），页面靠它决定取哪一档数据；
+     * 不是页签（PluginHostActivity 打开的普通插件页）返回 tab=-1。
+     */
+    @JavascriptInterface
+    public String hostTab() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("tab", tabBase);
+            o.put("title", tabTitle);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
     public void destroy() {
         CountDownLatch l = pickLatch;
         if (l != null) l.countDown();
@@ -1026,6 +1054,369 @@ public final class PluginBridge {
             return true;
         } catch (Throwable t) {
             return false;
+        }
+    }
+
+    // ---------------------------------------------------------------- 全页接管数据桥（Stage 3）
+    //
+    // 插件页签（contributes.tabs + replace）要整页顶替内置页签时用：
+    //   hostHome(tab, cat)  首页三档列表的完整数据（已过档位 / 云控 / 登录门禁，界面不判档）
+    //   hostAbout()         关于页的身份卡 / 四大分区 / 全部分组（文案与动作号原样给）
+    //   hostRun(action,..)  把点击原样交回 MwUiHost.run —— 与原生页走同一条放行次序
+    //   hostAi(text)        打开 AI 面板并预填（受 AiAccess 放行）
+    //   hostApp()           应用名 / 版本（关于页身份卡）
+    //   hostPlaza()         资源广场目录摘要（数量 / 精选 / 投稿地址）
+    // 这些接口只读「界面本来就展示的数据」，点击一律回宿主 run() 放行，不新增权限。
+
+    private interface Callable<T> {
+        T call() throws Throwable;
+    }
+
+    /** 在 UI 线程同步执行（JS 桥跑在后台线程；宿主数据与动作都要求主线程）。 */
+    private <T> T onUiSync(final Callable<T> fn, T fallback) {
+        try {
+            if (fn == null) return fallback;
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                return fn.call();
+            }
+            final Object[] box = new Object[1];
+            final CountDownLatch latch = new CountDownLatch(1);
+            act.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        box[0] = fn.call();
+                    } catch (Throwable ignored) {
+                    } finally {
+                        latch.countDown();
+                    }
+                }
+            });
+            if (!latch.await(4, TimeUnit.SECONDS)) return fallback;
+            if (box[0] == null) return fallback;
+            @SuppressWarnings("unchecked")
+            T v = (T) box[0];
+            return v;
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
+    private static String ns(String s) {
+        return s == null ? "" : s;
+    }
+
+    private static String argbHex(int color) {
+        return String.format("#%06X", color & 0xFFFFFF);
+    }
+
+    /** 首页某个页签（0 全部 / 1 免费 / 2 白名单功能）的元信息 + 分组（已按档位与云控过滤）。 */
+    @JavascriptInterface
+    public String hostHome(final int tabIndex, final int categoryIndex) {
+        try {
+            if (tabIndex < 0 || tabIndex > 2) return err("BAD_TAB");
+            String r = onUiSync(new Callable<String>() {
+                @Override
+                public String call() throws Throwable {
+                    return hostHomeUi(tabIndex, categoryIndex);
+                }
+            }, null);
+            return r != null ? r : err("NO_HOST");
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    private String hostHomeUi(int tabIndex, int categoryIndex) throws Throwable {
+        if (!(act instanceof com.mineways.ui.MwUiHost)) return err("NO_HOST");
+        com.mineways.ui.MwUiHost host = (com.mineways.ui.MwUiHost) act;
+        com.mineways.ui.MwTabMeta meta = host.tabMeta(tabIndex);
+        int cat = Math.max(0, categoryIndex);
+        int catCount = meta.categories == null ? 0 : meta.categories.size();
+        if (catCount <= 0) cat = 0;
+        else if (cat >= catCount) cat = catCount - 1;
+        JSONObject o = new JSONObject();
+        o.put("ok", true);
+        JSONObject tj = new JSONObject();
+        tj.put("index", tabIndex);
+        tj.put("title", ns(meta.title));
+        tj.put("heroTitle", ns(meta.heroTitle));
+        tj.put("hint", ns(meta.hint));
+        tj.put("stats", ns(meta.stats));
+        tj.put("searchHint", ns(meta.searchHint));
+        JSONArray cats = new JSONArray();
+        if (meta.categories != null) {
+            for (String cname : meta.categories) cats.put(ns(cname));
+        }
+        tj.put("categories", cats);
+        o.put("tab", tj);
+        o.put("blocks", blocksJson(host.blocksFiltered(tabIndex, cat)));
+        JSONObject labels = new JSONObject();
+        labels.put("allTools", MwStrings.tPage(act, "MainActivity", "全部工具"));
+        labels.put("searchResults", MwStrings.tPage(act, "MainActivity", "搜索结果"));
+        labels.put("clear", MwStrings.tPage(act, "MainActivity", "清除"));
+        labels.put("empty", MwStrings.tPage(act, "MainActivity", "这一页还没有功能"));
+        labels.put("emptySearch", MwStrings.tPage(act, "MainActivity", "没有找到「%s」"));
+        labels.put("askAi", MwStrings.tPage(act, "MainActivity", "让 AI 帮我找"));
+        labels.put("search", MwStrings.tPage(act, "MainActivity", "搜索"));
+        o.put("labels", labels);
+        // AI 入口是否放行（与 MwHomeScreen 的 aiVisible 同一套判定：账号放行 + 云控 ui_show_ai）
+        boolean aiOk = false;
+        try {
+            aiOk = com.mineways.AiAccess.allowed(act) && host.spec().getShowAi();
+        } catch (Throwable ignored) {
+        }
+        o.put("ai", aiOk);
+        o.put("aiSearch", aiOk && com.mineways.AiPolicy.entryAllowed(
+                com.mineways.AiTools.FLAGS, com.mineways.AiPolicy.E_SEARCH));
+        o.put("aiCard", aiOk && com.mineways.AiPolicy.entryAllowed(
+                com.mineways.AiTools.FLAGS, com.mineways.AiPolicy.E_CARD));
+        boolean hasUpdate = false;
+        try {
+            hasUpdate = com.mineways.ui.MwUpdateBus.available.getValue();
+        } catch (Throwable ignored) {
+        }
+        o.put("update", hasUpdate);
+        return o.toString();
+    }
+
+    /** 关于页：身份卡文案 + 四大分区 + 全部分组（每块带 section 0..3，与原生关于页一致）。 */
+    @JavascriptInterface
+    public String hostAbout() {
+        try {
+            String r = onUiSync(new Callable<String>() {
+                @Override
+                public String call() throws Throwable {
+                    return hostAboutUi();
+                }
+            }, null);
+            return r != null ? r : err("NO_HOST");
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    private String hostAboutUi() throws Throwable {
+        if (!(act instanceof com.mineways.ui.MwUiHost)) return err("NO_HOST");
+        com.mineways.ui.MwUiHost host = (com.mineways.ui.MwUiHost) act;
+        com.mineways.ui.MwTabMeta meta = host.aboutMeta();
+        java.util.List<com.mineways.ui.MwBlock> blocks = host.aboutBlocks();
+        JSONObject o = new JSONObject();
+        o.put("ok", true);
+        JSONObject mj = new JSONObject();
+        mj.put("title", ns(meta.title));
+        mj.put("hint", ns(meta.hint));
+        mj.put("stats", ns(meta.stats));
+        o.put("meta", mj);
+        JSONArray secs = new JSONArray();
+        String[] names = {"概览", "社区", "诊断", "鸣谢"};
+        for (String n : names) secs.put(MwStrings.tPage(act, "MainActivity", n));
+        o.put("sections", secs);
+        JSONArray arr = blocksJson(blocks);
+        if (blocks != null) {
+            for (int i = 0; i < arr.length() && i < blocks.size(); i++) {
+                JSONObject bo = arr.optJSONObject(i);
+                if (bo != null) bo.put("section", aboutSectionOf(blocks.get(i) == null ? "" : blocks.get(i).title));
+            }
+        }
+        o.put("blocks", arr);
+        return o.toString();
+    }
+
+    /** 与 MwScreens.aboutSectionOf 同一套分组（概览 / 社区 / 诊断 / 鸣谢）。 */
+    private static int aboutSectionOf(String title) {
+        String t = title == null ? "" : title;
+        if ("关于本应用".equals(t) || "快捷入口".equals(t) || "设置分享".equals(t)
+                || "登录与身份".equals(t) || "个性化".equals(t)) return 0;
+        if ("说明与社区".equals(t) || "开发者".equals(t) || "贡献者".equals(t) || "友链".equals(t)) return 1;
+        if ("诊断与日志".equals(t) || "云端配置".equals(t)) return 2;
+        return 3;
+    }
+
+    private static JSONArray blocksJson(java.util.List<com.mineways.ui.MwBlock> blocks) throws Exception {
+        JSONArray arr = new JSONArray();
+        if (blocks == null) return arr;
+        for (com.mineways.ui.MwBlock b : blocks) {
+            if (b == null) continue;
+            JSONObject bo = new JSONObject();
+            bo.put("title", ns(b.title));
+            bo.put("subtitle", ns(b.subtitle));
+            bo.put("trailing", ns(b.trailing));
+            bo.put("grid", b.grid);
+            bo.put("expandable", b.expandable);
+            JSONArray cells = new JSONArray();
+            if (b.cells != null) {
+                for (com.mineways.ui.MwCell c : b.cells) {
+                    if (c != null) cells.put(cellJson(c));
+                }
+            }
+            bo.put("cells", cells);
+            arr.put(bo);
+        }
+        return arr;
+    }
+
+    private static JSONObject cellJson(com.mineways.ui.MwCell c) throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("title", ns(c.title));
+        o.put("sub", ns(c.sub));
+        o.put("badge", ns(c.badge));
+        o.put("badgeColor", argbHex(c.badgeArgb));
+        o.put("value", ns(c.value));
+        o.put("paragraph", ns(c.paragraph));
+        o.put("note", ns(c.note));
+        o.put("noteColor", argbHex(c.noteArgb));
+        o.put("actionLabel", ns(c.actionLabel));
+        o.put("primary", c.primary);
+        o.put("action", c.action);
+        o.put("url", ns(c.url));
+        o.put("key", c.item != null ? ns(c.item.key) : "");
+        o.put("index", c.index);
+        o.put("icon", ns(c.iconPath));
+        o.put("tint", argbHex(c.tintArgb));
+        o.put("row", c.iconRes != 0);
+        return o;
+    }
+
+    /**
+     * 执行宿主动作：把点击原样交回 {@link com.mineways.ui.MwUiHost#run}。
+     * action=1（打开条目）时用 key 解析 HomeIndex 条目；其余动作直接把 url 透传。
+     */
+    @JavascriptInterface
+    public String hostRun(final int action, final String key, final String url) {
+        try {
+            if (action <= 0) return err("BAD_ACTION");
+            Boolean ok = onUiSync(new Callable<Boolean>() {
+                @Override
+                public Boolean call() throws Throwable {
+                    if (!(act instanceof com.mineways.ui.MwUiHost)) return Boolean.FALSE;
+                    com.mineways.ui.MwUiHost host = (com.mineways.ui.MwUiHost) act;
+                    com.mineways.home.HomeIndex.Item item = null;
+                    if (action == com.mineways.ui.MwUiHost.ACTION_OPEN_ITEM) {
+                        if (key == null || key.trim().isEmpty()) return Boolean.FALSE;
+                        item = com.mineways.home.HomeIndex.find(key.trim());
+                        if (item == null) return Boolean.FALSE;
+                    }
+                    host.run(action, item, url);
+                    return Boolean.TRUE;
+                }
+            }, Boolean.FALSE);
+            if (ok == null || !ok) {
+                return err(action == com.mineways.ui.MwUiHost.ACTION_OPEN_ITEM ? "NOT_FOUND" : "NO_HOST");
+            }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 打开 AI 面板并预填文字（受 AiAccess 放行；不通过返回 AI_LOCKED）。 */
+    @JavascriptInterface
+    public String hostAi(final String text) {
+        try {
+            Boolean ok = onUiSync(new Callable<Boolean>() {
+                @Override
+                public Boolean call() throws Throwable {
+                    if (!com.mineways.AiAccess.allowed(act)) return Boolean.FALSE;
+                    com.mineways.ui.MwAiBus.prefill.setValue(text == null ? "" : text);
+                    com.mineways.ui.MwAiBus.open.setValue(true);
+                    return Boolean.TRUE;
+                }
+            }, Boolean.FALSE);
+            if (ok == null || !ok) return "{\"ok\":false,\"code\":\"AI_LOCKED\"}";
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 应用名 / 版本 / 深浅色（关于页身份卡用；与 deviceInfo 的区别是带应用显示名）。 */
+    @JavascriptInterface
+    public String hostApp() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            String label = "";
+            try {
+                android.content.pm.ApplicationInfo ai = act.getApplicationInfo();
+                label = String.valueOf(act.getPackageManager().getApplicationLabel(ai));
+            } catch (Throwable ignored) {
+            }
+            o.put("name", label);
+            String ver = "";
+            long code = 0;
+            try {
+                android.content.pm.PackageInfo pi = act.getPackageManager()
+                        .getPackageInfo(act.getPackageName(), 0);
+                ver = pi.versionName == null ? "" : pi.versionName;
+                code = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            } catch (Throwable ignored) {
+            }
+            o.put("version", ver);
+            o.put("versionCode", code);
+            o.put("dark", MwViews.isDark(act));
+            o.put("accent", String.format("#%06x", MwViews.accent(act) & 0xFFFFFF));
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 资源广场目录摘要：总数 / 本周精选 / 投稿地址（目录走缓存优先，过期才联网）。 */
+    @JavascriptInterface
+    public String hostPlaza() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            boolean enabled = false;
+            try {
+                enabled = com.mineways.plaza.PlazaFlags.on();
+            } catch (Throwable ignored) {
+            }
+            o.put("enabled", enabled);
+            String submit = "";
+            try {
+                submit = ns(com.mineways.plaza.PlazaFlags.submitUrl());
+            } catch (Throwable ignored) {
+            }
+            o.put("submitUrl", submit);
+            int count = 0;
+            String featuredTitle = "";
+            JSONArray featured = new JSONArray();
+            try {
+                com.mineways.plaza.PlazaCatalog.Snapshot snap =
+                        com.mineways.plaza.PlazaCatalog.load(act, false);
+                if (snap != null) {
+                    count = snap.items == null ? 0 : snap.items.size();
+                    if (snap.featured != null && snap.featured.ids != null) {
+                        featuredTitle = ns(snap.featured.title);
+                        for (int i = 0; i < snap.featured.ids.size() && featured.length() < 6; i++) {
+                            com.mineways.plaza.PlazaItem it = snap.byId.get(snap.featured.ids.get(i));
+                            if (it == null) continue;
+                            JSONObject jo = new JSONObject();
+                            jo.put("id", ns(it.id));
+                            jo.put("title", ns(it.title));
+                            jo.put("summary", ns(it.summary));
+                            jo.put("author", ns(it.author));
+                            jo.put("cover", ns(it.previewCover));
+                            jo.put("typeLabel", ns(it.typeLabel()));
+                            jo.put("sizeText", ns(it.sizeText()));
+                            featured.put(jo);
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            o.put("count", count);
+            o.put("featuredTitle", featuredTitle);
+            o.put("featured", featured);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
         }
     }
 

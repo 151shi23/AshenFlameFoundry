@@ -191,6 +191,13 @@ object MwAiBus {
      */
     @JvmField
     val prefill = mutableStateOf("")
+
+    /**
+     * 当前屏上是不是插件页签（contributes.tabs 整页接管）。是的话 AI 面板由 MainActivity 顶层的
+     * [MwAiGlobalOverlay] 画（原生首页不在屏上），否则仍由 [MwHomeScreen] 自己画，两者不重叠。
+     */
+    @JvmField
+    val pluginActive = mutableStateOf(false)
 }
 
 /**

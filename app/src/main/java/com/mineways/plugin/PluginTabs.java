@@ -31,11 +31,16 @@ import java.util.List;
  *   <li>{@code icon} 只能是应用内置 drawable 名（插件自带的 PNG 没法变成资源 id），
  *       填错或不填统一退回默认图标</li>
  * </ul>
+ *
+ * <p><b>整页接管（{@code fullBleed}）</b>：页签项写 {@code "fullBleed": true}（或
+ * {@code "chrome": "none"}）时，宿主不再画自己的「页签名 + 插件来源」标题条，
+ * WebView 直接铺满整个页签，由插件页自己画顶栏 —— 配合 {@code replace} 顶替内置页签，
+ * 视觉上与宿主原生页面没有接缝。页签页同样能拿到 {@code window.AFFPlugin} 桥。</p>
  */
 public final class PluginTabs {
 
-    /** 最多允许几个插件页签。 */
-    public static final int MAX_TABS = 4;
+    /** 最多允许几个插件页签（内置 5 个页签全部可被插件页签顶替）。 */
+    public static final int MAX_TABS = 8;
 
     /** 没有图标 / 图标名无效时的兜底。 */
     @DrawableRes
@@ -51,14 +56,18 @@ public final class PluginTabs {
         public final int iconRes;
         /** 原始图标规格（SVG / 包内图片 / 外部 URL / 内置名）；空 = 用默认图标。 */
         public final String iconSpec;
+        /** 整页接管：不画宿主标题条 / 来源条，WebView 铺满整个页签。 */
+        public final boolean fullBleed;
 
-        Tab(String pluginId, String pluginName, String title, String page, int iconRes, String iconSpec) {
+        Tab(String pluginId, String pluginName, String title, String page, int iconRes, String iconSpec,
+            boolean fullBleed) {
             this.pluginId = pluginId;
             this.pluginName = pluginName;
             this.title = title;
             this.page = page;
             this.iconRes = iconRes;
             this.iconSpec = iconSpec == null ? "" : iconSpec;
+            this.fullBleed = fullBleed;
         }
     }
 
@@ -101,8 +110,10 @@ public final class PluginTabs {
                         continue;
                     }
                     String iconSpec = o.optString("icon", "").trim();
+                    boolean fullBleed = o.optBoolean("fullBleed", false)
+                            || "none".equalsIgnoreCase(o.optString("chrome", "").trim());
                     out.add(new Tab(p.id, p.manifest.name, title, page,
-                            icon(c, iconSpec), iconSpec));
+                            icon(c, iconSpec), iconSpec, fullBleed));
                 }
                 if (out.size() >= MAX_TABS) {
                     break;

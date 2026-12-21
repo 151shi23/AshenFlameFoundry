@@ -123,6 +123,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private final List<View> pageViews = new ArrayList<>();
     /** 页面底部让位高度（跟着悬浮胶囊的高度走）。 */
     private int pageBottomPad;
+    /** 顶层全局 AI 浮层（仅插件页签显示；见 MwAiHost）。 */
+    private View aiOverlay;
     private int currentTab = 0;
 
     // ---------------------------------------------------------------- 工具登记表（唯一数据源）
@@ -526,6 +528,11 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         // 把刚弹出来的协议对话框一遍遍换掉，用户看到的就是「一直刷新、点不了」。
         if (legalPending) {
             return;
+        }
+        // 插件页签（整页接管）回前台刷新：登录态 / 云控 / 主题可能刚变，通知存活的页签页重取数据
+        try {
+            com.mineways.plugin.PluginTabView.dispatchResume();
+        } catch (Throwable ignored) {
         }
         // 插件页签热刷新：插件启停后 contributes.tabs 变了，回前台重建一次，不必重启应用。
         try {
@@ -1092,7 +1099,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             });
             applyNavTabs();
             glassNav.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, orr, ob) -> {
-                int pad = v.getHeight() + dp(28);      // 栏高 + 一点余量，最后一行不会被胶囊压住
+                // 玻璃胶囊悬浮：栏高 + 一点余量；扁平全宽底栏贴底：页面正好让到栏上沿（不留缝）
+                int pad = v.getHeight() + (glassNav.isFlat() ? 0 : dp(28));
                 if (pad != pageBottomPad) {
                     pageBottomPad = pad;              // 胶囊悬浮：页面底距随时跟栏高走
                     // Compose 页不能设 View padding（onMeasure 会扣掉，背景就画不到栏下面），
@@ -1122,6 +1130,16 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         musicFloat.setBackdropSource(host);
         content.addView(musicFloat, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // 全局 AI 浮层：插件页签（整页接管）没有原生首页可画 AI 面板，由这块顶层 ComposeView 接管；
+        // 平时 GONE，不拦截触摸。原生页签仍走 MwHomeScreen 自己的浮层（见 MwAiBus.pluginActive）。
+        try {
+            aiOverlay = com.mineways.ui.MwAiHost.createOverlayView(this);
+            content.addView(aiOverlay, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } catch (Throwable ignored) {
+            aiOverlay = null;
+        }
 
         // 官方 Navigation：NavHostFragment + nav_graph（每页一个 PageFragment，单实例 + 保状态）
         NavHostFragment navHost = (NavHostFragment) getSupportFragmentManager()
@@ -2878,6 +2896,16 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     /** 点标签 → 交给官方 NavController 导航（单实例 + 恢复状态，等同 nav-compose 的用法）。 */
     private void selectTab(int index, boolean animate) {
         ensureTabs();
+        // 内置页签被插件页签 replace 后，内部跳转（selectTab(3) / ACTION_ABOUT 等）要落到顶替它的插件页，
+        // 否则「关于」这类入口会跳回已被隐藏的原生页 —— 用户看到的就是“点完还是老界面”。
+        if (navPlan != null && index >= 0 && index < BASE_TAB_COUNT) {
+            for (java.util.Map.Entry<Integer, Integer> e : navPlan.replaced.entrySet()) {
+                if (e.getValue() != null && e.getValue() == index) {
+                    index = e.getKey();
+                    break;
+                }
+            }
+        }
         if (navController == null || index < 0 || index >= tabDests.size()) {
             return;
         }
@@ -2901,6 +2929,11 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
         int idx = pageIndexOf(destination.getId());
         currentTab = idx;
+        // 当前是否插件页签（决定 AI 面板由谁画：原生首页 vs 顶层全局浮层）
+        try {
+            com.mineways.ui.MwAiBus.pluginActive.setValue(idx >= BASE_TAB_COUNT);
+        } catch (Throwable ignored) {
+        }
         // 切页时导航栏显隐要跟 AI 状态一致（AI 开着就继续藏，关了就恢复）
         setNavHidden(com.mineways.ui.MwAiBus.open.getValue());
         // 标签配色（选中加粗 + 强调色）由玻璃栏自己刷，这里只同步选中项
@@ -3047,7 +3080,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         applyNavIconOverrides();
     }
 
-    /** 组件样式钩子 nav.bar：覆盖底栏高度 / 图标 / 字号 / 标签形态（优先级高于主题令牌）。 */
+    /** 组件样式钩子 nav.bar：覆盖底栏高度 / 图标 / 字号 / 标签形态 / 扁平通栏（优先级高于主题令牌）。 */
     private void applyNavBarStyle() {
         if (glassNav == null) return;
         try {
@@ -3058,6 +3091,13 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             glassNav.setSizes(h, ic, lb);
             String labels = com.mineways.plugin.PluginUi.styleStr(this, "nav.bar", "labels", th.getNavLabels());
             glassNav.setLabelMode("icons".equals(labels) ? 1 : ("text".equals(labels) ? 2 : 0));
+            // 扁平全宽底栏（WeUI / 微信 tabbar）：style=flat 或 fullWidth=true；bg 缺省跟随页面底色
+            String navStyle = com.mineways.plugin.PluginUi.styleStr(this, "nav.bar", "style", "glass");
+            boolean flat = "flat".equalsIgnoreCase(navStyle) || "wechat".equalsIgnoreCase(navStyle)
+                    || com.mineways.plugin.PluginUi.styleBool(this, "nav.bar", "fullWidth", false);
+            int bg = com.mineways.plugin.PluginUi.styleColor(this, "nav.bar", "bg", 0);
+            boolean hairline = com.mineways.plugin.PluginUi.styleBool(this, "nav.bar", "hairline", true);
+            glassNav.setFlat(flat, bg != 0 ? bg : com.mineways.ui.MwViews.bg(this), hairline);
         } catch (Throwable ignored) {
         }
     }
