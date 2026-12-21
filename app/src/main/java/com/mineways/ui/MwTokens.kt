@@ -117,20 +117,24 @@ object MwTokens {
 
     // ---------------------------------------------------------------- 色板（自适应深浅色）
 
-    /** 屏幕底色：深色纯黑 / 浅色清透云白；新春主题下换成玄黑 / 宣纸。 */
+    /**
+     * 屏幕底色：由主题 [MwTheme.bg] 驱动（applyTheme 写入 _bg）。
+     * 深色默认纯黑、浅色默认清透云白；新春主题下换成玄黑 / 宣纸。
+     * 以前这里写死 if (isDark) 0xFF000000 else 0xFFF2F5FA，主题里改 bg 在浅色下不生效。
+     */
     val bg: Color
         get() = if (com.mineways.newyear.FestivalTheme.active()) {
             Color(com.mineways.newyear.FestivalTheme.bg(isDark))
         } else {
-            if (isDark) Color(0xFF000000) else Color(0xFFF2F5FA)
+            _bg
         }
 
-    /** 顶部底色。 */
+    /** 顶部底色（同样由主题 bgTop 驱动）。 */
     val bgTop: Color
         get() = if (com.mineways.newyear.FestivalTheme.active()) {
             Color(com.mineways.newyear.FestivalTheme.bg(isDark))
         } else {
-            if (isDark) Color(0xFF000000) else Color(0xFFEAF0F8)
+            _bgTop
         }
 
     /** 墨色基准：深色为纯白，浅色为高对比墨黑，替代页面内硬编码 Color.White。 */
@@ -165,6 +169,8 @@ object MwTokens {
     // 为什么不做成 Compose 的 mutableStateOf：写状态发生在组合期（spec() 里）会触发
     // 「composition 期间写 state」的告警甚至递归重组。主题变更本来就走
     // MwSkin.bump() → 页面重建这条路，重建时 spec() 再灌一次就够，不必抢组合期。
+    private var _bg = Color(0xFF000000)
+    private var _bgTop = Color(0xFF000000)
     private var _surface = Color(0x0DFFFFFF)
     private var _hairline = Color(0x1AFFFFFF)
     private var _textPrimary = Color(0xFFFFFFFF)
@@ -178,6 +184,14 @@ object MwTokens {
     private var _okFree = Color(0xFF4FBF7B)
     private var _paidBlue = Color(0xFF59A8FF)
     private var _limitAmber = Color(0xFFE09551)
+    private var _link = Color(0xFF576B95)
+    private var _danger = Color(0xFFFA5151)
+    private var _warning = Color(0xFFFA9D3B)
+    private var _success = Color(0xFF06AE56)
+    private var _info = Color(0xFF10AEFF)
+    private var _accentPressed = 0
+    private var _surfacePressed = 0
+    private var _textDisabled = 0
     private var _spacing = 100
     private var _gutter = 16
     private var _panelPad = 16
@@ -318,6 +332,8 @@ object MwTokens {
     @JvmStatic
     fun applyTheme(t: MwTheme) {
         _isDarkState.value = !MwSkin.isLightColor(t.bg)
+        _bg = Color(t.bg)
+        _bgTop = Color(t.bgTop)
         _surface = Color(t.surface)
         _hairline = Color(t.hairline)
         _textPrimary = Color(t.textPrimary)
@@ -331,6 +347,14 @@ object MwTokens {
         _okFree = Color(t.okFree)
         _paidBlue = Color(t.paidBlue)
         _limitAmber = Color(t.limitAmber)
+        _link = Color(t.link)
+        _danger = Color(t.danger)
+        _warning = Color(t.warning)
+        _success = Color(t.success)
+        _info = Color(t.info)
+        _accentPressed = t.accentPressed
+        _surfacePressed = t.surfacePressed
+        _textDisabled = t.textDisabled
         _spacing = t.spacing.coerceIn(80, 120)
         _gutter = t.gutter.coerceIn(12, 28)
         _panelPad = t.panelPad.coerceIn(8, 20)
@@ -640,7 +664,32 @@ object MwTokens {
     val okFree: Color get() = _okFree
     val paidBlue: Color get() = _paidBlue
     val limitAmber: Color get() = _limitAmber
-    val danger: Color get() = if (isDark) Color(0xFFE07B7B) else Color(0xFFC62828)
+    val link: Color get() = _link
+    val warning: Color get() = _warning
+    val success: Color get() = _success
+    val info: Color get() = _info
+
+    /** 语义危险色：主题可覆盖，默认 WeUI #FA5151。 */
+    val danger: Color get() = _danger
+
+    /** 强调色按下态：主题可覆盖，未设时把 accent 压暗 16%。 */
+    val accentPressed: Color
+        get() = if (_accentPressed != 0) Color(_accentPressed)
+        else Color(
+                red = (_accent.red * 0.84f).coerceIn(0f, 1f),
+                green = (_accent.green * 0.84f).coerceIn(0f, 1f),
+                blue = (_accent.blue * 0.84f).coerceIn(0f, 1f),
+                alpha = _accent.alpha)
+
+    /** 表面按下态：主题可覆盖，未设时把 surface 的 alpha 抬高 8%。 */
+    val surfacePressed: Color
+        get() = if (_surfacePressed != 0) Color(_surfacePressed)
+        else _surface.copy(alpha = (_surface.alpha + 0.08f).coerceAtMost(1f))
+
+    /** 禁用态文字：主题可覆盖，未设时取三级文字再降一档。 */
+    val textDisabled: Color
+        get() = if (_textDisabled != 0) Color(_textDisabled)
+        else _textTertiary.copy(alpha = _textTertiary.alpha * 0.7f)
 
     /**
      * 页面底流光的峰值透明度（主带 / 副带）。玻璃里再叠一份，所以底上不能太亮。

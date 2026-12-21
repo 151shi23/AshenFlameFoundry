@@ -71,6 +71,16 @@ data class MwTheme(
         val okFree: Int = 0xFF4FBF7B.toInt(),
         val paidBlue: Int = 0xFF59A8FF.toInt(),
         val limitAmber: Int = 0xFFE09551.toInt(),
+        /** WeUI 语义色：链接 / 危险 / 警告 / 成功 / 提示。 */
+        val link: Int = 0xFF576B95.toInt(),
+        val danger: Int = 0xFFFA5151.toInt(),
+        val warning: Int = 0xFFFA9D3B.toInt(),
+        val success: Int = 0xFF06AE56.toInt(),
+        val info: Int = 0xFF10AEFF.toInt(),
+        /** 按下态 / 禁用态；0 = 由渲染层按 accent/surface/textTertiary 自动派生。 */
+        val accentPressed: Int = 0,
+        val surfacePressed: Int = 0,
+        val textDisabled: Int = 0,
         /** 节日落雪独立开关：想留动效但不要雪时用。 */
         val snowOn: Boolean = true,
         /** 入场形态：rise 上浮 / fade 纯淡入 / zoom 缩放淡入。 */
@@ -363,6 +373,14 @@ data class MwTheme(
             "ok_free" to argb(okFree),
             "paid_blue" to argb(paidBlue),
             "limit_amber" to argb(limitAmber),
+            "link" to argb(link),
+            "danger" to argb(danger),
+            "warning" to argb(warning),
+            "success" to argb(success),
+            "info" to argb(info),
+            "accent_pressed" to argb(accentPressed),
+            "surface_pressed" to argb(surfacePressed),
+            "text_disabled" to argb(textDisabled),
             "snow_on" to (if (snowOn) "1" else "0"),
             "anim_enter" to animEnter,
             "bg_image" to bgImage,
@@ -579,10 +597,13 @@ object MwSkin {
      * - 用户显式选了任意深色预设或自定义深色底色 → 尊重用户皮肤（深色）；
      * - 出厂默认（未改预设与底色）→ 跟随手机系统深浅色自动切换。
      */
+    /**
+     * 只看用户主题（不含插件主题包覆盖）的深浅判定。
+     * overlayMap 需要按深浅取 light/dark 子对象，不能反过来调 isLightActive（会递归）。
+     */
     @JvmStatic
-    fun isLightActive(ctx: Context?): Boolean {
+    fun isLightRaw(ctx: Context?): Boolean {
         if (ctx == null) return false
-        if (!allowed(ctx)) return !isSystemDark(ctx)
         val o = raw(ctx)
         val preset = o.optString("preset", "")
         if (preset == "daylight") return true
@@ -592,6 +613,22 @@ object MwSkin {
         }
         if (preset.isNotEmpty() && preset != "light") return false
         return !isSystemDark(ctx)
+    }
+
+    @JvmStatic
+    fun isLightActive(ctx: Context?): Boolean {
+        if (ctx == null) return false
+        if (!allowed(ctx)) return !isSystemDark(ctx)
+        // 插件主题包显式给了 bg：深浅以它为准（否则浅色系统套深色主题包会被当成浅色）
+        try {
+            val obg = com.mineways.plugin.PluginThemes.overlayMap(ctx)?.get("bg")
+            if (obg != null) {
+                val parsed = parseColorHex(obg)
+                if (parsed != null) return isLightColor(parsed)
+            }
+        } catch (t: Throwable) {
+        }
+        return isLightRaw(ctx)
     }
 
     /** 9 套视觉预设（含浅色），只改强调色与底色，不改布局。 */
@@ -926,6 +963,14 @@ object MwSkin {
                 okFree = c("ok_free", base.okFree),
                 paidBlue = c("paid_blue", base.paidBlue),
                 limitAmber = c("limit_amber", base.limitAmber),
+                link = c("link", base.link),
+                danger = c("danger", base.danger),
+                warning = c("warning", base.warning),
+                success = c("success", base.success),
+                info = c("info", base.info),
+                accentPressed = c("accent_pressed", base.accentPressed),
+                surfacePressed = c("surface_pressed", base.surfacePressed),
+                textDisabled = c("text_disabled", base.textDisabled),
                 snowOn = b("snow_on", base.snowOn),
                 animEnter = s("anim_enter", base.animEnter, "rise", "fade", "zoom"),
                 bgImage = safeFileName(m["bg_image"]) ?: base.bgImage,

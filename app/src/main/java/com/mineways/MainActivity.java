@@ -106,6 +106,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private final List<String> tabTags = new ArrayList<>();
     private final List<Integer> tabDests = new ArrayList<>();
     private final List<com.mineways.plugin.PluginTabs.Tab> pluginTabs = new ArrayList<>();
+    /** 建界面时插件页签的签名；回前台对不上就 recreate（启用/停用页签插件无需杀进程）。 */
+    private String tabsBuiltSig = "";
 
     private LiquidGlassNav glassNav;
     /** 软件内悬浮播放条（同意后挂在内容层上，切到任何页签都还在）。 */
@@ -522,6 +524,16 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         // 把刚弹出来的协议对话框一遍遍换掉，用户看到的就是「一直刷新、点不了」。
         if (legalPending) {
             return;
+        }
+        // 插件页签热刷新：插件启停后 contributes.tabs 变了，回前台重建一次，不必重启应用。
+        try {
+            String sig = pluginTabsSignature();
+            if (!sig.equals(tabsBuiltSig)) {
+                tabsBuiltSig = sig;
+                recreate();
+                return;
+            }
+        } catch (Throwable ignored) {
         }
         // 主题/布局保存过：回首页只重建一次，避免每次 onResume 都闪。
         try {
@@ -1106,6 +1118,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
         navController = navHost.getNavController();
         ensureTabs();
+        tabsBuiltSig = pluginTabsSignature();
         addPluginDestinations(navController);
         navController.addOnDestinationChangedListener(this::onDestinationChanged);
         onDestinationChanged(navController, navController.getCurrentDestination(), null);
@@ -2938,6 +2951,20 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
      * 填充运行时页签表：内置 5 个，再追加已启用插件在 contributes.tabs 里声明的页签。
      * 只算一次；插件装/卸后重启应用生效（与插件其它能力保持一致）。
      */
+    /** 当前已启用插件声明的页签签名（标题/页面/图标任一变化都算变）。 */
+    private String pluginTabsSignature() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            for (com.mineways.plugin.PluginTabs.Tab t
+                    : com.mineways.plugin.PluginTabs.list(this)) {
+                sb.append(t.pluginId).append('|').append(t.title).append('|')
+                        .append(t.page).append('|').append(t.iconSpec).append(';');
+            }
+        } catch (Throwable ignored) {
+        }
+        return sb.toString();
+    }
+
     private void ensureTabs() {
         if (!tabTitles.isEmpty()) {
             return;

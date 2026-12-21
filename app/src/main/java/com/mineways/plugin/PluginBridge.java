@@ -109,6 +109,46 @@ public final class PluginBridge {
         return themeJson();
     }
 
+    /** 主题令牌表（由 PluginThemes.TOKEN_TABLE 自动导出，调试面板/文档用）。 */
+    @JavascriptInterface
+    public String themeSchema() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("tokens", PluginThemes.tokenTableJson());
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 主题调试：当前主题包、深浅、生效令牌覆盖表（每个 token 最终值）。 */
+    @JavascriptInterface
+    public String themeDebug() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("dark", !com.mineways.ui.skin.MwSkin.isLightActive(act));
+            PluginThemes.Theme sel = PluginThemes.selected(act);
+            if (sel != null) {
+                o.put("pluginId", sel.pluginId);
+                o.put("file", sel.file);
+                o.put("name", sel.name);
+            }
+            JSONObject ov = new JSONObject();
+            java.util.Map<String, String> m = PluginThemes.overlayMap(act);
+            if (m != null) {
+                for (java.util.Map.Entry<String, String> e : m.entrySet()) {
+                    ov.put(e.getKey(), e.getValue());
+                }
+            }
+            o.put("overlay", ov);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
     /**
      * 读取宿主当前功能页状态（供「识别当前功能并看教程」探测插件自检用）。
      * 返回 {"ok":true,"alive":true,"foreground":bool,"lastActivity":"...","lastAt":ms,"fresh":bool}。

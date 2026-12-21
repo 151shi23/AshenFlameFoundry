@@ -334,13 +334,17 @@ fun MwHomeScreen(
     val theme = spec.theme
     val bgMode = theme.bgMode
     val isDark = MwTokens.syncComposeTheme()
-    val useLightBackdrop = !isDark && theme.bgImage.isEmpty() && bgMode == "auto"
-    val isPhoto = bgMode == "image" || (bgMode == "auto" && spec.flow)
+    // 浅色默认底色才铺日光场景；用户/主题把 bg/bgTop 改成别的颜色时走纯色/渐变分支，
+    // 不能再用写死的浅色渐变盖住主题色（以前浅色背景写死、主题改 bg 不生效）。
+    val defaultLightBg = theme.bg == 0xFFF2F5FA.toInt() && theme.bgTop == 0xFFEAF0F8.toInt()
+    val useLightBackdrop = !isDark && theme.bgImage.isEmpty() && bgMode == "auto" &&
+            (spec.festival || defaultLightBg)
+    val isPhoto = bgMode == "image" || (bgMode == "auto" && spec.flow && isDark)
     val gyroLight = useLightBackdrop && theme.bgParallax && spec.flow
     val gyroPhoto = isPhoto && theme.bgParallax
     // 背景三档（照片 / 纯色 / 渐变 / 本地图）的绘制统一走这里；
     // 浅色默认模式铺日光柔和渐变与柔色光斑，让液态玻璃透镜能真正折射色彩。
-    Box(Modifier.fillMaxSize().background(if (isDark) Color(theme.bg) else MwTokens.bg)) {
+    Box(Modifier.fillMaxSize().background(Color(theme.bg))) {
         Box(Modifier.fillMaxSize().layerBackdrop(sceneBd)) {
             if (useLightBackdrop) {
                 MwLightSceneBackdrop(spec, photoVer, context)
