@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
@@ -98,12 +99,15 @@ object NewYearDialog {
             val compose = ComposeView(activity)
             try {
                 compose.setContent {
-                    DialogContent(onClose = {
-                        dismiss(overlay)
-                    }, onReport = {
-                        dismiss(overlay)
-                        onReport?.run()
-                    })
+                    androidx.compose.runtime.CompositionLocalProvider(
+                            LocalPluginStyles provides com.mineways.plugin.PluginUi.composeStyles(activity)) {
+                        DialogContent(onClose = {
+                            dismiss(overlay)
+                        }, onReport = {
+                            dismiss(overlay)
+                            onReport?.run()
+                        })
+                    }
                 }
             } catch (t: Throwable) {
                 return false
@@ -193,6 +197,20 @@ private fun DialogContent(onClose: () -> Unit, onReport: () -> Unit) {
     LaunchedEffect(Unit) {
         enter.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
     }
+    // 组件样式钩子 dialog：圆角 / 底色 / 不透明度 / 宽度百分比（主题与插件弹层统一生效）
+    val dlgSt = pluginStyle("dialog")
+    val dlgRadius = dlgSt.psInt("radius", 24).coerceIn(0, 40).dp
+    val dlgWidth = dlgSt.psInt("width", 86).coerceIn(50, 100) / 100f
+    val dlgBg = dlgSt.psColor("bg", Color.Unspecified)
+    val dlgAlpha = dlgSt.psInt("alpha", 95).coerceIn(0, 100) / 100f
+    val cardShape = RoundedCornerShape(dlgRadius)
+    val cardFill: Brush = if (dlgBg.isSpecified) {
+        Brush.verticalGradient(listOf(
+                dlgBg.copy(alpha = dlgAlpha),
+                dlgBg.copy(alpha = (dlgAlpha * 0.88f).coerceIn(0f, 1f))))
+    } else {
+        Brush.verticalGradient(listOf(cardTop, cardBottom))
+    }
 
     Box(
             modifier = Modifier
@@ -222,14 +240,14 @@ private fun DialogContent(onClose: () -> Unit, onReport: () -> Unit) {
 
         Box(
                 modifier = Modifier
-                        .fillMaxWidth(0.86f)
+                        .fillMaxWidth(dlgWidth)
                         .graphicsLayer(alpha = enter.value, translationY = (1f - enter.value) * 28f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Brush.verticalGradient(listOf(cardTop, cardBottom)))
+                        .clip(cardShape)
+                        .background(cardFill)
                         .border(
                                 width = 1.dp,
                                 color = gilt.copy(alpha = 0.42f),
-                                shape = RoundedCornerShape(24.dp))
+                                shape = cardShape)
                         // 卡片自己吃掉点击，避免点正文就关掉
                         .clickable(
                                 interactionSource = remember { MutableInteractionSource() },

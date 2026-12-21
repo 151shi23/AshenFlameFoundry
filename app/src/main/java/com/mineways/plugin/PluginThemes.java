@@ -118,8 +118,11 @@ public final class PluginThemes {
     public static void select(Context c, Theme th) {
         String v = th == null ? "" : (th.pluginId + "|" + th.file);
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(K_SELECTED, v).apply();
-        // 主题切换可能带来新的导航/功能图标：清图标缓存并让界面重建（MwSkin.bump → onResume recreate）
+        // 主题切换可能带来新的导航/功能图标：清图标/文案/样式缓存并让界面重建（MwSkin.bump → onResume recreate）
         try { PluginIcons.clearCache(); } catch (Throwable ignored) {}
+        try { invalidateCurrent(); } catch (Throwable ignored) {}
+        try { MwStrings.invalidate(); } catch (Throwable ignored) {}
+        try { PluginUi.invalidateStyles(); } catch (Throwable ignored) {}
         try { com.mineways.ui.skin.MwSkin.bump(c); } catch (Throwable ignored) {}
     }
 
@@ -231,6 +234,58 @@ public final class PluginThemes {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    // ---------------------------------------------------------------- 当前主题原始 JSON（共享缓存）
+
+    private static volatile String curJsonKey = "";
+    private static volatile JSONObject curJsonCache;
+
+    /**
+     * 当前选中主题包的原始 JSON（未套 light/dark、未跑 script）。
+     *
+     * <p>文案引擎（{@link MwStrings}）与组件样式钩子（{@link PluginUi}）都需要读主题文件里的
+     * {@code strings}/{@code styles}/{@code nav*}，以前各自读盘、各自缓存，停用/改文件后容易不同步。
+     * 这里统一按「选中键 + 文件签名 + 启用状态」缓存一份，所有消费者共用。</p>
+     *
+     * @return 没有选中主题、插件被停用/下架、文件缺失或解析失败时返回 null
+     */
+    public static JSONObject currentJson(Context c) {
+        try {
+            String sel = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_SELECTED, "");
+            if (sel == null || sel.isEmpty()) {
+                curJsonKey = "";
+                curJsonCache = null;
+                return null;
+            }
+            String[] parts = sel.split("\\|", 2);
+            if (parts.length < 2) return null;
+            PluginManager mgr = PluginManager.get(c);
+            PluginPackage p = mgr.find(parts[0]);
+            if (p == null || p.manifest == null || !mgr.enabled(p)) {
+                curJsonKey = "";
+                curJsonCache = null;
+                return null;
+            }
+            File f = new File(mgr.pluginDir(p), PluginManifest.cleanRel(parts[1]));
+            if (!f.isFile()) return null;
+            String key = sel + "@" + f.lastModified() + ":" + f.length() + "|" + (mgr.enabled(p) ? "1" : "0");
+            if (key.equals(curJsonKey) && curJsonCache != null) return curJsonCache;
+            byte[] b = PluginInstaller.readEntry(new FileInputStream(f), 512 * 1024);
+            if (b == null) return null;
+            JSONObject o = new JSONObject(new String(b, "UTF-8"));
+            curJsonKey = key;
+            curJsonCache = o;
+            return o;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 清共享缓存（主题切换 / 插件启停 / 调试面板刷新）。 */
+    public static void invalidateCurrent() {
+        curJsonKey = "";
+        curJsonCache = null;
     }
 
     private static volatile String overlayKey = "";

@@ -110,6 +110,36 @@ public final class PluginIcons {
         return null;
     }
 
+    /**
+     * 直接按图标规格（SVG / 包内相对路径 / URL / data URI）取位图。
+     * 供底栏 navIcons（主题 JSON / contributes.nav）这类「值本身就是 spec」的场景使用；
+     * 相对路径优先在选中主题包内解析，其次退回第一个启用插件；失败返回 null。
+     */
+    public static Bitmap bitmapForSpec(Context c, String spec) {
+        if (c == null || spec == null || spec.trim().isEmpty()) return null;
+        try {
+            if (!PluginManager.systemOn()) return null;
+            PluginManager mgr = PluginManager.get(c);
+            PluginPackage pkg = null;
+            try {
+                PluginThemes.Theme th = PluginThemes.selected(c);
+                if (th != null) pkg = mgr.find(th.pluginId);
+            } catch (Throwable ignored) {
+            }
+            if (pkg == null) {
+                for (PluginPackage p : mgr.enabledList()) {
+                    if (p != null) {
+                        pkg = p;
+                        break;
+                    }
+                }
+            }
+            return loadSpec(c, mgr, pkg, spec);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     /** 内置图标名 → 对应页签名（用于 contributes.navIcons 按名字匹配）。 */
     public static String titleForKey(String iconKey) {
         if (iconKey == null) return "";
@@ -142,6 +172,16 @@ public final class PluginIcons {
     private static String specFromManifest(Context c, PluginManager mgr, PluginPackage p, String key) {
         if (p == null || p.manifest == null || p.manifest.contributes == null) return null;
         JSONObject co = p.manifest.contributes;
+        // 0) contributes.nav.navIcons：底栏可配置里的图标覆盖
+        JSONObject navObj = co.optJSONObject("nav");
+        if (navObj != null) {
+            JSONObject navIcons = navObj.optJSONObject("navIcons");
+            if (navIcons != null) {
+                String v = navIcons.optString(key, "");
+                if (v.isEmpty()) v = navIcons.optString(titleForKey(key), "");
+                if (!v.isEmpty()) return v;
+            }
+        }
         // 1) contributes.navIcons：按内置页签名或图标名
         JSONObject nav = co.optJSONObject("navIcons");
         if (nav != null) {

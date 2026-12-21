@@ -1,6 +1,10 @@
 package com.mineways.ui.skin
 
+import com.mineways.ui.LocalPluginStyles
 import com.mineways.ui.PluginSlotRaw
+import com.mineways.ui.pluginStyle
+import com.mineways.ui.psColor
+import com.mineways.ui.psInt
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -58,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.font.FontWeight
@@ -216,7 +221,10 @@ class SkinActivity : AppCompatActivity() {
         // 和 MwHost 同一条路：ComposeView 挂在 Activity 的视图树里，不额外造 owner。
         val view = ComposeView(this)
         view.setContent {
-            SkinScreen(this, MwSkin.load(this))
+            androidx.compose.runtime.CompositionLocalProvider(
+                    LocalPluginStyles provides com.mineways.plugin.PluginUi.composeStyles(this)) {
+                SkinScreen(this, MwSkin.load(this))
+            }
         }
         setContentView(view)
     }
@@ -1545,12 +1553,20 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
 
         if (showQr) {
             val bmp = qrBitmap
+            // 组件样式钩子 dialog：圆角 / 底色 / 不透明度（Compose Dialog 通过 CompositionLocal 拿覆盖表）
+            val dlgSt = pluginStyle("dialog")
+            val dlgRadius = dlgSt.psInt("radius", 18).coerceIn(0, 40).dp
+            val dlgShape = RoundedCornerShape(dlgRadius)
+            val dlgBgHook = dlgSt.psColor("bg", Color.Unspecified)
+            val dlgAlpha = dlgSt.psInt("alpha", 100).coerceIn(0, 100) / 100f
+            val dlgBg = if (dlgBgHook.isSpecified) dlgBgHook.copy(alpha = dlgAlpha)
+            else if (com.mineways.ui.MwTokens.onColorFor(Color(theme.bg)) == Color.Black) Color(0xFFFFFFFF) else Color(0xFF121212)
             Dialog(onDismissRequest = { showQr = false }) {
                 Column(
                         Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(if (com.mineways.ui.MwTokens.onColorFor(Color(theme.bg)) == Color.Black) Color(0xFFFFFFFF) else Color(0xFF121212))
-                                .border(1.dp, line, RoundedCornerShape(18.dp))
+                                .clip(dlgShape)
+                                .background(dlgBg)
+                                .border(1.dp, line, dlgShape)
                                 .padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("主题二维码", color = fg, fontSize = 15.sp,

@@ -110,11 +110,16 @@ fun MwTabScreen(host: MwUiHost, index: Int, bottomPad: Dp) {
  * 只按标题判定（标题由 aboutBlocks 固定，云控只改说明不改标题），缺省进「鸣谢」，
  * 这样以后新增的鸣谢板块不会漏掉。
  */
-private fun aboutSectionOf(title: String?): Int = when (title) {
-    "关于本应用", "快捷入口", "设置分享", "登录与身份", "个性化" -> 0
-    "说明与社区", "开发者", "贡献者", "友链" -> 1
-    "诊断与日志", "云端配置" -> 2
-    else -> 3
+private fun aboutSectionOf(title: String?, context: android.content.Context? = null): Int {
+    val t = title ?: ""
+    fun hit(vararg names: String): Boolean =
+            names.any { it == t || (context != null && mwText(context, it) == t) }
+    return when {
+        hit("关于本应用", "快捷入口", "设置分享", "登录与身份", "个性化") -> 0
+        hit("说明与社区", "开发者", "贡献者", "友链") -> 1
+        hit("诊断与日志", "云端配置") -> 2
+        else -> 3
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -133,11 +138,14 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
     val meta = remember(host, skinVer) { host.aboutMeta() }
     val blocks = remember(host) { host.aboutBlocks() }
     // 二级菜单：关于页四大组；计数随云控下架实时变化，切换状态跨重组保存
-    val sections = remember { listOf("概览", "社区", "诊断", "鸣谢") }
+    val sections = remember(skinVer) {
+        listOf(mwText(context, "概览"), mwText(context, "社区"),
+                mwText(context, "诊断"), mwText(context, "鸣谢"))
+    }
     var section by rememberSaveable("about_section") { mutableStateOf(0) }
     val counts = remember(blocks) {
         intArrayOf(0, 0, 0, 0).also { arr ->
-            for (b in blocks) arr[aboutSectionOf(b.title)]++
+            for (b in blocks) arr[aboutSectionOf(b.title, context)]++
         }
     }
     val tier = rememberMwTier(LocalContext.current)
@@ -263,7 +271,7 @@ fun MwAboutScreen(host: MwUiHost, bottomPad: Dp) {
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            val visible = blocks.filter { aboutSectionOf(it.title) == section }
+            val visible = blocks.filter { aboutSectionOf(it.title, context) == section }
             if (visible.isEmpty()) {
                 item(key = "about-empty") {
                     MwGlassPanel(sceneBd, spec, tier, Modifier.fillMaxWidth(),

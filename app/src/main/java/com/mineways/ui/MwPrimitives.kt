@@ -232,7 +232,9 @@ fun MwIconTile(
 @Composable
 fun MwBadge(text: String, color: Color, filled: Boolean = false, modifier: Modifier = Modifier) {
     // 主题 badge_scale（80–130%）整体缩放：尺寸、圆角、内边距、字号一起走，避免只大字不撑框。
-    val k = MwTokens.badgeScale
+    // 组件样式钩子 badge.scale 优先级更高（百分比，50–200）。
+    val badgeHook = pluginStyle("badge").psInt("scale", 100).coerceIn(50, 200) / 100f
+    val k = MwTokens.badgeScale * badgeHook
     val shape = com.kyant.shapes.RoundedRectangle((8f * k).dp, com.kyant.shapes.RoundedCornerStyle.Continuous)
     // 主题 badge_filled 可以统一改成实心/描边；auto 时听调用点的。
     val solid = MwTokens.badgeFilled ?: filled
@@ -278,10 +280,14 @@ private fun rememberMutableSource(): MutableInteractionSource =
 fun MwSectionHeader(title: String, subtitle: String? = null, trailing: String? = null,
         spec: MwTokens.Spec = MwDefaultSpec,
         modifier: Modifier = Modifier) {
+    // 组件样式钩子 sectionBar：强调条形态（bar/dot/none）与隐藏
+    val secSt = pluginStyle("sectionBar")
+    if (secSt.psRemove()) return
+    val secStyle = secSt.psStr("style", MwTokens.sectionBarStyle)
     Row(modifier.fillMaxWidth().padding(top = MwTokens.gapXl, bottom = MwTokens.gapMd),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(MwTokens.gapSm)) {
-        when (MwTokens.sectionBarStyle) {
+        when (secStyle) {
             "dot" -> Box(Modifier.size(5.dp)
                     .background(spec.accent, RoundedCornerShape(3.dp)))
             "none" -> Unit

@@ -20,6 +20,7 @@ import com.mineways.kit.FeedbackKit;
 import com.mineways.kit.ShareKit;
 import com.mineways.ui.MwViews;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -143,6 +144,66 @@ public final class PluginBridge {
                 }
             }
             o.put("overlay", ov);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /**
+     * 组件样式钩子 / 底栏 / 文案的说明表（调试面板与作者工具用）。
+     * 字段与 {@link PluginUi#STYLE_SLOTS} 保持同一来源，避免「代码接了、文档没写」。
+     */
+    @JavascriptInterface
+    public String uiSchema() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            JSONArray slots = new JSONArray();
+            for (String s : PluginUi.STYLE_SLOTS) slots.put(s);
+            o.put("styleSlots", slots);
+            JSONObject slotFields = new JSONObject();
+            slotFields.put("home.card", "radius,fill,alpha,border,gap,rowHeight,showArrow,showSub,showDividers,titleAlign,iconSide,remove,add,replace");
+            slotFields.put("home.topbar", "height,titleSize,align,actions,remove,add,replace.title");
+            slotFields.put("home.search", "height,style,hint,showIcon,remove");
+            slotFields.put("nav.bar", "height,iconSize,labelSize,labels");
+            slotFields.put("dialog", "radius,bg,alpha,width");
+            slotFields.put("button", "height,radius,textSize,remove");
+            slotFields.put("sectionBar", "style,remove,add");
+            slotFields.put("empty", "title,remove");
+            slotFields.put("badge", "scale");
+            o.put("slotFields", slotFields);
+            JSONObject nav = new JSONObject();
+            nav.put("keys", new JSONArray(java.util.Arrays.asList(PluginNav.BASE_KEYS)));
+            nav.put("fields", "navHidden,navOrder,navTitles,navIcons; contributes.tabs[].replace/hidden/order");
+            o.put("nav", nav);
+            JSONObject strings = new JSONObject();
+            strings.put("match", new JSONArray(java.util.Arrays.asList("exact", "contains", "regex")));
+            strings.put("placeholders", new JSONArray(java.util.Arrays.asList("{0}", "{1..9}", "{key}")));
+            strings.put("fields", "find,replace,match,page");
+            o.put("strings", strings);
+            o.put("systemOn", PluginManager.systemOn());
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 组件样式 / 文案 / 底栏的当前生效快照（调试面板：每个槽位的生效值、规则命中、底栏计划）。 */
+    @JavascriptInterface
+    public String uiDebug() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("systemOn", PluginManager.systemOn());
+            JSONObject styles = new JSONObject();
+            java.util.Map<String, JSONObject> all = PluginUi.styles(act);
+            for (java.util.Map.Entry<String, JSONObject> e : all.entrySet()) {
+                styles.put(e.getKey(), e.getValue());
+            }
+            o.put("styles", styles);
+            o.put("strings", MwStrings.report(act));
+            o.put("stringRuleCount", MwStrings.ruleCount(act));
             return o.toString();
         } catch (Throwable t) {
             return err("ERROR");

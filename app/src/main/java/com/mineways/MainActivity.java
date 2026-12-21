@@ -108,6 +108,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private final List<com.mineways.plugin.PluginTabs.Tab> pluginTabs = new ArrayList<>();
     /** 建界面时插件页签的签名；回前台对不上就 recreate（启用/停用页签插件无需杀进程）。 */
     private String tabsBuiltSig = "";
+    /** 底栏计划：可见顺序 / 标题 / 图标 / 隐藏 / 插件顶替内置（见 PluginNav）。 */
+    private volatile com.mineways.plugin.PluginNav.Plan navPlan;
 
     private LiquidGlassNav glassNav;
     /** 软件内悬浮播放条（同意后挂在内容层上，切到任何页签都还在）。 */
@@ -826,10 +828,18 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
      */
     private void applyNavIconOverrides() {
         if (glassNav == null) return;
-        final int n = tabTitles.size();
+        final java.util.List<Integer> vis = new ArrayList<>(navVisible());
+        final int n = vis.size();
         if (n <= 0) return;
-        final java.util.List<String> titles = new ArrayList<>(tabTitles);
-        final java.util.List<Integer> icons = new ArrayList<>(tabIcons);
+        final java.util.List<String> titles = new ArrayList<>();
+        final java.util.List<Integer> icons = new ArrayList<>();
+        final java.util.List<String> specs = new ArrayList<>();
+        for (int idx : vis) {
+            titles.add(idx >= 0 && idx < tabTitles.size() ? tabTitles.get(idx) : "");
+            icons.add(idx >= 0 && idx < tabIcons.size() ? tabIcons.get(idx) : BASE_ICONS[0]);
+            String sp = navPlan != null ? navPlan.icons.get(idx) : null;
+            specs.add(sp == null ? "" : sp);
+        }
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -837,13 +847,19 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                 for (int i = 0; i < n; i++) {
                     android.graphics.Bitmap b = null;
                     try {
-                        String iconName = "";
-                        try {
-                            iconName = getResources().getResourceEntryName(icons.get(i));
-                        } catch (Throwable ignored) {
+                        String spec = specs.get(i);
+                        if (!spec.isEmpty()) {
+                            b = com.mineways.plugin.PluginIcons.bitmapForSpec(MainActivity.this, spec);
                         }
-                        if (!iconName.isEmpty()) {
-                            b = com.mineways.plugin.PluginIcons.bitmapFor(MainActivity.this, iconName);
+                        String iconName = "";
+                        if (b == null) {
+                            try {
+                                iconName = getResources().getResourceEntryName(icons.get(i));
+                            } catch (Throwable ignored) {
+                            }
+                            if (!iconName.isEmpty()) {
+                                b = com.mineways.plugin.PluginIcons.bitmapFor(MainActivity.this, iconName);
+                            }
                         }
                         if (b == null) {
                             b = com.mineways.plugin.PluginIcons.bitmapFor(MainActivity.this, titles.get(i));
@@ -878,6 +894,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
                         com.mineways.ui.skin.MwSkin.glassTintArgb(th));
                 glassNav.setSizes(th.getNavHeight(), th.getNavIconSize(), th.getNavLabelSize());
                 glassNav.setColors(navAccent(), com.mineways.ui.MwViews.text3(this));
+                applyNavBarStyle();
                 applyNavIconOverrides();
             }
         } catch (Throwable ignored) {
@@ -983,8 +1000,11 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             com.mineways.ui.MwAiBus.open.setValue(false);
             return;
         }
-        if (currentTab != 0) {
-            selectTab(0, true);
+        // 返回键回「底栏第一个可见页签」（主题可隐藏/替换内置「全部」页签）
+        int homeTab = navInternalAt(0);
+        if (homeTab < 0) homeTab = 0;
+        if (currentTab != homeTab) {
+            selectTab(homeTab, true);
             return;
         }
         super.onBackPressed();
@@ -1065,15 +1085,12 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             // 标签由玻璃栏自己用 Compose 画（图标 + 文字）——只有画在 Compose 层里，
             // 滑块的玻璃才能把图标文字录进背景，拖动时边缘扫过它们才会折射、模糊
             ensureTabs();
-            int[] navIcons = new int[tabIcons.size()];
-            for (int i = 0; i < navIcons.length; i++) {
-                navIcons[i] = tabIcons.get(i);
-            }
-            glassNav.setTabs(navIcons, tabTitles.toArray(new String[0]));
-            applyNavIconOverrides();
-            glassNav.setSelected(currentTab, false);
-            // 手指拖动高亮块松手 → 切页（玄戒 onDragStopped → onTabSelected）
-            glassNav.setOnTabSelectedListener(index -> selectTab(index, true));
+            // 底栏可配置：按 PluginNav 计划设置可见页签；点击位置映射回内部索引
+            glassNav.setOnTabSelectedListener(pos -> {
+                int internal = navInternalAt(pos);
+                if (internal >= 0) selectTab(internal, true);
+            });
+            applyNavTabs();
             glassNav.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, orr, ob) -> {
                 int pad = v.getHeight() + dp(28);      // 栏高 + 一点余量，最后一行不会被胶囊压住
                 if (pad != pageBottomPad) {
@@ -2888,7 +2905,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         setNavHidden(com.mineways.ui.MwAiBus.open.getValue());
         // 标签配色（选中加粗 + 强调色）由玻璃栏自己刷，这里只同步选中项
         if (glassNav != null) {
-            glassNav.setSelected(idx, true);
+            glassNav.setSelected(navPosOf(idx), true);
             // 每页签强调色跟着页签走（tab_accent0~3）
             glassNav.setColors(navAccent(), com.mineways.ui.MwViews.text3(this));
             glassNav.refreshBackdrop();
@@ -2955,14 +2972,94 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private String pluginTabsSignature() {
         StringBuilder sb = new StringBuilder();
         try {
-            for (com.mineways.plugin.PluginTabs.Tab t
-                    : com.mineways.plugin.PluginTabs.list(this)) {
+            java.util.List<com.mineways.plugin.PluginTabs.Tab> tabs =
+                    com.mineways.plugin.PluginTabs.list(this);
+            for (com.mineways.plugin.PluginTabs.Tab t : tabs) {
                 sb.append(t.pluginId).append('|').append(t.title).append('|')
                         .append(t.page).append('|').append(t.iconSpec).append(';');
             }
+            // 底栏配置（navHidden/navOrder/navTitles/navIcons/replace）变化也要热刷新
+            sb.append("||nav:").append(com.mineways.plugin.PluginNav.signature(
+                    this, BASE_TAB_COUNT, java.util.Arrays.asList(BASE_TITLES), tabs));
         } catch (Throwable ignored) {
         }
         return sb.toString();
+    }
+
+    // ---------------------------------------------------------------- 底栏计划（PluginNav）
+
+    /** 底栏当前可见的内部索引顺序；未解析时退回全部页签。 */
+    private java.util.List<Integer> navVisible() {
+        com.mineways.plugin.PluginNav.Plan p = navPlan;
+        if (p != null && !p.visible.isEmpty()) {
+            return p.visible;
+        }
+        java.util.ArrayList<Integer> all = new java.util.ArrayList<>();
+        for (int i = 0; i < tabTitles.size(); i++) all.add(i);
+        return all;
+    }
+
+    /** 内部索引 → 底栏位置（不可见时给 0，避免越界）。 */
+    private int navPosOf(int internal) {
+        int p = navVisible().indexOf(internal);
+        return p >= 0 ? p : 0;
+    }
+
+    /** 底栏位置 → 内部索引（越界返回 -1）。 */
+    private int navInternalAt(int pos) {
+        java.util.List<Integer> v = navVisible();
+        return pos >= 0 && pos < v.size() ? v.get(pos) : -1;
+    }
+
+    /** 解析底栏计划并把标题覆盖写回 tabTitles（底栏与页面标题共用）。 */
+    private void applyNavPlan() {
+        try {
+            if (tabTitles.isEmpty()) return;
+            navPlan = com.mineways.plugin.PluginNav.resolve(this, BASE_TAB_COUNT,
+                    java.util.Arrays.asList(BASE_TITLES), pluginTabs);
+            for (java.util.Map.Entry<Integer, String> e : navPlan.titles.entrySet()) {
+                int idx = e.getKey();
+                String v = e.getValue();
+                if (idx >= 0 && idx < tabTitles.size() && v != null && !v.isEmpty()) {
+                    tabTitles.set(idx, v);
+                }
+            }
+        } catch (Throwable t) {
+            navPlan = null;
+        }
+    }
+
+    /** 把当前底栏计划灌给玻璃导航栏（可见项、顺序、标题、图标覆盖）。 */
+    private void applyNavTabs() {
+        if (glassNav == null) return;
+        ensureTabs();
+        java.util.List<Integer> vis = navVisible();
+        int[] icons = new int[vis.size()];
+        String[] titles = new String[vis.size()];
+        for (int i = 0; i < vis.size(); i++) {
+            int idx = vis.get(i);
+            icons[i] = idx >= 0 && idx < tabIcons.size() ? tabIcons.get(idx) : BASE_ICONS[0];
+            titles[i] = idx >= 0 && idx < tabTitles.size() ? tabTitles.get(idx) : "";
+        }
+        glassNav.setTabs(icons, titles);
+        glassNav.setSelected(navPosOf(currentTab), false);
+        applyNavBarStyle();
+        applyNavIconOverrides();
+    }
+
+    /** 组件样式钩子 nav.bar：覆盖底栏高度 / 图标 / 字号 / 标签形态（优先级高于主题令牌）。 */
+    private void applyNavBarStyle() {
+        if (glassNav == null) return;
+        try {
+            com.mineways.ui.skin.MwTheme th = com.mineways.ui.skin.MwSkin.load(this);
+            int h = com.mineways.plugin.PluginUi.styleInt(this, "nav.bar", "height", th.getNavHeight());
+            int ic = com.mineways.plugin.PluginUi.styleInt(this, "nav.bar", "iconSize", th.getNavIconSize());
+            int lb = com.mineways.plugin.PluginUi.styleInt(this, "nav.bar", "labelSize", th.getNavLabelSize());
+            glassNav.setSizes(h, ic, lb);
+            String labels = com.mineways.plugin.PluginUi.styleStr(this, "nav.bar", "labels", th.getNavLabels());
+            glassNav.setLabelMode("icons".equals(labels) ? 1 : ("text".equals(labels) ? 2 : 0));
+        } catch (Throwable ignored) {
+        }
     }
 
     private void ensureTabs() {
@@ -2970,7 +3067,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             return;
         }
         for (int i = 0; i < BASE_TAB_COUNT; i++) {
-            tabTitles.add(com.mineways.plugin.PluginUi.text(this, BASE_TITLES[i]));
+            tabTitles.add(com.mineways.plugin.MwStrings.tPage(this, "MainActivity", BASE_TITLES[i]));
             tabIcons.add(BASE_ICONS[i]);
             tabTags.add(BASE_TAGS[i]);
             tabDests.add(BASE_DESTS[i]);
@@ -2985,6 +3082,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             tabTags.add(null);
             tabDests.add(0);                 // 目的地 id 由 addPluginDestinations 回填
         }
+        applyNavPlan();
     }
 
     /**
@@ -3078,7 +3176,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         com.mineways.ui.MwTabMeta meta = new com.mineways.ui.MwTabMeta();
         meta.title = tabTitles.get(index);
         // 插件/主题包可改首页大标题（"工具箱"）
-        meta.heroTitle = com.mineways.plugin.PluginUi.text(this,
+        meta.heroTitle = com.mineways.plugin.MwStrings.tPage(this, "MainActivity",
                 index == 0 ? "工具箱" : tabTitles.get(index));
         String hint = tabHint(index);
         String h = hint == null ? mwCountLine(pool) : hint;
@@ -3087,12 +3185,12 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         meta.stats = com.mineways.cloud.UiFlags.desc("tab_" + index + "_stats", mwCountLine(pool));
         meta.searchHint = com.mineways.cloud.UiFlags.desc("tab_" + index + "_search",
                 index == 0 ? "搜功能、站点、分类（如：皮肤 / 存档 / 光影）" : "");
-        // 主题包的文案覆盖（contributes.ui 的 find/set）：标题、说明、统计行、搜索占位
-        meta.title = com.mineways.plugin.PluginUi.text(this, meta.title);
-        meta.heroTitle = com.mineways.plugin.PluginUi.text(this, meta.heroTitle);
-        meta.hint = com.mineways.plugin.PluginUi.text(this, meta.hint);
-        meta.stats = com.mineways.plugin.PluginUi.text(this, meta.stats);
-        meta.searchHint = com.mineways.plugin.PluginUi.text(this, meta.searchHint);
+        // 主题包的文案覆盖（strings / contributes.ui）：标题、说明、统计行、搜索占位
+        meta.title = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", meta.title);
+        meta.heroTitle = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", meta.heroTitle);
+        meta.hint = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", meta.hint);
+        meta.stats = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", meta.stats);
+        meta.searchHint = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", meta.searchHint);
         if (index <= 1) {
             java.util.List<String> cats = new ArrayList<>();
             cats.add("全部");
@@ -3198,10 +3296,12 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private com.mineways.ui.MwBlock mwGroup(String title, String subtitle,
             java.util.List<HomeIndex.Item> tools) {
         com.mineways.ui.MwBlock block = new com.mineways.ui.MwBlock();
-        block.title = title;
-        block.subtitle = com.mineways.cloud.UiFlags.desc(
-                "group_" + com.mineways.cloud.UiFlags.key(title), subtitle);
-        block.trailing = tools.size() + " 项";
+        block.title = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", title);
+        block.subtitle = com.mineways.plugin.MwStrings.tPage(this, "MainActivity",
+                com.mineways.cloud.UiFlags.desc(
+                        "group_" + com.mineways.cloud.UiFlags.key(title), subtitle));
+        block.trailing = com.mineways.plugin.MwStrings.tPage(this, "MainActivity",
+                tools.size() + " 项");
         block.grid = true;
         java.util.List<com.mineways.ui.MwCell> cells = new ArrayList<>();
         int n = 1;
@@ -3228,10 +3328,10 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     /** 一个入口 → 一格。徽标与说明沿用旧卡片的判断（已解锁 / 白名单 / 停用原因）。 */
     private com.mineways.ui.MwCell mwCell(HomeIndex.Item tool, int number) {
         com.mineways.ui.MwCell cell = new com.mineways.ui.MwCell();
-        cell.title = com.mineways.plugin.PluginUi.text(this, tool.title);
+        cell.title = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", tool.title);
         // 单条副标题：ui_hide_desc 总关；ui_desc_tool_<pageKey> 单独覆盖
-        cell.sub = com.mineways.cloud.UiFlags.desc(
-                "tool_" + tool.pageKey, tool.sub);
+        cell.sub = com.mineways.plugin.MwStrings.tPage(this, "MainActivity",
+                com.mineways.cloud.UiFlags.desc("tool_" + tool.pageKey, tool.sub));
         cell.iconRes = tool.icon;
         // 插件 / 主题包按条目标题换图标；没配就保持原图标
         cell.iconPath = com.mineways.plugin.PluginUi.iconPath(this, tool.title);
@@ -3265,13 +3365,15 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     @Override
     public com.mineways.ui.MwTabMeta aboutMeta() {
         com.mineways.ui.MwTabMeta meta = new com.mineways.ui.MwTabMeta();
-        meta.title = "关于";
-        meta.hint = com.mineways.cloud.UiFlags.desc("about",
-                "版本 " + versionName() + " · 内置 " + (LOCAL_TOOLS.length
-                        + com.mineways.localfeat.LocalFeatures.size())
-                        + " 个本机功能 · 收录 " + WEB_TOOLS.length + " 个在线工具");
-        meta.stats = com.mineways.cloud.UiFlags.desc("about_stats",
-                com.mineways.cloud.CloudCatalog.status());
+        meta.title = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", "关于");
+        meta.hint = com.mineways.plugin.MwStrings.tPage(this, "MainActivity",
+                com.mineways.cloud.UiFlags.desc("about",
+                        "版本 " + versionName() + " · 内置 " + (LOCAL_TOOLS.length
+                                + com.mineways.localfeat.LocalFeatures.size())
+                                + " 个本机功能 · 收录 " + WEB_TOOLS.length + " 个在线工具"));
+        meta.stats = com.mineways.plugin.MwStrings.tPage(this, "MainActivity",
+                com.mineways.cloud.UiFlags.desc("about_stats",
+                        com.mineways.cloud.CloudCatalog.status()));
         meta.searchHint = "";
         meta.categories = java.util.Collections.emptyList();
         return meta;
@@ -3634,18 +3736,29 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private com.mineways.ui.MwBlock mwTextBlock(String title, String subtitle,
             java.util.List<com.mineways.ui.MwCell> cells) {
         com.mineways.ui.MwBlock block = new com.mineways.ui.MwBlock();
-        block.title = title;
+        block.title = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", title);
         // 关于页的分组说明不再画：标题 + 行本身已经说明结构
         block.subtitle = null;
         block.trailing = null;
         block.grid = false;
+        if (cells != null) {
+            for (com.mineways.ui.MwCell cell : cells) {
+                if (cell == null) continue;
+                if (cell.title != null) {
+                    cell.title = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", cell.title);
+                }
+                if (cell.sub != null) {
+                    cell.sub = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", cell.sub);
+                }
+            }
+        }
         block.cells = cells;
         return block;
     }
 
     private com.mineways.ui.MwCell mwValue(String label, String value) {
         com.mineways.ui.MwCell cell = new com.mineways.ui.MwCell();
-        cell.title = label;
+        cell.title = com.mineways.plugin.MwStrings.tPage(this, "MainActivity", label);
         cell.value = value;
         return cell;
     }
