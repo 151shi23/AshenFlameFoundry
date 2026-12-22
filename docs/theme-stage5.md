@@ -89,3 +89,15 @@ NavController 没有 back stack 可恢复，不会再抛该异常。
   `PlazaFlags.on()` / `legacyUi()` 打开 `PlazaActivity` 或 `PlazaLegacyActivity`）。
 - `openToolStatic()`：命中 plaza key 时直接打开资源广场，返回 `{ok:true}`；云控关闭返回 DISABLED。
 - `hostRun()` / `hostRunAsync()`：`action=1` 且 `HomeIndex.find` 为 null 时，plaza key 走 `openPlaza()`。
+
+## 8. 5.71 / 微信主题 4.0.4：资源广场改为微信主题
+
+资源广场原先点击后跳原生 PlazaActivity（Compose 深色界面），破坏微信主题观感。改为插件页内
+用 WeUI 组件完整呈现资源广场（搜索 / 分类 / 列表 / 详情弹层 / 下载 / 收藏 / 打开）。
+
+- 宿主 `PluginBridge` 新增桥：`hostPlazaCats()`（大分类）、`hostPlazaItems(query,category,page)`（每页 30 条、
+  只读磁盘缓存，支持搜索与分类过滤）、`hostPlazaItem(id)`（详情）、`hostPlazaFav(id)`（收藏）、
+  `hostPlazaDownload(id)`（后台下载后立即返回）、`hostPlazaOpen(id)`（FileProvider 打开已下载资源）。
+- 微信主题 `pages/plaza.html` 重写：WeUI 搜索栏（weui-search-bar）+ 分类 tab（wx-tabs）+ 资源列表
+  （weui-media-box_appmsg）+ 详情半屏弹层（weui-half-screen-dialog，含下载 / 收藏 / 打开）+ 自绘 tabbar。
+- `wx.css` 增补弹层样式；`verify.py` 的 plaza 页面组件要求同步为实际使用的 WeUI 组件。

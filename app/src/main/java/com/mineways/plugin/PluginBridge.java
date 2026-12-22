@@ -27,6 +27,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -1567,6 +1569,203 @@ public final class PluginBridge {
             String out = o.toString();
             cachePut("plaza", out);
             return out;
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    private com.mineways.plaza.PlazaCatalog.Snapshot plazaSnap() {
+        try {
+            return com.mineways.plaza.PlazaCatalog.loadCached(act);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private JSONObject plazaItemJson(com.mineways.plaza.PlazaItem it, boolean detail) throws org.json.JSONException {
+        JSONObject o = new JSONObject();
+        o.put("id", ns(it.id));
+        o.put("title", ns(it.title));
+        o.put("summary", ns(it.summary));
+        o.put("author", ns(it.author));
+        o.put("cover", ns(it.previewCover));
+        o.put("typeLabel", ns(it.typeLabel()));
+        o.put("sizeText", ns(it.sizeText()));
+        o.put("version", ns(it.version));
+        o.put("category", ns(it.category));
+        o.put("official", it.isOfficial());
+        if (detail) {
+            o.put("license", ns(it.licenseLabel()));
+            o.put("updatedAt", ns(it.updatedAt));
+            o.put("tags", new JSONArray(it.tags));
+            o.put("gallery", new JSONArray(it.gallery));
+            o.put("downloadUrl", ns(it.downloadUrl()));
+            o.put("favorite", com.mineways.plaza.PlazaFavorites.isFavorite(act, it.id));
+            o.put("downloaded", com.mineways.plaza.PlazaDownloader.downloaded(act, it) != null);
+        }
+        return o;
+    }
+
+    /** 资源广场分类（供插件页顶部 tab）。 */
+    @JavascriptInterface
+    public String hostPlazaCats() {
+        try {
+            JSONArray out = new JSONArray();
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            if (snap != null && snap.search != null && snap.search.categories != null) {
+                for (com.mineways.plaza.PlazaCategory c : snap.search.categories) {
+                    if (!c.isBig()) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("id", ns(c.id));
+                    o.put("label", ns(c.label));
+                    o.put("type", ns(c.type));
+                    out.put(o);
+                }
+            }
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("items", out);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 资源广场列表：query 搜索，category 分类，page 从 0 起，每页 30 条。 */
+    @JavascriptInterface
+    public String hostPlazaItems(String query, String category, int page) {
+        try {
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            JSONArray out = new JSONArray();
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            if (snap == null || snap.items == null) {
+                r.put("items", out);
+                r.put("hasMore", false);
+                return r.toString();
+            }
+            String q = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+            String cat = category == null ? "" : category.trim();
+            if ("all".equals(cat)) cat = "";
+            List<com.mineways.plaza.PlazaItem> matched = new ArrayList<>();
+            for (com.mineways.plaza.PlazaItem it : snap.items) {
+                if (!cat.isEmpty() && !cat.equals(it.category) && !it.categoryIds.contains(cat)) continue;
+                if (!q.isEmpty()) {
+                    String hay = (it.title + " " + it.summary + " " + it.author + " "
+                            + join(it.tags, " ")).toLowerCase(java.util.Locale.ROOT);
+                    if (hay.indexOf(q) < 0) continue;
+                }
+                matched.add(it);
+            }
+            int from = Math.max(0, page) * 30;
+            for (int i = from; i < matched.size() && i < from + 30; i++) {
+                out.put(plazaItemJson(matched.get(i), false));
+            }
+            r.put("items", out);
+            r.put("hasMore", from + 30 < matched.size());
+            r.put("total", matched.size());
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    private static String join(List<String> list, String sep) {
+        if (list == null || list.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String s : list) {
+            if (sb.length() > 0) sb.append(sep);
+            sb.append(s == null ? "" : s);
+        }
+        return sb.toString();
+    }
+
+    /** 资源详情。 */
+    @JavascriptInterface
+    public String hostPlazaItem(String id) {
+        try {
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            com.mineways.plaza.PlazaItem it = snap == null || id == null ? null : snap.byId.get(id.trim());
+            if (it == null) return err("NOT_FOUND");
+            JSONObject r = plazaItemJson(it, true);
+            r.put("ok", true);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 收藏切换。 */
+    @JavascriptInterface
+    public String hostPlazaFav(String id) {
+        try {
+            boolean on = com.mineways.plaza.PlazaFavorites.toggle(act, id);
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("favorite", on);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 下载资源（后台线程，立即返回 {"ok":true,"queued":true}）。 */
+    @JavascriptInterface
+    public String hostPlazaDownload(final String id) {
+        try {
+            if (id == null || id.trim().isEmpty()) return err("BAD_ID");
+            final com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            final com.mineways.plaza.PlazaItem it = snap == null ? null : snap.byId.get(id.trim());
+            if (it == null) return err("NOT_FOUND");
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        com.mineways.plaza.PlazaDownloader.download(act, it, null, null);
+                        act.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                toast("已下载 " + it.title);
+                            }
+                        });
+                    } catch (Throwable t) {
+                        final String msg = String.valueOf(t.getMessage());
+                        act.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                toast("下载失败：" + msg);
+                            }
+                        });
+                    }
+                }
+            }, "aff-plaza-dl").start();
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("queued", true);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 打开已下载资源。 */
+    @JavascriptInterface
+    public String hostPlazaOpen(String id) {
+        try {
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            com.mineways.plaza.PlazaItem it = snap == null || id == null ? null : snap.byId.get(id.trim());
+            if (it == null) return err("NOT_FOUND");
+            java.io.File f = com.mineways.plaza.PlazaDownloader.downloaded(act, it);
+            if (f == null || !f.isFile()) return err("NOT_DOWNLOADED");
+            Uri u = androidx.core.content.FileProvider.getUriForFile(
+                    act, act.getPackageName() + ".fileprovider", f);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(u, "application/zip");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            act.startActivity(i);
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            return r.toString();
         } catch (Throwable t) {
             return err("ERROR");
         }
