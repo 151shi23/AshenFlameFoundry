@@ -103,3 +103,28 @@ Stage 3 让插件页签可以整页顶替内置页签，但真机使用暴露了
 ### 验证
 - `gradle :app:compileDebugJavaWithJavac --offline` 通过；`python build.py && python verify.py` → 0 错误（`微信主题-4.0.1.zip`）。
 - 无设备连接，未做真机冒烟；真机验证点：切页无 loading、无白屏，点击 cell 立即出现按压态并触发动作。
+
+## 7. Stage 4.2（5.67）：修复 Navigation back stack 恢复崩溃
+
+### 问题
+真机日志（12-21 / 12-22）反复出现启动即崩：
+`IllegalStateException: Restoring the Navigation back stack failed: destination 1/2/4/5 cannot be found from NavGraph`。
+
+Stage 4 的 `addPluginDestinations()` 用 `View.generateViewId()` 在运行时给插件页签分配目的地 id
+（每次冷启动从 1 递增，正好对应日志里的 1/2/4/5），并导航到这些动态目的地、写进 NavController 的
+back stack 存档。进程重建 / `recreate()` / 配置变化时，`NavController.setGraph()` → `onGraphCreated()`
+先从存档恢复 back stack，但此刻 `buildRoot()` 里的 `addPluginDestinations()` 还没执行，graph 只有
+XML 的 5 个静态目的地，`findDestination(id)` 找不到 → 直接抛异常。
+
+### 修复
+- `MainActivity.onCreate()`：调用 `super.onCreate(cleanNavSavedState(savedInstanceState))`，
+  新增 `cleanNavSavedState()` 从保存状态里移除 `android:support:fragments`（FragmentManager 的
+  fragment / NavController back stack 存档）。MainActivity 的 FragmentManager 只承载 `nav_host`
+  一个容器，页面本体都是普通 View，清掉它不丢用户状态；NavController 每次从 `startDestination`
+  干净起步，再由 `redirectInitialDestination()` 落到插件首页、`onDestinationChanged()` →
+  `syncPluginLayer()` 同步可见 WebView。
+- 从根上断绝「存档里的动态目的地 id 在新进程里找不到」这一类崩溃（含 5.65/5.66 遗留的坏存档）。
+
+### 验证
+- `gradle :app:compileDebugJavaWithJavac --offline` 通过；release 构建见 5.67 产物。
+- 无设备连接，未做真机冒烟；真机验证点：反复杀进程 / 切深浅色 / 装插件触发 recreate 后不再崩溃。

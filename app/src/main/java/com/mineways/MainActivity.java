@@ -384,9 +384,32 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
     }
 
+    /**
+     * 清掉 FragmentManager 保存的 fragment 状态（含 NavController 的 back stack）。
+     * 见 {@link #onCreate(Bundle)} 里的 Stage 4.2 说明：动态插件目的地无法跨存档恢复，
+     * 宁可让 NavHostFragment 每次从 startDestination 干净重建，也不要恢复旧的 back stack。
+     * MainActivity 的 FragmentManager 只承载 nav_host 一个容器，页面本体都是普通 View，
+     * 清掉它不会丢任何用户状态（切页可见性由 pluginPageViews / syncPluginLayer 重新同步）。
+     */
+    private static Bundle cleanNavSavedState(Bundle savedInstanceState) {
+        if (savedInstanceState == null) return null;
+        Bundle clean = new Bundle(savedInstanceState);
+        clean.remove("android:support:fragments");
+        return clean;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+        // Stage 4.2：插件页签目的地是运行时用 View.generateViewId() 动态加进 nav_graph 的，
+        // 进程重建 / recreate 时 NavController 会从 savedInstanceState 恢复上一次的 back stack，
+        // 而此刻 addPluginDestinations() 还没执行（它在 buildRoot() 里才跑），graph 中只有 5 个
+        // 静态目的地，于是抛 "Restoring the Navigation back stack failed: destination X cannot be found"
+        // 直接让 MainActivity 启动崩溃（X 为上次进程 View.generateViewId() 生成的小整数 1/2/4/5）。
+        // 本 App 的 FragmentManager 只承载 NavHostFragment 一个容器，切页状态由 pluginPageViews /
+        // syncPluginLayer 管理，不需要恢复 Navigation 的 back stack。清掉保存的 fragment 状态，
+        // 让 NavController 每次从 startDestination 干净起步，再由 redirectInitialDestination()
+        // 落到插件首页，即可根治。
+        super.onCreate(cleanNavSavedState(savedInstanceState));
         // 桌面图标：12-31 起自动换成 2027 版，1-07 之后自动换回（原在启动闸门最前执行，现迁至主入口）
         try {
             com.mineways.newyear.IconSwitch.apply(this);
