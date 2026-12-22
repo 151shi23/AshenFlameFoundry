@@ -384,17 +384,30 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
     }
 
+    private static final String KEY_FRAGMENTS_STATE = "android:support:fragments";
+    private static final String KEY_SAVED_STATE_REGISTRY = "androidx.lifecycle.BundlableSavedStateRegistry.key";
+
     /**
-     * 清掉 FragmentManager 保存的 fragment 状态（含 NavController 的 back stack）。
-     * 见 {@link #onCreate(Bundle)} 里的 Stage 4.2 说明：动态插件目的地无法跨存档恢复，
-     * 宁可让 NavHostFragment 每次从 startDestination 干净重建，也不要恢复旧的 back stack。
-     * MainActivity 的 FragmentManager 只承载 nav_host 一个容器，页面本体都是普通 View，
-     * 清掉它不会丢任何用户状态（切页可见性由 pluginPageViews / syncPluginLayer 重新同步）。
+     * 清掉 FragmentManager 保存的 fragment 状态（含 NavHostFragment 的 navControllerState / back stack）。
+     * 注意：FragmentManager 在 AndroidX 里通过 {@code SavedStateRegistry} 注册
+     * {@code "android:support:fragments"} 这个 provider，状态实际存在 Activity savedInstanceState
+     * 的 {@code "androidx.lifecycle.BundlableSavedStateRegistry.key"} 子 Bundle 里，不在顶层 ——
+     * 只 remove 顶层 key 是删不掉的（5.67/5.68 的崩溃即由此而来）。
      */
     private static Bundle cleanNavSavedState(Bundle savedInstanceState) {
         if (savedInstanceState == null) return null;
         Bundle clean = new Bundle(savedInstanceState);
-        clean.remove("android:support:fragments");
+        clean.remove(KEY_FRAGMENTS_STATE);
+        try {
+            Bundle reg = clean.getBundle(KEY_SAVED_STATE_REGISTRY);
+            if (reg != null) {
+                Bundle reg2 = new Bundle(reg);
+                reg2.remove(KEY_FRAGMENTS_STATE);
+                reg2.remove("android-support-nav:fragment:navControllerState");
+                clean.putBundle(KEY_SAVED_STATE_REGISTRY, reg2);
+            }
+        } catch (Throwable ignored) {
+        }
         return clean;
     }
 

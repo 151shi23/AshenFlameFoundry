@@ -64,3 +64,16 @@ ExportActivity 两页已补 `R.id.page_export / page_convert`；`MainActivity.st
   任何一页缺失都不会再 NPE。
 - `MwSharedView.playReturn()`：缩略图 `BitmapDrawable` 的 bitmap 若已被回收（内存预警 / 新一次截图替换），
   直接放弃反向动画返回 false（调用方安全 finish），不再让 `ViewPropertyAnimator` 画到 recycled bitmap。
+
+## 6. 5.69：修正 Navigation back stack 恢复清理（5.67/5.68 清理 key 不对）
+
+真机 5.68 日志仍出现 `Restoring the Navigation back stack failed: destination 1 cannot be found`，位置
+`MainActivity.onCreate` → `super.onCreate(...)`。原因：AndroidX Fragment 1.6 的 `FragmentManager` 把
+fragment 状态注册成 **`SavedStateRegistry` 的 provider**（key `android:support:fragments`），实际数据存在
+Activity savedInstanceState 的 `androidx.lifecycle.BundlableSavedStateRegistry.key` 子 Bundle 里，
+而不是 savedInstanceState 顶层 —— 5.67/5.68 只 `remove("android:support:fragments")` 顶层 key 等于没删。
+
+5.69 的 `cleanNavSavedState()` 改为：复制 `SavedStateRegistry` 子 Bundle，移除其中的
+`android:support:fragments`（以及 `android-support-nav:fragment:navControllerState`），再写回。
+这样 `FragmentManager` 恢复时 `consumeRestoredStateForKey` 返回 null，NavHostFragment 全新创建，
+NavController 没有 back stack 可恢复，不会再抛该异常。
