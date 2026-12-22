@@ -276,18 +276,28 @@ public final class PluginTabView extends FrameLayout {
         }
         for (final PluginTabView v : alive) {
             try {
-                // 只通知当前真正显示在屏上的页签：切页时被 Fragment 摘下但缓存的 WebView 不重取数据，
-                // 否则每次回前台都会 5 个页签一起跑 hostHome / hostAbout（主线程同步计算）造成卡顿。
-                if (!v.isAttachedToWindow() || v.getWindowToken() == null) continue;
+                // 只通知当前真正显示在屏上的页签（Stage 4.1 起所有插件页 WebView 都常驻 attached，
+                // 必须用 isShown() 判断可见性；否则回前台会 5 个页签一起跑 hostHome 造成卡顿）。
+                if (!v.isShown()) continue;
                 v.invalidateHostCache();
                 v.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (v.isAttachedToWindow()) v.onHostResume();
+                        if (v.isShown()) v.onHostResume();
                     }
                 });
             } catch (Throwable ignored) {
             }
+        }
+    }
+
+    /** 宿主切到本页签（visibility 由 GONE → VISIBLE）：通知页面刷新底栏选中态，不重新取数 / 不重绘内容。 */
+    public void onShown() {
+        if (web == null) return;
+        try {
+            web.evaluateJavascript("try{window.__affShown&&window.__affShown();"
+                    + "window.dispatchEvent(new Event('affshown'));}catch(e){}", null);
+        } catch (Throwable ignored) {
         }
     }
 

@@ -78,3 +78,28 @@ Stage 3 让插件页签可以整页顶替内置页签，但真机使用暴露了
 - 无头浏览器（CDP 真 390 视口，浅色 + 深色）截图：首页 / 关于 / 资源页底部自绘 `weui-tabbar` 正常贴底、
   选中态为微信绿、内容不被遮挡；点击 cell 走 `hostRunAsync`、点击 tabbar 走 `hostSelectTab`、`affresume` 不重绘。
 - 无设备连接，未做真机冒烟。
+
+## 6. Stage 4.1（5.66）：插件页常驻层，切页零重载
+
+### 问题
+5.65 只是把 `PluginTabView` 按索引缓存、切页时不销毁，但插件页仍由 `NavHost` 的 `PageFragment`
+承载：每次切页 `FragmentNavigator` 都会 `replace`，旧 Fragment 的 view 被摘出容器（`onDetachedFromWindow`
+→ `web.onPause()`），新 Fragment 再把同一个 WebView 挂回去（`onAttachedToWindow` → `web.onResume()`）。
+真机上 WebView 一旦 detach/attach 就会释放并重建渲染表面、整页重新栅格化，于是每次切页都白屏 1~3 秒、
+按钮响应发卡。
+
+### 修复
+| 位置 | 改动 |
+|---|---|
+| `MainActivity` | 新增常驻层 `pluginLayer`（`FrameLayout`，位于 `nav_host` 之上、底栏/悬浮条/AI 浮层之下），插件页 WebView 全部 `addView` 到这里，始终 attached 在窗口上 |
+| `MainActivity.buildPage()` | 插件页签目的地只返回透明占位 `View`，不再把 `PluginTabView` 交给 Fragment，WebView 不随 Fragment 生命周期 detach/attach |
+| `MainActivity.onDestinationChanged()` | 新增 `syncPluginLayer(idx)`：插件页签只切 `visibility`（目标 `VISIBLE`、其余 `GONE`），内置页签整层 `GONE`；切页后调 `PluginTabView.onShown()` 通知页面刷新底栏选中态 |
+| `MainActivity.preloadPluginPages()` | 当前页稳定显示后每 350ms 预热一个其余插件页（GONE 状态加载），首次切过去零等待 |
+| `MainActivity.onDestinationChanged()` | 原生底栏 GONE（插件自绘）时不再写 `glassNav` 的 Compose 状态 / `refreshBackdrop()`，省掉每次切页的重组 |
+| `PluginTabView.dispatchResume()` | 改为 `isShown()` 判断当前可见页签（常驻后所有 WebView 都 attached） |
+| `PluginTabView.onShown()` | 新方法：`evaluateJavascript` 派发 `affshown` 事件（`window.__affShown()`），只刷底栏选中态，不重取数 |
+| 微信主题 v4.0.1 | `wx.js` 新增 `WX.onShown`；`renderTabbar` 记录页签表 key，表未变时只切 `weui-bar__item_on` class、不重建 `innerHTML`；三页注册 `WX.onShown(renderNav)` |
+
+### 验证
+- `gradle :app:compileDebugJavaWithJavac --offline` 通过；`python build.py && python verify.py` → 0 错误（`微信主题-4.0.1.zip`）。
+- 无设备连接，未做真机冒烟；真机验证点：切页无 loading、无白屏，点击 cell 立即出现按压态并触发动作。

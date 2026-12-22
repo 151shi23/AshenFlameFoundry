@@ -112,6 +112,14 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private volatile com.mineways.plugin.PluginNav.Plan navPlan;
     /** 插件页签视图缓存（Stage 4）：切页回来复用同一个 WebView，不重新加载页面。 */
     private final java.util.HashMap<Integer, View> pluginPageViews = new java.util.HashMap<>();
+    /**
+     * Stage 4.1：插件页常驻层。插件页签的 WebView 直接挂在这一层里、始终 attached 在窗口上，
+     * 切页只切 visibility —— 不再随 NavHost 的 Fragment 切换被 detach/attach（那会让 WebView
+     * 重新创建渲染表面、重新栅格化整页，真机上就是每次切页白屏 1~3 秒 + 点击发卡）。
+     */
+    private FrameLayout pluginLayer;
+    /** 当前显示在 pluginLayer 里的插件页内部索引；-1 = 没显示任何插件页。 */
+    private int shownPlugin = -1;
 
     private LiquidGlassNav glassNav;
     /** 软件内悬浮播放条（同意后挂在内容层上，切到任何页签都还在）。 */
@@ -1001,6 +1009,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
         // 插件页签 WebView 的缓存由这里统一销毁（切页不销毁，只有 Activity 销毁 / 重建才回收）
         try {
+            if (pluginLayer != null) pluginLayer.removeAllViews();
             for (View v : pluginPageViews.values()) {
                 if (v instanceof com.mineways.plugin.PluginTabView) {
                     ((com.mineways.plugin.PluginTabView) v).destroy();
@@ -1009,6 +1018,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         } catch (Throwable ignored) {
         }
         pluginPageViews.clear();
+        pluginLayer = null;
+        shownPlugin = -1;
         super.onDestroy();
     }
 
@@ -1082,6 +1093,14 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         FragmentContainerView host = new FragmentContainerView(this);
         host.setId(R.id.nav_host);          // 固定 id：进程恢复时能找回原来的 NavHost
         content.addView(host, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Stage 4.1：插件页常驻层（在 NavHost 之上、底栏 / 悬浮条 / AI 浮层之下）。
+        // 插件 WebView 不放进 Fragment，切页只切 visibility：不 detach、不销毁、不重载。
+        pluginLayer = new FrameLayout(this);
+        pluginLayer.setVisibility(View.GONE);
+        pluginLayer.setClickable(false);
+        content.addView(pluginLayer, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // 底部导航是原生 View：云控 ui_show_nav=0 / ui_hide=nav 时整条不创建，
@@ -2953,6 +2972,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
         int idx = effectiveTabIndex(pageIndexOf(destination.getId()));
         currentTab = idx;
+        // Stage 4.1：插件页签 → 显示常驻的 WebView（只切 visibility）；内置页签 → 收起常驻层
+        syncPluginLayer(idx);
         // 当前是否插件页签（决定 AI 面板由谁画：原生首页 vs 顶层全局浮层）
         try {
             com.mineways.ui.MwAiBus.pluginActive.setValue(idx >= BASE_TAB_COUNT);
@@ -2960,8 +2981,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
         // 切页时导航栏显隐要跟 AI 状态一致（AI 开着就继续藏，关了就恢复）
         setNavHidden(com.mineways.ui.MwAiBus.open.getValue());
-        // 标签配色（选中加粗 + 强调色）由玻璃栏自己刷，这里只同步选中项
-        if (glassNav != null) {
+        // 标签配色（选中加粗 + 强调色）由玻璃栏自己刷，这里只同步选中项。
+        // 插件自绘底栏时玻璃栏已 GONE，不再写 Compose 状态 / invalidate，省掉每次切页的重组开销。
+        if (glassNav != null && glassNav.getVisibility() == View.VISIBLE) {
             glassNav.setSelected(navPosOf(idx), true);
             // 每页签强调色跟着页签走（tab_accent0~3）
             glassNav.setColors(navAccent(), com.mineways.ui.MwViews.text3(this));
@@ -3001,8 +3023,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             if (rep >= 0) index = rep;
         }
         if (index >= BASE_TAB_COUNT) {
-            // 插件页签：底部导航里新加的那几个，内容是插件自己的页面（按内部索引缓存复用）
-            return pluginPageView(index);
+            // 插件页签：真正的 WebView 常驻在 pluginLayer 里（由 onDestinationChanged → syncPluginLayer 显示），
+            // 这里只给 NavHost 一个透明占位，避免插件页随 Fragment 生命周期被 detach/attach 重载。
+            return new View(this);
         }
         if (index == 4) {
             // 资源 Tab：Compose 页面，外层仍是 MainActivity 的液态玻璃导航。
@@ -3184,16 +3207,78 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         return rep >= 0 ? rep : idx;
     }
 
-    /** 插件页签视图：按内部索引缓存，切页回来复用同一个 WebView（不重新加载 / 不销毁）。 */
+    /** 插件页签视图：按内部索引缓存，常驻在 pluginLayer 里；创建后不再 detach / 销毁。 */
     private View pluginPageView(int internal) {
         int pi = internal - BASE_TAB_COUNT;
-        if (pi < 0 || pi >= pluginTabs.size()) return new View(this);
+        if (pi < 0 || pi >= pluginTabs.size()) return null;
         View cached = pluginPageViews.get(internal);
         if (cached == null) {
             cached = new com.mineways.plugin.PluginTabView(this, pluginTabs.get(pi));
+            cached.setVisibility(View.GONE);
             pluginPageViews.put(internal, cached);
+            if (pluginLayer != null) {
+                pluginLayer.addView(cached, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
         }
         return cached;
+    }
+
+    /**
+     * 按当前页签切换插件常驻层：插件页 → 只把目标 WebView 设 VISIBLE、其余 GONE（全部保持 attached）；
+     * 内置页 → 整层 GONE（子 WebView 仍 attached，只是不绘制）。首次显示某页时立即创建并加载，
+     * 其余页签空闲时预热（见 {@link #preloadPluginPages(int)}），切过去零等待。
+     */
+    private void syncPluginLayer(int internal) {
+        if (pluginLayer == null) return;
+        if (internal < BASE_TAB_COUNT) {
+            if (pluginLayer.getVisibility() != View.GONE) pluginLayer.setVisibility(View.GONE);
+            if (shownPlugin != -1) {
+                shownPlugin = -1;
+            }
+            return;
+        }
+        View target = pluginPageView(internal);
+        if (target == null) return;
+        boolean changed = shownPlugin != internal;
+        shownPlugin = internal;
+        if (pluginLayer.getVisibility() != View.VISIBLE) pluginLayer.setVisibility(View.VISIBLE);
+        for (java.util.Map.Entry<Integer, View> e : pluginPageViews.entrySet()) {
+            View v = e.getValue();
+            int want = (e.getKey() == internal) ? View.VISIBLE : View.GONE;
+            if (v.getVisibility() != want) v.setVisibility(want);
+        }
+        if (changed) {
+            try {
+                if (target instanceof com.mineways.plugin.PluginTabView) {
+                    ((com.mineways.plugin.PluginTabView) target).onShown();
+                }
+            } catch (Throwable ignored) {
+            }
+            preloadPluginPages(internal);
+        }
+    }
+
+    /**
+     * 预热其余插件页签：当前页稳定显示后，每隔 350ms 创建并加载一个还没建的插件页（GONE 状态，
+     * 不参与绘制）。这样首次切到其它页签时页面早已加载完，不会看到 1~3 秒 loading。
+     */
+    private void preloadPluginPages(int current) {
+        if (pluginLayer == null || pluginTabs.isEmpty()) return;
+        final int total = pluginTabs.size();
+        final int base = BASE_TAB_COUNT;
+        for (int k = 1; k <= total; k++) {
+            final int internal = base + ((current - base + k) % total);
+            if (internal == current) continue;
+            if (pluginPageViews.containsKey(internal)) continue;
+            pluginLayer.postDelayed(() -> {
+                try {
+                    if (isFinishing() || isDestroyed() || pluginLayer == null) return;
+                    if (!pluginPageViews.containsKey(internal)) pluginPageView(internal);
+                } catch (Throwable ignored) {
+                }
+            }, 350L * k);
+        }
     }
 
     /** 冷启动 / 进程恢复落在被顶替的内置目的地时，立即改落顶替它的插件页签目的地。 */
