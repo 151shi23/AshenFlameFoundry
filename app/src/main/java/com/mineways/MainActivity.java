@@ -2855,23 +2855,23 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         }
         // 插件页（WebView）里点 file:// 私有目录的图片/文件时，Android 7+ 不允许把
         // file:// Uri 交给外部应用，否则 FileUriExposedException 直接崩。
-        // 统一在这里换成 FileProvider 的 content:// URI 并授权读权限。
-        try {
-            if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction())) {
-                Uri u = intent.getData();
-                if (u != null && "file".equalsIgnoreCase(u.getScheme())) {
+        // 统一在这里换成 FileProvider 的 content:// URI 并授权读权限；转不了就吞掉这次跳转，
+        // 绝不把 file:// 原样放行（Android 7+ 即使文件不存在也会在 prepareToLeaveProcess 直接抛）。
+        if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction())) {
+            Uri u = intent.getData();
+            if (u != null && "file".equalsIgnoreCase(u.getScheme())) {
+                try {
                     java.io.File f = new java.io.File(u.getPath());
-                    if (f.isFile()) {
-                        Uri content = androidx.core.content.FileProvider.getUriForFile(
-                                this, getPackageName() + ".fileprovider", f);
-                        intent.setDataAndType(content, intent.getType() != null
-                                ? intent.getType() : "application/octet-stream");
-                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    }
+                    if (!f.isFile()) return;
+                    Uri content = androidx.core.content.FileProvider.getUriForFile(
+                            this, getPackageName() + ".fileprovider", f);
+                    intent.setDataAndType(content, intent.getType() != null
+                            ? intent.getType() : "application/octet-stream");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Throwable ignored) {
+                    return;
                 }
             }
-        } catch (Throwable ignored) {
-            // 转不了就原样放行（非本应用路径等），交由系统判断
         }
         super.startActivity(intent, options);
     }

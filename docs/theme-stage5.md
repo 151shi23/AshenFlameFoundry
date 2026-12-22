@@ -49,3 +49,18 @@ destination 1/2/4/5 cannot be found from NavGraph`，启动即崩。
   - `WX.readTheme(tok)` 支持直接传令牌，`affthemechange` 事件带 `detail` 时整包重读（深浅色 + 节庆一起生效）；
   - `wx.css`：节庆下 tabbar 发丝线用鎏金色半透明、顶栏底部细线。
 - 微信主题 `styles["nav.bar"]` / 主题 accent 保持微信绿（非节庆默认），节庆期间页面自动换朱砂 / 鎏金 / 宣纸 / 玄黑。
+
+## 5. 5.68：真机日志遗留崩溃加固
+
+日志里 12-10 ~ 12-20 的历史崩溃在当前源码已大多重构/修复（LocalPlayerActivity 已改 Compose；
+ExportActivity 两页已补 `R.id.page_export / page_convert`；`MainActivity.startActivity` 已做 file:// → FileProvider），
+5.68 再做三处防御性加固，杜绝同类崩溃：
+
+- `MainActivity.startActivity()`：`ACTION_VIEW` 的 `file://` Intent 若文件不存在或 FileProvider 转换失败，
+  直接吞掉这次跳转（不再「catch 后原样放行」——Android 7+ 即使文件不存在也会在 `prepareToLeaveProcess` 抛
+  `FileUriExposedException`）。
+- `ExportActivity.rebuildModelAndConvertPages()`：改为**先 build 新页、成功后再移除旧页**；build 抛异常时旧页仍在，
+  不会留下 `pageExport / pageConvert == null`。`showPage()` 对所有页面字段判空（null 时退回 `pageWorld`），
+  任何一页缺失都不会再 NPE。
+- `MwSharedView.playReturn()`：缩略图 `BitmapDrawable` 的 bitmap 若已被回收（内存预警 / 新一次截图替换），
+  直接放弃反向动画返回 false（调用方安全 finish），不再让 `ViewPropertyAnimator` 画到 recycled bitmap。

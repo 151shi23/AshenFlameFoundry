@@ -767,6 +767,15 @@ object MwSharedView {
         if (!iv.isAttachedToWindow) {
             return false
         }
+        // 缩略图位图可能已被回收（内存预警 / 新一次截图替换）：放弃反向动画直接 finish，
+        // 否则 ViewPropertyAnimator 起动画时会画到 recycled bitmap 直接崩。
+        val dr = iv.drawable
+        if (dr is android.graphics.drawable.BitmapDrawable) {
+            val bm = dr.bitmap
+            if (bm != null && bm.isRecycled) {
+                return false
+            }
+        }
         val host = iv.parent as? android.view.ViewGroup ?: return false
         val rect = android.graphics.Rect(pendingRect)
         if (rect.isEmpty || host.width == 0 || host.height == 0) {
