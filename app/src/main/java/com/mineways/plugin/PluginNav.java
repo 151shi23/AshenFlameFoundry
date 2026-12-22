@@ -53,6 +53,8 @@ public final class PluginNav {
         public final Set<Integer> hidden = new HashSet<>();
         /** 插件页签（内部索引）→ 顶替掉的内置索引。 */
         public final Map<Integer, Integer> replaced = new HashMap<>();
+        /** 底栏是否交给插件自绘（contributes.nav.bar / nav.bar.mode = "plugin"）：宿主隐藏原生底栏。 */
+        public boolean pluginBar = false;
 
         public boolean isEmpty() {
             return visible.isEmpty();
@@ -138,6 +140,8 @@ public final class PluginNav {
                 } catch (Throwable ignored) {
                 }
             }
+
+            plan.pluginBar = cfg.pluginBar;
 
             // 解析 hidden
             for (String tok : cfg.hiddenTokens) {
@@ -283,6 +287,7 @@ public final class PluginNav {
         final Set<Integer> hidden = new HashSet<>();
         final Map<Integer, Integer> replace = new HashMap<>();
         final Map<Integer, Double> orderWeight = new HashMap<>();
+        boolean pluginBar = false;
     }
 
     private static void readConfig(Config cfg, JSONObject o, boolean navObject) {
@@ -333,6 +338,19 @@ public final class PluginNav {
                     : new String[]{"navIcons", "nav_icons"}) {
                 readMap(cfg.iconTokens, o.opt(key));
             }
+            // 底栏归属（Stage 4）：bar / owner = "plugin" 或 pluginBar = true → 宿主隐藏原生底栏，由插件页自绘
+            if (navObject) {
+                String bar = o.optString("bar", "").trim();
+                String owner = o.optString("owner", "").trim();
+                String mode = o.optString("mode", "").trim();
+                if ("plugin".equalsIgnoreCase(bar) || "plugin".equalsIgnoreCase(owner)
+                        || "plugin".equalsIgnoreCase(mode) || o.optBoolean("pluginBar", false)) {
+                    cfg.pluginBar = true;
+                } else if ("host".equalsIgnoreCase(bar) || "host".equalsIgnoreCase(owner)
+                        || "host".equalsIgnoreCase(mode)) {
+                    cfg.pluginBar = false;
+                }
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -373,7 +391,7 @@ public final class PluginNav {
         Plan p = resolve(c, baseCount, baseTitles, pluginTabs);
         StringBuilder sb = new StringBuilder();
         sb.append(p.visible).append('|').append(p.titles).append('|').append(p.icons)
-                .append('|').append(p.replaced);
+                .append('|').append(p.replaced).append("|bar=").append(p.pluginBar);
         return sb.toString();
     }
 }

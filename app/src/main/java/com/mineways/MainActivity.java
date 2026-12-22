@@ -110,6 +110,8 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private String tabsBuiltSig = "";
     /** 底栏计划：可见顺序 / 标题 / 图标 / 隐藏 / 插件顶替内置（见 PluginNav）。 */
     private volatile com.mineways.plugin.PluginNav.Plan navPlan;
+    /** 插件页签视图缓存（Stage 4）：切页回来复用同一个 WebView，不重新加载页面。 */
+    private final java.util.HashMap<Integer, View> pluginPageViews = new java.util.HashMap<>();
 
     private LiquidGlassNav glassNav;
     /** 软件内悬浮播放条（同意后挂在内容层上，切到任何页签都还在）。 */
@@ -997,6 +999,16 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         if (sHome != null && sHome.get() == this) {
             sHome = null;
         }
+        // 插件页签 WebView 的缓存由这里统一销毁（切页不销毁，只有 Activity 销毁 / 重建才回收）
+        try {
+            for (View v : pluginPageViews.values()) {
+                if (v instanceof com.mineways.plugin.PluginTabView) {
+                    ((com.mineways.plugin.PluginTabView) v).destroy();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        pluginPageViews.clear();
         super.onDestroy();
     }
 
@@ -1026,7 +1038,16 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
     private boolean navHidden = false;
 
     private void setNavHidden(boolean hidden) {
-        if (glassNav == null || navHidden == hidden) {
+        if (glassNav == null) {
+            return;
+        }
+        // 插件自绘底栏（nav.bar=plugin）：宿主原生底栏已隐藏，显隐交给插件页自己处理，不能被这里重新显示
+        if (pluginOwnsNavBar()) {
+            if (glassNav.getVisibility() != View.GONE) glassNav.setVisibility(View.GONE);
+            navHidden = hidden;
+            return;
+        }
+        if (navHidden == hidden) {
             return;
         }
         navHidden = hidden;
@@ -1156,6 +1177,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         tabsBuiltSig = pluginTabsSignature();
         addPluginDestinations(navController);
         navController.addOnDestinationChangedListener(this::onDestinationChanged);
+        // Stage 4：首屏重定向 —— 内置「全部」被插件 replace 后，冷启动/进程恢复落在 page_all 时
+        // 立刻改落插件页签目的地，保证首屏就是插件首页（而不是原生首页）。
+        redirectInitialDestination();
         onDestinationChanged(navController, navController.getCurrentDestination(), null);
 
         root.addView(content, new LinearLayout.LayoutParams(
@@ -2927,7 +2951,7 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         if (destination == null) {
             return;
         }
-        int idx = pageIndexOf(destination.getId());
+        int idx = effectiveTabIndex(pageIndexOf(destination.getId()));
         currentTab = idx;
         // 当前是否插件页签（决定 AI 面板由谁画：原生首页 vs 顶层全局浮层）
         try {
@@ -2970,13 +2994,15 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
      */
     View buildPage(int index) {
         ensureTabs();
+        // 被插件页签顶替的内置页签（含冷启动默认落点 page_all）：一律渲染顶替它的插件页。
+        // 以前只改了底栏点击映射，首屏仍走原生 page_all → 用户看到「底栏是插件、首页还是原生」。
+        if (index < BASE_TAB_COUNT) {
+            int rep = replacedByBase(index);
+            if (rep >= 0) index = rep;
+        }
         if (index >= BASE_TAB_COUNT) {
-            // 插件页签：底部导航里新加的那几个，内容是插件自己的页面
-            int pi = index - BASE_TAB_COUNT;
-            if (pi >= 0 && pi < pluginTabs.size()) {
-                return new com.mineways.plugin.PluginTabView(this, pluginTabs.get(pi));
-            }
-            return new View(this);
+            // 插件页签：底部导航里新加的那几个，内容是插件自己的页面（按内部索引缓存复用）
+            return pluginPageView(index);
         }
         if (index == 4) {
             // 资源 Tab：Compose 页面，外层仍是 MainActivity 的液态玻璃导航。
@@ -3077,12 +3103,48 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         glassNav.setTabs(icons, titles);
         glassNav.setSelected(navPosOf(currentTab), false);
         applyNavBarStyle();
-        applyNavIconOverrides();
+        if (!pluginOwnsNavBar()) applyNavIconOverrides();
+    }
+
+    /**
+     * 底栏是否交给插件自绘（Stage 4）：manifest {@code contributes.nav.bar="plugin"} /
+     * {@code pluginBar:true}（见 PluginNav.Plan.pluginBar）或主题 {@code styles["nav.bar"].mode="plugin"}。
+     * 开启后宿主原生底栏（液态玻璃 / 扁平通栏）整条隐藏、页面底部零让位，由插件页用
+     * {@code AFFPlugin.hostNav()} 拿页签表并自绘 WeUI tabbar，点击走 {@code hostSelectTab(index)}。
+     */
+    private boolean pluginOwnsNavBar() {
+        try {
+            if (navPlan != null && navPlan.pluginBar) return true;
+            String mode = com.mineways.plugin.PluginUi.styleStr(this, "nav.bar", "mode", "");
+            if ("plugin".equalsIgnoreCase(mode)) return true;
+            String owner = com.mineways.plugin.PluginUi.styleStr(this, "nav.bar", "owner", "");
+            return "plugin".equalsIgnoreCase(owner);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     /** 组件样式钩子 nav.bar：覆盖底栏高度 / 图标 / 字号 / 标签形态 / 扁平通栏（优先级高于主题令牌）。 */
     private void applyNavBarStyle() {
         if (glassNav == null) return;
+        if (pluginOwnsNavBar()) {
+            // 插件自绘底栏：隐藏原生底栏，页面不再为底栏留白（tabbar 由插件页自己画）
+            if (glassNav.getVisibility() != View.GONE) glassNav.setVisibility(View.GONE);
+            navHidden = false;
+            if (pageBottomPad != 0) {
+                pageBottomPad = 0;
+                com.mineways.ui.MwInsets.bottomNavDp.setIntValue(0);
+                for (View p : pageViews) {
+                    if (!(p instanceof androidx.compose.ui.platform.ComposeView)) {
+                        p.setPadding(0, 0, 0, 0);
+                    }
+                }
+            }
+            return;
+        }
+        if (glassNav.getVisibility() != View.VISIBLE) {
+            glassNav.setVisibility(View.VISIBLE);
+        }
         try {
             com.mineways.ui.skin.MwTheme th = com.mineways.ui.skin.MwSkin.load(this);
             int h = com.mineways.plugin.PluginUi.styleInt(this, "nav.bar", "height", th.getNavHeight());
@@ -3100,6 +3162,106 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             glassNav.setFlat(flat, bg != 0 ? bg : com.mineways.ui.MwViews.bg(this), hairline);
         } catch (Throwable ignored) {
         }
+    }
+
+    // ---------------------------------------------------------------- Stage 4 助手（首页重定向 / 插件页缓存 / 自绘底栏）
+
+    /** 内置页签 baseIdx 被哪个插件页签顶替（内部索引）；没有返回 -1。 */
+    private int replacedByBase(int baseIdx) {
+        com.mineways.plugin.PluginNav.Plan p = navPlan;
+        if (p == null || baseIdx < 0 || baseIdx >= BASE_TAB_COUNT) return -1;
+        for (java.util.Map.Entry<Integer, Integer> e : p.replaced.entrySet()) {
+            if (e.getValue() != null && e.getValue() == baseIdx) {
+                return e.getKey() == null ? -1 : e.getKey();
+            }
+        }
+        return -1;
+    }
+
+    /** 把被顶替的内置索引换算成实际生效的插件页签索引（未顶替原样返回）。 */
+    private int effectiveTabIndex(int idx) {
+        int rep = replacedByBase(idx);
+        return rep >= 0 ? rep : idx;
+    }
+
+    /** 插件页签视图：按内部索引缓存，切页回来复用同一个 WebView（不重新加载 / 不销毁）。 */
+    private View pluginPageView(int internal) {
+        int pi = internal - BASE_TAB_COUNT;
+        if (pi < 0 || pi >= pluginTabs.size()) return new View(this);
+        View cached = pluginPageViews.get(internal);
+        if (cached == null) {
+            cached = new com.mineways.plugin.PluginTabView(this, pluginTabs.get(pi));
+            pluginPageViews.put(internal, cached);
+        }
+        return cached;
+    }
+
+    /** 冷启动 / 进程恢复落在被顶替的内置目的地时，立即改落顶替它的插件页签目的地。 */
+    private void redirectInitialDestination() {
+        try {
+            if (navController == null || navPlan == null || navPlan.replaced.isEmpty()) return;
+            NavDestination cur = navController.getCurrentDestination();
+            if (cur == null) return;
+            int rep = replacedByBase(pageIndexOf(cur.getId()));
+            if (rep < 0 || rep >= tabDests.size()) return;
+            int dest = tabDests.get(rep);
+            if (dest == 0 || dest == cur.getId()) return;
+            navController.navigate(dest, null, new NavOptions.Builder()
+                    .setLaunchSingleTop(true)
+                    .setPopUpTo(R.id.nav_graph, false, false)
+                    .build());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 内部索引 → 顶替的内置索引（内置索引本身；插件页签按标题匹配；都不是 -1）。 */
+    private int baseOfInternal(int internal) {
+        if (internal >= 0 && internal < BASE_TAB_COUNT) return internal;
+        int pi = internal - BASE_TAB_COUNT;
+        if (internal >= BASE_TAB_COUNT && pi >= 0 && pi < pluginTabs.size()) {
+            return com.mineways.plugin.PluginTabView.baseIndexOf(pluginTabs.get(pi));
+        }
+        return -1;
+    }
+
+    @Override
+    public String navState() {
+        try {
+            ensureTabs();
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", true);
+            o.put("bar", pluginOwnsNavBar() ? "plugin" : "host");
+            int cur = effectiveTabIndex(currentTab);
+            o.put("current", cur);
+            o.put("currentBase", baseOfInternal(cur));
+            org.json.JSONArray items = new org.json.JSONArray();
+            for (int idx : navVisible()) {
+                org.json.JSONObject it = new org.json.JSONObject();
+                it.put("index", idx);
+                int base = baseOfInternal(idx);
+                it.put("base", base);
+                it.put("token", base >= 0 && base < com.mineways.plugin.PluginNav.BASE_KEYS.length
+                        ? com.mineways.plugin.PluginNav.BASE_KEYS[base] : "");
+                it.put("title", idx >= 0 && idx < tabTitles.size() ? tabTitles.get(idx) : "");
+                String icon = navPlan != null && navPlan.icons.get(idx) != null ? navPlan.icons.get(idx) : "";
+                it.put("icon", icon);
+                it.put("selected", idx == cur);
+                it.put("plugin", idx >= BASE_TAB_COUNT);
+                items.put(it);
+            }
+            o.put("items", items);
+            return o.toString();
+        } catch (Throwable t) {
+            return "{\"ok\":false,\"code\":\"ERROR\"}";
+        }
+    }
+
+    @Override
+    public boolean navSelect(int index) {
+        ensureTabs();
+        if (index < 0 || index >= tabTitles.size()) return false;
+        runOnUiThread(() -> selectTab(index, true));
+        return true;
     }
 
     private void ensureTabs() {

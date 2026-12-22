@@ -67,10 +67,77 @@ public final class PluginBridge {
     private int tabBase = -1;
     private String tabTitle = "";
 
+    /**
+     * 宿主数据缓存（Stage 4）：hostHome / hostAbout / hostPlaza 的 JSON 结果。
+     * 以前每次切分类 / 回前台都要在主线程重算一遍 blocksFiltered（含 HomeIndex 过滤），
+     * 连续点击时页面等主线程同步返回就发卡；缓存后同一页签内重复取数直接命中，
+     * 回前台 / 执行动作 / 切页时由宿主清空。
+     */
+    private final java.util.HashMap<String, String> hostCache = new java.util.HashMap<>();
+
+    public void clearHostCache() {
+        synchronized (hostCache) {
+            hostCache.clear();
+        }
+    }
+
+    private String cacheGet(String key) {
+        synchronized (hostCache) {
+            return hostCache.get(key);
+        }
+    }
+
+    private void cachePut(String key, String value) {
+        if (key == null || value == null) return;
+        synchronized (hostCache) {
+            hostCache.put(key, value);
+        }
+    }
+
     /** PluginTabView 构造后调用：告诉桥这块页面是哪个页签。 */
     public void setTabInfo(int baseIndex, String title) {
         this.tabBase = baseIndex;
         this.tabTitle = title == null ? "" : title;
+    }
+
+    /** 底栏状态：给插件自绘 tabbar（替换宿主原生底栏）用，数据全来自宿主当前页签计划。 */
+    @JavascriptInterface
+    public String hostNav() {
+        try {
+            String r = onUiSync(new Callable<String>() {
+                @Override
+                public String call() throws Throwable {
+                    if (!(act instanceof com.mineways.ui.MwUiHost)) return null;
+                    return ((com.mineways.ui.MwUiHost) act).navState();
+                }
+            }, null);
+            if (r == null || r.isEmpty()) return err("NO_HOST");
+            return r;
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 切换页签（插件自绘 tabbar 点击）：异步投递到主线程，立即返回，不阻塞 WebView 的 JS 线程。 */
+    @JavascriptInterface
+    public String hostSelectTab(final int index) {
+        try {
+            act.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        clearHostCache();
+                        if (act instanceof com.mineways.ui.MwUiHost) {
+                            ((com.mineways.ui.MwUiHost) act).navSelect(index);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+            return "{\"ok\":true,\"queued\":true}";
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
     /**
@@ -1115,12 +1182,16 @@ public final class PluginBridge {
     public String hostHome(final int tabIndex, final int categoryIndex) {
         try {
             if (tabIndex < 0 || tabIndex > 2) return err("BAD_TAB");
+            final String ck = "home:" + tabIndex + ":" + categoryIndex;
+            String hit = cacheGet(ck);
+            if (hit != null) return hit;
             String r = onUiSync(new Callable<String>() {
                 @Override
                 public String call() throws Throwable {
                     return hostHomeUi(tabIndex, categoryIndex);
                 }
             }, null);
+            if (r != null) cachePut(ck, r);
             return r != null ? r : err("NO_HOST");
         } catch (Throwable t) {
             return err("ERROR");
@@ -1184,12 +1255,15 @@ public final class PluginBridge {
     @JavascriptInterface
     public String hostAbout() {
         try {
+            String hit = cacheGet("about");
+            if (hit != null) return hit;
             String r = onUiSync(new Callable<String>() {
                 @Override
                 public String call() throws Throwable {
                     return hostAboutUi();
                 }
             }, null);
+            if (r != null) cachePut("about", r);
             return r != null ? r : err("NO_HOST");
         } catch (Throwable t) {
             return err("ERROR");
@@ -1298,6 +1372,7 @@ public final class PluginBridge {
                         if (item == null) return Boolean.FALSE;
                     }
                     host.run(action, item, url);
+                    clearHostCache();
                     return Boolean.TRUE;
                 }
             }, Boolean.FALSE);
@@ -1307,6 +1382,39 @@ public final class PluginBridge {
             JSONObject o = new JSONObject();
             o.put("ok", true);
             return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /**
+     * 异步执行宿主动作（Stage 4）：投递到主线程后立即返回 {"ok":true,"queued":true}。
+     * 插件页点击一律用它 —— 不再让 WebView 的 JS 线程等主线程跑完 host.run()（打开活动 / 弹登录 /
+     * 重建列表），点击立刻有反馈；同步版 hostRun 保留给需要立刻知道 NOT_FOUND 的老页面。
+     */
+    @JavascriptInterface
+    public String hostRunAsync(final int action, final String key, final String url) {
+        try {
+            if (action <= 0) return err("BAD_ACTION");
+            act.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        clearHostCache();
+                        if (!(act instanceof com.mineways.ui.MwUiHost)) return;
+                        com.mineways.ui.MwUiHost host = (com.mineways.ui.MwUiHost) act;
+                        com.mineways.home.HomeIndex.Item item = null;
+                        if (action == com.mineways.ui.MwUiHost.ACTION_OPEN_ITEM) {
+                            if (key == null || key.trim().isEmpty()) return;
+                            item = com.mineways.home.HomeIndex.find(key.trim());
+                            if (item == null) return;
+                        }
+                        host.run(action, item, url);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+            return "{\"ok\":true,\"queued\":true}";
         } catch (Throwable t) {
             return err("ERROR");
         }
@@ -1370,6 +1478,8 @@ public final class PluginBridge {
     @JavascriptInterface
     public String hostPlaza() {
         try {
+            String hit = cacheGet("plaza");
+            if (hit != null) return hit;
             JSONObject o = new JSONObject();
             o.put("ok", true);
             boolean enabled = false;
@@ -1388,8 +1498,10 @@ public final class PluginBridge {
             String featuredTitle = "";
             JSONArray featured = new JSONArray();
             try {
+                // 只读磁盘缓存：以前这里 load(act,false) 在缓存过期时会直接在桥线程里联网
+                // （连接 15s + 读取 25s），把 WebView 的 JS 线程卡死；资源页自己打开原生广场时会刷新目录。
                 com.mineways.plaza.PlazaCatalog.Snapshot snap =
-                        com.mineways.plaza.PlazaCatalog.load(act, false);
+                        com.mineways.plaza.PlazaCatalog.loadCached(act);
                 if (snap != null) {
                     count = snap.items == null ? 0 : snap.items.size();
                     if (snap.featured != null && snap.featured.ids != null) {
@@ -1414,7 +1526,9 @@ public final class PluginBridge {
             o.put("count", count);
             o.put("featuredTitle", featuredTitle);
             o.put("featured", featured);
-            return o.toString();
+            String out = o.toString();
+            cachePut("plaza", out);
+            return out;
         } catch (Throwable t) {
             return err("ERROR");
         }

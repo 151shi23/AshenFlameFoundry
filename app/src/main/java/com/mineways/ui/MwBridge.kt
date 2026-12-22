@@ -206,4 +206,14 @@ interface MwUiHost {
 
     /** 插件页 / 服务动作：url:… 打开链接、service:… 调服务、open:… 打开插件页。 */
     fun pluginAction(spec: String, args: String?) {}
+
+    /**
+     * 底栏状态（Stage 4，插件替换导航栏时用）：返回 JSON
+     * {ok, bar:"plugin"|"host", current, currentBase, items:[{index, base, token, title, icon, selected}]}。
+     * 插件页拿它自绘 tabbar（WeUI weui-tabbar），不自己判页签列表。
+     */
+    fun navState(): String = ""
+
+    /** 切换底栏页签（内部索引，含插件页签）；由插件自绘 tabbar 调用，走与原生底栏同一条 selectTab。 */
+    fun navSelect(index: Int): Boolean = false
 }

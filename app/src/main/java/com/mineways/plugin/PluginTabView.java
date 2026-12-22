@@ -105,6 +105,15 @@ public final class PluginTabView extends FrameLayout {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setTextZoom(100);
+        // 性能：本地页面不需要开新窗口 / 过度滚动，减少 WebView 额外合成与嵌套滚动开销
+        try {
+            s.setSupportMultipleWindows(false);
+            s.setJavaScriptCanOpenWindowsAutomatically(false);
+            web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            web.setVerticalScrollBarEnabled(false);
+            web.setHorizontalScrollBarEnabled(false);
+        } catch (Throwable ignored) {
+        }
 
         final Activity act = findActivity(c);
         if (act != null && pkg != null) {
@@ -196,7 +205,7 @@ public final class PluginTabView extends FrameLayout {
     }
 
     /** 页签顶替的内置页签索引（按 PluginNav 的别名顺序匹配标题）；不是内置页签返回 -1。 */
-    private static int baseIndexOf(PluginTabs.Tab tab) {
+    public static int baseIndexOf(PluginTabs.Tab tab) {
         if (tab == null || tab.title == null) return -1;
         String[] names = {"全部", "免费", "白名单功能", "关于", "资源"};
         for (int i = 0; i < names.length; i++) {
@@ -267,12 +276,39 @@ public final class PluginTabView extends FrameLayout {
         }
         for (final PluginTabView v : alive) {
             try {
+                // 只通知当前真正显示在屏上的页签：切页时被 Fragment 摘下但缓存的 WebView 不重取数据，
+                // 否则每次回前台都会 5 个页签一起跑 hostHome / hostAbout（主线程同步计算）造成卡顿。
+                if (!v.isAttachedToWindow() || v.getWindowToken() == null) continue;
+                v.invalidateHostCache();
                 v.post(new Runnable() {
                     @Override
                     public void run() {
-                        v.onHostResume();
+                        if (v.isAttachedToWindow()) v.onHostResume();
                     }
                 });
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /** 宿主数据变了（回前台 / 动作执行后）：清掉桥里缓存，下次 hostHome 重新取。 */
+    public void invalidateHostCache() {
+        if (bridge != null) {
+            try {
+                bridge.clearHostCache();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        // 切回本页签（View 从缓存里重新挂回）：恢复 WebView 渲染与 JS 定时器，页面不用重新加载。
+        if (web != null) {
+            try {
+                web.onResume();
+                web.resumeTimers();
             } catch (Throwable ignored) {
             }
         }
@@ -281,6 +317,19 @@ public final class PluginTabView extends FrameLayout {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        // 只暂停、不销毁：MainActivity 按页签缓存 PluginTabView，切页回来直接复用同一个 WebView
+        // （以前在这里 loadUrl("about:blank") + destroy()，每次切页都要在主线程销毁并重建
+        //  WebView + 重载页面，是"切页卡死 / 点击没反应"的主要来源）。
+        if (web != null) {
+            try {
+                web.onPause();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /** 真正销毁（Activity 销毁 / 插件停用重建时由 MainActivity 调用）。 */
+    public void destroy() {
         synchronized (LIVE) {
             Iterator<WeakReference<PluginTabView>> it = LIVE.iterator();
             while (it.hasNext()) {
@@ -296,6 +345,7 @@ public final class PluginTabView extends FrameLayout {
         }
         if (web != null) {
             try {
+                web.stopLoading();
                 web.removeJavascriptInterface("AFFPlugin");
                 web.loadUrl("about:blank");
                 web.destroy();
