@@ -34,10 +34,17 @@ import java.util.List;
  */
 public final class PluginPages {
 
-    /** 不允许被插件接管的页面（判定类 / 安全类 / 插件自身管理页）。 */
+    /**
+     * 不允许被插件接管的页面（判定类 / 安全类 / 插件宿主自身）。
+     *
+     * <p>5.72：{@code PluginCenterActivity} 移出保护名单 —— 插件中心允许被主题包接管（如微信主题
+     * 把插件中心画成 WeUI 风格）。兜底链条：插件被停用 / 卸载 / 云控下架 / 页面加载失败 / 入口文件缺失
+     * 时立即回落原生插件中心；插件页里也保留「原生插件中心」入口。{@code PluginHostActivity} 仍在名单内，
+     * 防止插件页接管宿主自身造成递归。
+     */
     private static final String[] PROTECTED = {
             "UpdateGateActivity", "CloudGateActivity", "LegalActivity", "LegalConsentActivity",
-            "LoginActivity", "PluginCenterActivity", "PluginHostActivity", "PluginSettingsActivity",
+            "LoginActivity", "PluginHostActivity", "PluginSettingsActivity",
             "PluginLinkActivity", "PluginProbeActivity", "GuardLinkActivity", "GuardConfirmActivity",
             "MagicLoader", "GameActivity", "MainActivity",
     };
@@ -46,6 +53,46 @@ public final class PluginPages {
             "export", "music", "localplayer", "opencut", "rhinelab", "cloudtrain", "minigame",
             "skin", "snowstorm", "blueprint", "fourdgen", "arplace", "bbpreview", "bbtoobj",
     };
+
+    /** 目标页面别名 → Activity 简单类名（rules 的 target 与 overrideFor 的入参都按它归一化）。 */
+    private static final String[][] TARGET_ALIASES = {
+            {"jobs", "JobCenterActivity"},
+            {"job", "JobCenterActivity"},
+            {"jobcenter", "JobCenterActivity"},
+            {"job-center", "JobCenterActivity"},
+            {"job_center", "JobCenterActivity"},
+            {"inbox", "InboxActivity"},
+            {"message", "InboxActivity"},
+            {"messages", "InboxActivity"},
+            {"messagecenter", "InboxActivity"},
+            {"message-center", "InboxActivity"},
+            {"plugin", "PluginCenterActivity"},
+            {"plugins", "PluginCenterActivity"},
+            {"plugincenter", "PluginCenterActivity"},
+            {"plugin-center", "PluginCenterActivity"},
+            {"plugin_center", "PluginCenterActivity"},
+            {"storage", "StorageCenterActivity"},
+            {"storagecenter", "StorageCenterActivity"},
+            {"storage-center", "StorageCenterActivity"},
+            {"storage_center", "StorageCenterActivity"},
+    };
+
+    /** 把一个目标名（全类名 / 简单类名 / 别名）归一化成小写的简单类名。 */
+    private static String canonicalTarget(String target) {
+        if (target == null) return "";
+        String s = target.trim();
+        if (s.isEmpty()) return "";
+        int dot = s.lastIndexOf('.');
+        if (dot >= 0) s = s.substring(dot + 1);
+        String low = s.toLowerCase(java.util.Locale.ROOT);
+        for (String[] a : TARGET_ALIASES) {
+            if (a[0].equals(low)) return a[1].toLowerCase(java.util.Locale.ROOT);
+        }
+        if (low.endsWith("activity") && low.length() > 8) {
+            low = low.substring(0, low.length() - 8);
+        }
+        return low;
+    }
 
     private PluginPages() {
     }
@@ -119,13 +166,12 @@ public final class PluginPages {
     /** 目标页面（Activity 简单类名 / 全类名 / 别名）命中的最高优先级 override 规则；没有返回 null。 */
     public static Rule overrideFor(Context c, String target) {
         if (target == null || target.isEmpty()) return null;
-        String simple = target;
-        int dot = simple.lastIndexOf('.');
-        if (dot >= 0) simple = simple.substring(dot + 1);
+        String want = canonicalTarget(target);
+        if (want.isEmpty()) return null;
         for (Rule r : rules(c)) {
             if (!"override".equals(r.mode)) continue;
-            if (r.target.equalsIgnoreCase(simple) || r.target.equalsIgnoreCase(target)
-                    || r.target.equalsIgnoreCase(simple.replace("Activity", ""))) {
+            if (r.target == null) continue;
+            if (canonicalTarget(r.target).equals(want)) {
                 return r;
             }
         }

@@ -2850,21 +2850,32 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
      */
     @Override
     public void startActivity(Intent intent, android.os.Bundle options) {
-        if (options == null
-                && com.mineways.ui.MwSharedView.hasArmedSource()
-                && com.mineways.ui.MwSharedView.start(this, intent, 18f)) {
-            return;
-        }
-        // 插件整页接管（通用入口）：任何走 startActivity 的内置页面，命中 contributes.pages
-        // 的 override 规则就改走插件页；未命中 / 插件停用 / 入口缺失时保持原 Intent。
+        // 插件整页接管（通用入口，优先于共享元素转场）：任何走 startActivity 的内置页面，
+        // 命中 contributes.pages 的 override 规则就改走插件页；未命中 / 插件停用 / 入口缺失时保持原 Intent。
         try {
             if (options == null) {
                 Intent ov = com.mineways.plugin.PluginPages.overrideIntent(this, intent);
                 if (ov != null) {
-                    intent = ov;
+                    super.startActivity(ov, null);
+                    return;
                 }
             }
         } catch (Throwable ignored) {
+        }
+        // 插件宿主页不参与共享元素转场：目标页是 WebView，没有可对接的共享元素
+        try {
+            if (intent != null && intent.getComponent() != null
+                    && com.mineways.plugin.PluginHostActivity.class.getName()
+                            .equals(intent.getComponent().getClassName())) {
+                super.startActivity(intent, options);
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (options == null
+                && com.mineways.ui.MwSharedView.hasArmedSource()
+                && com.mineways.ui.MwSharedView.start(this, intent, 18f)) {
+            return;
         }
         // 插件页（WebView）里点 file:// 私有目录的图片/文件时，Android 7+ 不允许把
         // file:// Uri 交给外部应用，否则 FileUriExposedException 直接崩。
