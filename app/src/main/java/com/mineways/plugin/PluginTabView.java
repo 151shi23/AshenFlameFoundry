@@ -249,6 +249,12 @@ public final class PluginTabView extends FrameLayout {
         }
     }
 
+    /** 宿主主题 / 新年主题切换时主动推一次令牌（不等页面重建），页面收 affthemechange 自行换色。 */
+    public void refreshThemeNow() {
+        if (web == null) return;
+        pushTheme();
+    }
+
     /** 宿主回到前台：通知插件页刷新（登录态 / 云控 / 主题都可能变了）。 */
     private void onHostResume() {
         if (web == null) return;

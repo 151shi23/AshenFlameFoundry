@@ -989,16 +989,30 @@ public final class AnnouncementCenter {
         final int TEXT = com.mineways.ui.MwViews.text(act);
         final int DIM = com.mineways.ui.MwViews.text2(act);
         final int ACCENT = com.mineways.ui.MwViews.accent(act);
+        // Stage 5：微信主题在 styles["dialog"] 写 style="weui" → 公告弹窗改按 WeUI dialog 风格绘制
+        final boolean weui = "weui".equalsIgnoreCase(
+                com.mineways.plugin.PluginUi.styleStr(act, "dialog", "style", ""));
         int pad = dp(act, 20);
-        int levelColor = levelColor(act, n.level, TEXT, ACCENT);
+        int levelColor = weui
+                ? levelColor(act, n.level, dark ? 0xFFD1D1D1 : 0xFF191919, 0xFF07C160)
+                : levelColor(act, n.level, TEXT, ACCENT);
 
         LinearLayout root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
         GradientDrawable dlgBg = new GradientDrawable();
-        dlgBg.setCornerRadius(dp(act, 24));
-        dlgBg.setColor(dark ? 0xF5161922 : 0xFAFFFFFF);
-        dlgBg.setStroke(dp(act, 1), com.mineways.ui.MwViews.hairline(act));
+        if (weui) {
+            // WeUI 2.6 dialog：12px 圆角、白底（深色 #191919）、无描边
+            dlgBg.setCornerRadius(dp(act, 12));
+            dlgBg.setColor(dark ? 0xFF191919 : 0xFFFFFFFF);
+            root.setPadding(0, 0, 0, 0);
+            root.setClipToOutline(true);
+            root.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+        } else {
+            root.setPadding(pad, pad, pad, pad);
+            dlgBg.setCornerRadius(dp(act, 24));
+            dlgBg.setColor(dark ? 0xF5161922 : 0xFAFFFFFF);
+            dlgBg.setStroke(dp(act, 1), com.mineways.ui.MwViews.hairline(act));
+        }
         root.setBackground(dlgBg);
 
         String title = expand(n.title, vars).trim();
@@ -1011,6 +1025,10 @@ public final class AnnouncementCenter {
         head.setTextSize(17);
         head.setTypeface(Typeface.DEFAULT_BOLD);
         head.setTextColor(levelColor);
+        if (weui) {
+            head.setGravity(Gravity.CENTER);
+            head.setPadding(dp(act, 24), dp(act, 24), dp(act, 24), dp(act, 4));
+        }
         if (n.url != null && n.url.length() > 0) {
             head.setPaintFlags(head.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
             head.setClickable(true);
@@ -1029,17 +1047,39 @@ public final class AnnouncementCenter {
         }
         TextView body = new TextView(act);
         body.setText(bodyText);
-        body.setTextSize(14);
-        body.setTextColor(DIM);
-        body.setLineSpacing(dp(act, 5), 1f);
-        body.setPadding(0, dp(act, 12), 0, 0);
+        body.setTextSize(weui ? 15 : 14);
+        body.setTextColor(weui ? (dark ? 0xFFA0A0A0 : 0xFF808080) : DIM);
+        body.setLineSpacing(dp(act, weui ? 4 : 5), 1f);
+        if (weui) body.setPadding(dp(act, 24), dp(act, 8), dp(act, 24), dp(act, 20));
+        else body.setPadding(0, dp(act, 12), 0, 0);
         body.setTextIsSelectable(true);          // 福利码 / 激活码可以长按复制
         Linkify.addLinks(body, Linkify.WEB_URLS);   // 正文里的网址自动可点
 
-        ScrollView sv = new ScrollView(act);
+        final ScrollView sv = new ScrollView(act);
         sv.setVerticalScrollBarEnabled(false);
         sv.addView(body);
-        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        if (weui) {
+            root.addView(sv, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            // WeUI dialog 高度随内容：正文超过 45% 屏高才滚动
+            sv.post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        int maxH = (int) (act.getResources().getDisplayMetrics().heightPixels * 0.45f);
+                        if (sv.getHeight() > maxH) {
+                            ViewGroup.LayoutParams lp = sv.getLayoutParams();
+                            lp.height = maxH;
+                            sv.setLayoutParams(lp);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        } else {
+            root.addView(sv, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        }
 
         // 公告内嵌视频：video: 行贴 B 站/抖音官方嵌入代码或分享链接，自动解析成播放页
         if (n.video != null && n.video.trim().length() > 0) {
@@ -1054,8 +1094,13 @@ public final class AnnouncementCenter {
                 wv.setBackgroundColor(Color.TRANSPARENT);
                 wv.loadUrl(pv[1]);
                 LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, dp(act, 210));
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(act, weui ? 180 : 210));
                 vlp.topMargin = dp(act, 12);
+                if (weui) {
+                    vlp.leftMargin = dp(act, 24);
+                    vlp.rightMargin = dp(act, 24);
+                    vlp.bottomMargin = dp(act, 12);
+                }
                 root.addView(wv, vlp);
             }
         }
@@ -1073,21 +1118,64 @@ public final class AnnouncementCenter {
         if (btns.isEmpty()) {
             btns.add(new String[]{"知道了", "close", ""});
         }
-        for (int bi = 0; bi < btns.size(); bi++) {
-            final String[] b = btns.get(bi);
-            boolean primary = bi == btns.size() - 1;
-            TextView btn = com.mineways.ui.MwViews.pillButton(act, expand(b[0], vars), primary,
-                    new View.OnClickListener() {
+        if (weui) {
+            // WeUI dialog__ft：顶部发丝线；1~2 个按钮横向并排（中间竖线），3 个及以上纵向堆叠
+            final int line = dark ? 0x1FFFFFFF : 0x1A000000;
+            final int normal = dark ? 0xFFD1D1D1 : 0xFF191919;
+            root.addView(weuiLine(act, line, false));
+            if (btns.size() <= 2) {
+                LinearLayout ft = new LinearLayout(act);
+                ft.setOrientation(LinearLayout.HORIZONTAL);
+                for (int bi = 0; bi < btns.size(); bi++) {
+                    final String[] b = btns.get(bi);
+                    boolean primary = bi == btns.size() - 1;
+                    if (bi > 0) ft.addView(weuiLine(act, line, true));
+                    TextView btn = weuiButton(act, expand(b[0], vars), primary, normal, dark);
+                    btn.setOnClickListener(new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
                             d.dismiss();
                             runAction(b, act);
                         }
                     });
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            blp.topMargin = dp(act, bi == 0 ? 12 : 8);
-            root.addView(btn, blp);
+                    ft.addView(btn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                }
+                root.addView(ft, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            } else {
+                for (int bi = 0; bi < btns.size(); bi++) {
+                    final String[] b = btns.get(bi);
+                    boolean primary = bi == btns.size() - 1;
+                    if (bi > 0) root.addView(weuiLine(act, line, false));
+                    TextView btn = weuiButton(act, expand(b[0], vars), primary, normal, dark);
+                    btn.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            d.dismiss();
+                            runAction(b, act);
+                        }
+                    });
+                    root.addView(btn, new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                }
+            }
+        } else {
+            for (int bi = 0; bi < btns.size(); bi++) {
+                final String[] b = btns.get(bi);
+                boolean primary = bi == btns.size() - 1;
+                TextView btn = com.mineways.ui.MwViews.pillButton(act, expand(b[0], vars), primary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                d.dismiss();
+                                runAction(b, act);
+                            }
+                        });
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                blp.topMargin = dp(act, bi == 0 ? 12 : 8);
+                root.addView(btn, blp);
+            }
         }
 
         d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
@@ -1111,14 +1199,47 @@ public final class AnnouncementCenter {
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             DisplayMetrics dm = act.getResources().getDisplayMetrics();
-            w.setLayout((int) (dm.widthPixels * 0.9f), (int) (dm.heightPixels * 0.72f));
+            if (weui) {
+                int width = Math.min((int) (dm.widthPixels * 0.8f), dp(act, 320));
+                w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+            } else {
+                w.setLayout((int) (dm.widthPixels * 0.9f), (int) (dm.heightPixels * 0.72f));
+            }
         }
         try {
             d.show();
-            com.mineways.ui.MwViews.styleDialog(d);
+            if (weui) {
+                // WeUI 弹窗文字颜色是固定值，不走 styleDialog 的浅色文字适配（否则灰正文会被改黑）
+                com.mineways.ui.MwDefaultFonts.applyTree(root);
+            } else {
+                com.mineways.ui.MwViews.styleDialog(d);
+            }
         } catch (Throwable ignored) {
             // Activity 已经不在前台，弹不出来就算了
         }
+    }
+
+    /** WeUI dialog 文字按钮：17sp 居中、主按钮微信绿加粗，按压态用 ripple。 */
+    private static TextView weuiButton(Activity act, String label, boolean primary, int normal, boolean dark) {
+        TextView btn = new TextView(act);
+        btn.setText(label);
+        btn.setTextSize(17);
+        btn.setGravity(Gravity.CENTER);
+        btn.setTextColor(primary ? 0xFF07C160 : normal);
+        if (primary) btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setPadding(dp(act, 12), dp(act, 17), dp(act, 12), dp(act, 17));
+        btn.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(dark ? 0x33FFFFFF : 0x14000000), null, null));
+        return btn;
+    }
+
+    /** WeUI dialog 发丝线：横向（1px 高）或纵向（1px 宽）。 */
+    private static View weuiLine(Activity act, int color, boolean vertical) {
+        View v = new View(act);
+        v.setBackgroundColor(color);
+        if (vertical) v.setLayoutParams(new LinearLayout.LayoutParams(1, ViewGroup.LayoutParams.MATCH_PARENT));
+        else v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        return v;
     }
 
     private static int levelColor(Context c, String level, int normal, int accent) {

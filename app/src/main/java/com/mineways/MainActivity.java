@@ -939,6 +939,15 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             }
         } catch (Throwable ignored) {
         }
+        // Stage 5：主题 / 新年主题（节庆）切换时，把新令牌推给常驻插件页（不重建 WebView）
+        try {
+            for (View v : pluginPageViews.values()) {
+                if (v instanceof com.mineways.plugin.PluginTabView) {
+                    ((com.mineways.plugin.PluginTabView) v).refreshThemeNow();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private void showNewYearDialog(boolean force) {

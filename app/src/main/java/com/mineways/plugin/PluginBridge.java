@@ -328,6 +328,9 @@ public final class PluginBridge {
             // 与宿主渲染一致（朱砂 · 鎏金 / 玄黑 / 宣纸），不再各算一套。
             JSONObject o = new JSONObject(com.mineways.newyear.FestivalApi.tokens(act));
             o.put("dark", MwViews.isDark(act));
+            // Stage 5：节庆（新年主题）原始强调色单存一份 —— 下面主题包 accent 会覆盖 accent，
+            // 插件页要兼容新年主题时用 festivalAccent（朱砂/春节红），不被主题包的微信绿盖掉。
+            o.put("festivalAccent", o.optString("accent", ""));
             String accent = String.format("#%06x", MwViews.accent(act) & 0xFFFFFF);
             PluginThemes.Theme sel = PluginThemes.selected(act);
             if (sel != null && sel.accent != null && sel.accent.startsWith("#")) {

@@ -382,6 +382,22 @@ public final class PluginUi {
         }
     }
 
+    /**
+     * 是否有已启用插件要求隐藏宿主背景水印（Stage 5：manifest {@code hideWatermark: true} 或
+     * {@code contributes.hideWatermark: true}）。停用插件 / 云控关闭插件系统后立即失效。
+     */
+    public static boolean hideWatermark(Context c) {
+        if (c == null) return false;
+        try {
+            if (!PluginManager.systemOn()) return false;
+            for (PluginPackage p : PluginManager.get(c).enabledList()) {
+                if (p != null && p.manifest != null && p.manifest.hideWatermark) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
     /** 清样式缓存（主题切换 / 插件启停 / 调试面板刷新）。 */
     public static void invalidateStyles() {
         styleKey = "";

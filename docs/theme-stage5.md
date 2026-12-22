@@ -1,0 +1,51 @@
+# Stage 5（5.67）：隐藏水印字段 / 公告弹窗微信风格 / 新年主题兼容 / 崩溃修复
+
+## 1. 崩溃修复（Stage 4.2，也在 5.67 内）
+
+真机日志 12-21 / 12-22 反复出现 `IllegalStateException: Restoring the Navigation back stack failed:
+destination 1/2/4/5 cannot be found from NavGraph`，启动即崩。
+
+- 根因：Stage 4 的 `addPluginDestinations()` 用 `View.generateViewId()` 在运行时给插件页签分配目的地 id
+  （每次冷启动从 1 递增），导航到这些动态目的地后写进 NavController 的 back stack 存档。进程重建 /
+  `recreate()` / 配置变化时，`NavController.setGraph()` → `onGraphCreated()` 先从存档恢复 back stack，
+  但此刻 `addPluginDestinations()` 还没执行（它在 `buildRoot()` 里），graph 只有 XML 的 5 个静态目的地，
+  `findDestination(id)` 找不到 → 直接抛异常。
+- 修复：`MainActivity.onCreate()` 调用 `super.onCreate(cleanNavSavedState(savedInstanceState))`，
+  `cleanNavSavedState()` 从保存状态里移除 `android:support:fragments`（FragmentManager 的 fragment /
+  NavController back stack 存档）。MainActivity 的 FragmentManager 只承载 `nav_host` 一个容器，页面本体
+  都是普通 View，清掉它不丢用户状态；NavController 每次从 `startDestination` 干净起步，再由
+  `redirectInitialDestination()` 落到插件首页、`onDestinationChanged()` → `syncPluginLayer()` 同步可见 WebView。
+
+## 2. 插件字段：是否隐藏背景水印
+
+- `PluginManifest` 新增 `hideWatermark`（`"hideWatermark": true` 或 `contributes.hideWatermark: true`）。
+- `PluginUi.hideWatermark(Context)`：任一已启用插件声明即 true；插件停用 / 云控关闭插件系统后立即失效。
+- `WatermarkView.attach()` 开头检查：`PluginUi.hideWatermark(activity)` 为 true 时不再挂水印
+  （`MainActivity` 与 `ExportActivity` 都走这里）。
+- 微信主题 v4.0.2 manifest 写 `"hideWatermark": true`，默认隐藏。
+
+## 3. 公告弹窗微信风格
+
+- 主题 JSON `styles["dialog"].style = "weui"`（微信主题 v4.0.2 默认写入；旧宿主忽略）。
+- `AnnouncementCenter.show()` 检测到 `weui` 时按 WeUI dialog 风格绘制：
+  - 12dp 圆角卡片，白底 `#FFFFFF` / 深色 `#191919`，无描边；标题居中 17sp 粗体、正文 15sp 灰
+    （`#808080` / `#A0A0A0`），左右 24dp；
+  - 底部发丝线 + 文字按钮：≤2 个横向并排（中间竖发丝线），≥3 个纵向堆叠；主按钮微信绿 `#07C160` 加粗，
+    次按钮深色文字，ripple 按压态；
+  - 正文超过 45% 屏高才滚动；窗口宽 `min(屏宽×0.8, 320dp)`、高度自适应；
+  - 保留原公告能力：标题链接、正文可选中 + Linkify、内嵌视频 WebView、`copy:` 复制按钮、`url:` 打开链接、
+    默认「知道了」、关闭后标记已读并排队弹下一条；
+  - 不调用 `MwViews.styleDialog()`（避免 `adaptDialogTexts` 把灰正文改黑），只套 `MwDefaultFonts.applyTree`。
+
+## 4. 兼容新年主题（节庆）
+
+- `PluginBridge.themeJson()` 新增 `festivalAccent`：主题包 accent 覆盖 accent 时，节庆原始强调色单独保留。
+- `PluginTabView.refreshThemeNow()`：宿主主题 / 新年主题切换时主动把 `__AFF_THEME__` 推给常驻插件页；
+  `MainActivity.refreshThemeViews()` 遍历 `pluginPageViews` 调用。
+- 微信主题 `wx.js`：
+  - `WX.applyFestival(tok)`：`tok.festival=true` 时用 `festivalAccent || accent`、`bg`、`text`、`gilt`
+    覆盖 `--weui-BRAND / --weui-LINK / --weui-BG-0..4 / --weui-FG-0..3 / --weui-FG-HALF / --wx-gilt`
+    （同时写在 html 与 body 内联样式上，优先级高于 WeUI 变量块），并打 `data-wx-festival`；非节庆移除覆盖恢复微信绿；
+  - `WX.readTheme(tok)` 支持直接传令牌，`affthemechange` 事件带 `detail` 时整包重读（深浅色 + 节庆一起生效）；
+  - `wx.css`：节庆下 tabbar 发丝线用鎏金色半透明、顶栏底部细线。
+- 微信主题 `styles["nav.bar"]` / 主题 accent 保持微信绿（非节庆默认），节庆期间页面自动换朱砂 / 鎏金 / 宣纸 / 玄黑。

@@ -109,6 +109,8 @@ public class WatermarkView extends View {
     public static void attach(Activity activity, String text) {
         try {
             if (activity == null) return;
+            // 插件可声明 hideWatermark 隐藏背景水印（微信主题默认开启；停用插件即恢复）
+            if (com.mineways.plugin.PluginUi.hideWatermark(activity)) return;
             ViewGroup contentRoot = activity.findViewById(android.R.id.content);
             if (contentRoot == null || contentRoot.getChildCount() == 0) return;
             View original = contentRoot.getChildAt(0);
