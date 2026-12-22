@@ -1575,7 +1575,7 @@ private fun DetailSheet(context: Context, glass: PlazaGlass, item: PlazaItem, cr
             Button(
                 onClick = {
                     if (file != null && !needUpdate) {
-                        openPlazaFile(context, file!!)
+                        openPlazaFile(context, file!!, item)
                         return@Button
                     }
                     if (downloading) return@Button
@@ -1594,9 +1594,15 @@ private fun DetailSheet(context: Context, glass: PlazaGlass, item: PlazaItem, cr
                             val where = withContext(Dispatchers.IO) {
                                 PlazaExport.saveOnce(context, item, f)
                             }
+                            val pluginItem = com.mineways.plaza.PlazaPluginInstall.isPlugin(item)
+                            if (pluginItem) {
+                                com.mineways.plaza.PlazaPluginInstall.afterDownload(context, item, f)
+                            }
                             file = f
                             progress = -1f
-                            message = if (!where.isNullOrEmpty())
+                            message = if (pluginItem)
+                                "下载完成，正在安装插件…"
+                            else if (!where.isNullOrEmpty())
                                 "下载完成，已保存到 $where"
                             else
                                 "下载完成，已加入资源管家"
@@ -1714,7 +1720,10 @@ private fun LibrarySheet(context: Context, snapItems: List<PlazaItem>, onChanged
                             color = plazaGold(), fontSize = 11.sp)
                     }
                 }
-                TextButton(onClick = { openPlazaFile(context, File(entry.path)) }) {
+                TextButton(onClick = {
+                    val pi = com.mineways.plaza.PlazaCatalog.loadCached(context)?.byId?.get(entry.id)
+                    openPlazaFile(context, File(entry.path), pi)
+                }) {
                     Text("打开", color = MwTokens.ink, fontSize = 11.sp)
                 }
                 TextButton(onClick = {
@@ -1817,8 +1826,9 @@ private fun plazaPrimaryBg(): Color = if (MwTokens.isDark) Color.White else Colo
 private fun plazaPrimaryFg(): Color = if (MwTokens.isDark) Color.Black else Color.White
 private fun plazaGold(): Color = if (MwTokens.isDark) Color(0xFFD7A36A) else Color(0xFFB06D1F)
 
-private fun openPlazaFile(context: Context, file: File) {
+private fun openPlazaFile(context: Context, file: File, item: com.mineways.plaza.PlazaItem? = null) {
     if (!file.isFile) return
+    if (item != null && com.mineways.plaza.PlazaPluginInstall.openOrInstall(context, item, file)) return
     try {
         val uri = androidx.core.content.FileProvider.getUriForFile(
             context, context.packageName + ".fileprovider", file

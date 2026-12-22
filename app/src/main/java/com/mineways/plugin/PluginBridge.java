@@ -1766,13 +1766,17 @@ public final class PluginBridge {
                 @Override
                 public void run() {
                     try {
-                        com.mineways.plaza.PlazaDownloader.download(act, it, null, null);
-                        act.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                toast("已下载 " + it.title);
-                            }
-                        });
+                        java.io.File f = com.mineways.plaza.PlazaDownloader.download(act, it, null, null);
+                        if (com.mineways.plaza.PlazaPluginInstall.isPlugin(it)) {
+                            com.mineways.plaza.PlazaPluginInstall.afterDownload(act, it, f);
+                        } else {
+                            act.runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    toast("已下载 " + it.title);
+                                }
+                            });
+                        }
                     } catch (Throwable t) {
                         final String msg = String.valueOf(t.getMessage());
                         act.runOnUiThread(new Runnable() {
@@ -1802,6 +1806,12 @@ public final class PluginBridge {
             if (it == null) return err("NOT_FOUND");
             java.io.File f = com.mineways.plaza.PlazaDownloader.downloaded(act, it);
             if (f == null || !f.isFile()) return err("NOT_DOWNLOADED");
+            if (com.mineways.plaza.PlazaPluginInstall.openOrInstall(act, it, f)) {
+                JSONObject r = new JSONObject();
+                r.put("ok", true);
+                r.put("installing", true);
+                return r.toString();
+            }
             Uri u = androidx.core.content.FileProvider.getUriForFile(
                     act, act.getPackageName() + ".fileprovider", f);
             Intent i = new Intent(Intent.ACTION_VIEW);

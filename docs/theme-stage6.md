@@ -85,3 +85,15 @@ WeUI / 微信风格页面。宿主扩展了插件扩展系统（页面接管名�
 - 插件停用即全部失效：四个中心入口立刻回到原生页面，主题也失效。
 - 页面加载失败、入口缺失、插件被云端下架：整页接管自动回落原生页面。
 - 插件中心被接管后仍可恢复：插件页「原生」按钮、停用自身自动回落、插件页加载失败自动回落。
+
+
+## 7. Stage 6.1（5.73）：资源广场自动安装 + 微信主题新年适配
+
+- 资源广场新增条目类型标签 `plugin` / `auto-theme`：下载并校验 sha256 后由 `PlazaPluginInstall`
+  自动调用 `PluginManager.install` 安装；带 `auto-theme` 的还会自动选中该插件的第一个主题包并应用
+  节庆覆盖。三条下载入口（Compose 广场、旧版广场、插件桥 `hostPlazaDownload`）与「打开资源」路径全部接入。
+  普通地图 / 模型 / 纹理条目不受影响。
+- 微信主题 5.0.1：主题 JSON 新增 `festival` 对象，深色用 `accent/gilt`、浅色用 `accentLight/giltLight`，
+  选中主题即接管新春节庆；`wx.css` 的节庆态在浅底与深底分别加朱砂 / 鎏金点缀，微信布局不变。
+- 微信主题不再随 APK / Release 发布：v5.73 Release 只含 APK；主题包在资源广场仓库
+  `151shi23/MinewaysMobile-Resources` 的 `res-theme-wechat-v5.0.1` Release 下，目录条目 id `wechat-theme`。

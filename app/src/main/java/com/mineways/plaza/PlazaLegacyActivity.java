@@ -485,8 +485,10 @@ public class PlazaLegacyActivity extends Activity {
             File local = PlazaDownloader.downloaded(this, it);
             Button dl = button(local != null ? "打开已下载" : "下载", null, true);
             dl.setOnClickListener(v -> {
-                if (PlazaDownloader.downloaded(this, it) != null) {
-                    openFile(PlazaDownloader.downloaded(this, it));
+                File existing = PlazaDownloader.downloaded(this, it);
+                if (existing != null) {
+                    if (PlazaPluginInstall.openOrInstall(this, it, existing)) return;
+                    openFile(existing);
                     return;
                 }
                 dl.setEnabled(false);
@@ -501,12 +503,18 @@ public class PlazaLegacyActivity extends Activity {
                             }
                         }, com.mineways.blender.Downloader.NEVER);
                         PlazaLibrary.remember(this, it, f);
+                        boolean pluginItem = PlazaPluginInstall.isPlugin(it);
+                        if (pluginItem) PlazaPluginInstall.afterDownload(this, it, f);
                         ui.post(() -> {
                             bar.setVisibility(View.GONE);
                             dl.setEnabled(true);
                             dl.setText("打开");
-                            status.setText("下载完成：" + f.getName());
-                            dl.setOnClickListener(x -> openFile(f));
+                            status.setText(pluginItem ? "下载完成，正在安装插件…"
+                                    : "下载完成：" + f.getName());
+                            dl.setOnClickListener(x -> {
+                                if (PlazaPluginInstall.openOrInstall(this, it, f)) return;
+                                openFile(f);
+                            });
                         });
                     } catch (Throwable t) {
                         ui.post(() -> {
