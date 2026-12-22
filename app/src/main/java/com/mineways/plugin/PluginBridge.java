@@ -844,10 +844,36 @@ public final class PluginBridge {
         return openToolStatic(act, key, argsJson);
     }
 
+    /** 打开资源广场原生活动（资源广场不是 HomeIndex 条目，key 固定为 plaza / 资源广场）。 */
+    private static boolean openPlaza(Context ctx) {
+        try {
+            if (ctx == null) return false;
+            if (!com.mineways.plaza.PlazaFlags.on()) return false;
+            Class<?> cls = com.mineways.plaza.PlazaFlags.legacyUi()
+                    ? com.mineways.plaza.PlazaLegacyActivity.class
+                    : com.mineways.plaza.PlazaActivity.class;
+            Intent i = new Intent(ctx, cls);
+            if (!(ctx instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean isPlazaKey(String key) {
+        if (key == null) return false;
+        String k = key.trim();
+        return "plaza".equalsIgnoreCase(k) || "资源广场".equals(k);
+    }
+
     /** 供通用协议页（PluginLinkActivity）复用：按功能 key 打开宿主功能页。 */
     public static String openToolStatic(android.content.Context ctx, String key, String argsJson) {
         try {
             if (ctx == null || key == null || key.trim().isEmpty()) return err("BAD_KEY");
+            if (isPlazaKey(key)) {
+                return openPlaza(ctx) ? "{\"ok\":true}" : err("DISABLED");
+            }
             Intent i = null;
             com.mineways.localfeat.LocalFeature f = com.mineways.localfeat.LocalFeatures.find(key.trim());
             if (f != null) {
@@ -1372,7 +1398,13 @@ public final class PluginBridge {
                     if (action == com.mineways.ui.MwUiHost.ACTION_OPEN_ITEM) {
                         if (key == null || key.trim().isEmpty()) return Boolean.FALSE;
                         item = com.mineways.home.HomeIndex.find(key.trim());
-                        if (item == null) return Boolean.FALSE;
+                        if (item == null) {
+                            if (isPlazaKey(key) && openPlaza(act)) {
+                                clearHostCache();
+                                return Boolean.TRUE;
+                            }
+                            return Boolean.FALSE;
+                        }
                     }
                     host.run(action, item, url);
                     clearHostCache();
@@ -1410,7 +1442,10 @@ public final class PluginBridge {
                         if (action == com.mineways.ui.MwUiHost.ACTION_OPEN_ITEM) {
                             if (key == null || key.trim().isEmpty()) return;
                             item = com.mineways.home.HomeIndex.find(key.trim());
-                            if (item == null) return;
+                            if (item == null) {
+                                if (isPlazaKey(key)) openPlaza(act);
+                                return;
+                            }
                         }
                         host.run(action, item, url);
                     } catch (Throwable ignored) {

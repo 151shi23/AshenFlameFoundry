@@ -77,3 +77,15 @@ Activity savedInstanceState 的 `androidx.lifecycle.BundlableSavedStateRegistry.
 `android:support:fragments`（以及 `android-support-nav:fragment:navControllerState`），再写回。
 这样 `FragmentManager` 恢复时 `consumeRestoredStateForKey` 返回 null，NavHostFragment 全新创建，
 NavController 没有 back stack 可恢复，不会再抛该异常。
+
+## 7. 5.70：微信主题资源广场入口打通
+
+微信主题资源页（plaza.html）点「本周精选 / 全部资源」调用 `WX.openPlaza()`：
+`openTool('plaza')` 优先、`hostRun(1,'plaza')` 兜底。但「plaza」不是 HomeIndex 条目
+（`HomeIndex.find("plaza")` 返回 null，HomeIndex 条目 key 是中文标题归一化值），
+于是两个路径都失败，资源广场打不开。
+
+- `PluginBridge`：新增 `isPlazaKey(key)`（plaza / 资源广场）与 `openPlaza(ctx)`（按
+  `PlazaFlags.on()` / `legacyUi()` 打开 `PlazaActivity` 或 `PlazaLegacyActivity`）。
+- `openToolStatic()`：命中 plaza key 时直接打开资源广场，返回 `{ok:true}`；云控关闭返回 DISABLED。
+- `hostRun()` / `hostRunAsync()`：`action=1` 且 `HomeIndex.find` 为 null 时，plaza key 走 `openPlaza()`。
