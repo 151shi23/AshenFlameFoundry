@@ -110,26 +110,41 @@ public final class PhoneLoginDialog {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(true);
 
+        final boolean weui = WeuiDialogKit.isWeui(activity);
+        final int TEXT_C = weui ? WeuiDialogKit.text(activity) : TEXT;
+        final int DIM_C = weui ? WeuiDialogKit.dim(activity) : DIM;
+        final int ACCENT_C = weui ? WeuiDialogKit.BRAND : ACCENT;
+        final int OK_C = weui ? WeuiDialogKit.ok(activity) : OK_GREEN;
+        final int ERR_C = weui ? WeuiDialogKit.danger(activity) : ERR_RED;
         final int pad = dp(activity, 20);
         final SharedPreferences sp = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
-        root.setBackground(com.mineways.ui.MwViews.glass(
-                activity, com.mineways.ui.MwViews.style(activity), 18, 0xFF141821, root));
+        if (weui) {
+            root.setPadding(0, 0, 0, 0);
+            root.setBackground(WeuiDialogKit.card(activity));
+            WeuiDialogKit.clipCard(root);
+        } else {
+            root.setPadding(pad, pad, pad, pad);
+            root.setBackground(com.mineways.ui.MwViews.glass(
+                    activity, com.mineways.ui.MwViews.style(activity), 18, 0xFF141821, root));
+        }
 
-        TextView head = new TextView(activity);
-        head.setText("手机号登录");
-        head.setTextSize(16);
-        head.setTypeface(Typeface.DEFAULT_BOLD);
-        head.setTextColor(TEXT);
+        TextView head = weui ? WeuiDialogKit.title(activity, "手机号登录") : new TextView(activity);
+        if (!weui) {
+            head.setText("手机号登录");
+            head.setTextSize(16);
+            head.setTypeface(Typeface.DEFAULT_BOLD);
+            head.setTextColor(TEXT_C);
+        }
         root.addView(head);
 
         TextView tip = new TextView(activity);
         tip.setText("使用酷狗账号验证身份：平台下发短信验证码，本应用不接触密码。");
-        tip.setTextSize(12);
-        tip.setTextColor(DIM);
+        tip.setTextSize(weui ? 14 : 12);
+        tip.setTextColor(DIM_C);
+        if (weui) tip.setGravity(Gravity.CENTER);
         tip.setLineSpacing(dp(activity, 4), 1f);
         tip.setPadding(0, dp(activity, 8), 0, dp(activity, 10));
         root.addView(tip);
@@ -138,7 +153,7 @@ public final class PhoneLoginDialog {
         final TextView why = new TextView(activity);
         why.setText("为什么用酷狗 / 网易云账号登录？");
         why.setTextSize(12);
-        why.setTextColor(0xFF9BC7FF);
+        why.setTextColor(weui ? WeuiDialogKit.BRAND : 0xFF9BC7FF);
         why.setPadding(0, 0, 0, dp(activity, 2));
         why.setClickable(true);
         root.addView(why);
@@ -146,7 +161,7 @@ public final class PhoneLoginDialog {
         final TextView whyBody = new TextView(activity);
         whyBody.setText(WHY_TEXT);
         whyBody.setTextSize(11.5f);
-        whyBody.setTextColor(DIM);
+        whyBody.setTextColor(DIM_C);
         whyBody.setLineSpacing(dp(activity, 3), 1f);
         whyBody.setPadding(0, dp(activity, 4), 0, dp(activity, 8));
         whyBody.setVisibility(View.GONE);
@@ -159,12 +174,12 @@ public final class PhoneLoginDialog {
         final TextView chan = new TextView(activity);
         chan.setTextSize(12);
         chan.setTypeface(Typeface.DEFAULT_BOLD);
-        chan.setTextColor(DIM);
+        chan.setTextColor(DIM_C);
         chan.setPadding(0, 0, 0, dp(activity, 8));
         root.addView(chan);
 
         // ---- 手机号 ----
-        final EditText mobile = input(activity, "手机号（11 位）");
+        final EditText mobile = input(activity, "手机号（11 位）", weui);
         mobile.setInputType(InputType.TYPE_CLASS_PHONE);
         String last = sp.getString(K_MOBILE, "");
         if (last.length() > 0) {
@@ -174,13 +189,13 @@ public final class PhoneLoginDialog {
         root.addView(mobile);
 
         // ---- 验证码 + 获取 ----
-        final EditText code = input(activity, "短信里的验证码");
+        final EditText code = input(activity, "短信里的验证码", weui);
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
         final TextView send = new TextView(activity);
         send.setText("获取验证码");
         send.setTextSize(13);
         send.setTypeface(Typeface.DEFAULT_BOLD);
-        send.setTextColor(ACCENT);
+        send.setTextColor(ACCENT_C);
         send.setPadding(dp(activity, 12), dp(activity, 10), 0, dp(activity, 10));
         send.setClickable(true);
 
@@ -197,7 +212,7 @@ public final class PhoneLoginDialog {
 
         final TextView status = new TextView(activity);
         status.setTextSize(12);
-        status.setTextColor(ERR_RED);
+        status.setTextColor(ERR_C);
         status.setPadding(0, dp(activity, 10), 0, 0);
         status.setVisibility(View.GONE);
         status.setTextIsSelectable(true);
@@ -208,16 +223,17 @@ public final class PhoneLoginDialog {
         submit.setText("登录");
         submit.setTextSize(15);
         submit.setTypeface(Typeface.DEFAULT_BOLD);
-        submit.setTextColor(ACCENT);
+        submit.setTextColor(weui ? WeuiDialogKit.ON_BRAND : ACCENT_C);
         submit.setGravity(Gravity.CENTER);
         submit.setPadding(0, dp(activity, 14), 0, dp(activity, 6));
+        if (weui) submit.setBackground(WeuiDialogKit.primaryButton(activity));
         submit.setClickable(true);
         root.addView(submit);
 
         TextView cancel = new TextView(activity);
         cancel.setText("取消");
         cancel.setTextSize(13);
-        cancel.setTextColor(DIM);
+        cancel.setTextColor(DIM_C);
         cancel.setGravity(Gravity.CENTER);
         cancel.setPadding(0, dp(activity, 6), 0, 0);
         cancel.setClickable(true);
@@ -250,7 +266,7 @@ public final class PhoneLoginDialog {
             public void run() {
                 boolean k = provider[0] == KUGOU;
                 chan.setText(k ? "通道：酷狗（默认）" : "通道：网易云 · 酷狗通道暂不可用");
-                chan.setTextColor(k ? DIM : 0xFFFFC46B);
+                chan.setTextColor(k ? DIM_C : (weui ? WeuiDialogKit.warn(activity) : 0xFFFFC46B));
                 tip.setText(k
                         ? "使用酷狗账号验证身份：平台下发短信验证码，本应用不接触密码。"
                         : "酷狗通道暂时不可用，已自动切换到网易云。使用网易云账号验证身份，流程相同。");
@@ -293,12 +309,12 @@ public final class PhoneLoginDialog {
         send.setOnClickListener(v -> {
             final String m = mobile.getText().toString().trim();
             if (!KugouAuth.looksLikeMobile(m)) {
-                show(status, "手机号要 11 位、1 开头", ERR_RED);
+                show(status, "手机号要 11 位、1 开头", ERR_C);
                 return;
             }
             int wait = cooldownLeft(provider[0], m);
             if (wait > 0) {
-                show(status, "同一个号码 120 秒只能发一条，还要等 " + wait + " 秒", ERR_RED);
+                show(status, "同一个号码 120 秒只能发一条，还要等 " + wait + " 秒", ERR_C);
                 handler.removeCallbacks(tick);
                 handler.post(tick);
                 return;
@@ -346,12 +362,12 @@ public final class PhoneLoginDialog {
                             // 网易云短信偶发「受理但不送达」，先把预期说清楚，别让用户干等
                             okMsg += "；若 60 秒内未收到，点顶部切回酷狗";
                         }
-                        show(status, okMsg, OK_GREEN);
+                        show(status, okMsg, OK_C);
                         handler.post(tick);
                         code.requestFocus();
                         return;
                     }
-                    show(status, fr.message, ERR_RED);
+                    show(status, fr.message, ERR_C);
                     if (cooldownLeft(fused, m) > 0) {
                         handler.post(tick);
                     } else {
@@ -366,11 +382,11 @@ public final class PhoneLoginDialog {
             final String m = mobile.getText().toString().trim();
             final String cd = code.getText().toString().trim();
             if (!KugouAuth.looksLikeMobile(m)) {
-                show(status, "手机号要 11 位、1 开头", ERR_RED);
+                show(status, "手机号要 11 位、1 开头", ERR_C);
                 return;
             }
             if (cd.length() < 4) {
-                show(status, "请填短信里收到的验证码（没收到点「获取验证码」）", ERR_RED);
+                show(status, "请填短信里收到的验证码（没收到点「获取验证码」）", ERR_C);
                 return;
             }
             final int p = provider[0];
@@ -392,11 +408,11 @@ public final class PhoneLoginDialog {
                         code.setText("");          // 酷狗的码在网易云不能用，清掉免得用户误以为还能提
                         applyProvider.run();
                         show(status, "酷狗通道登录失败：" + fr.message + "；已切到网易云，请重新获取验证码",
-                                0xFFFFC46B);
+                                (weui ? WeuiDialogKit.warn(activity) : 0xFFFFC46B));
                         return;
                     }
                     if (!fr.ok) {
-                        show(status, fr.message, ERR_RED);
+                        show(status, fr.message, ERR_C);
                         return;
                     }
                     // 同一手机号只保留一个通道：登录成功就把另一家的凭证清掉，切换 = 替换，不是并存
@@ -431,26 +447,32 @@ public final class PhoneLoginDialog {
         ScrollView scroll = new ScrollView(activity);
         scroll.setFillViewport(false);
         scroll.addView(root);
+        if (weui) root.addView(WeuiDialogKit.lineView(activity, false));
         dialog.setContentView(scroll);
-        final Window w = dialog.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setGravity(Gravity.CENTER);                    // 明确居中，别贴边被系统手势区吃掉
-            final DisplayMetrics dm = activity.getResources().getDisplayMetrics();
-            final int width = (int) (dm.widthPixels * 0.92f);
-            // 先按内容自然高度居中；万一内容超过一屏，再压到 86% 让 ScrollView 真正滚起来
-            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-            root.post(new Runnable() {
-                @Override
-                public void run() {
-                    int maxH = (int) (dm.heightPixels * 0.86f);
-                    if (root.getHeight() > maxH) {
-                        w.setLayout(width, maxH);
+        if (weui) {
+            WeuiDialogKit.configureWindow(activity, dialog);
+            WeuiDialogKit.show(dialog, scroll);
+        } else {
+            final Window w = dialog.getWindow();
+            if (w != null) {
+                w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                w.setGravity(Gravity.CENTER);                    // 明确居中，别贴边被系统手势区吃掉
+                final DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+                final int width = (int) (dm.widthPixels * 0.92f);
+                // 先按内容自然高度居中；万一内容超过一屏，再压到 86% 让 ScrollView 真正滚起来
+                w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+                root.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        int maxH = (int) (dm.heightPixels * 0.86f);
+                        if (root.getHeight() > maxH) {
+                            w.setLayout(width, maxH);
+                        }
                     }
-                }
-            });
+                });
+            }
+            dialog.show();
         }
-        dialog.show();
 
         applyProvider.run();
 
@@ -538,19 +560,25 @@ public final class PhoneLoginDialog {
         tv.setVisibility(View.VISIBLE);
     }
 
-    private static EditText input(Context ctx, String hint) {
+    private static EditText input(Context ctx, String hint, boolean weui) {
         EditText et = new EditText(ctx);
         et.setHint(hint);
-        et.setHintTextColor(0xFF5C6268);
-        et.setTextColor(TEXT);
         et.setTextSize(14);
         et.setSingleLine(true);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        GradientDrawable fieldBg = new GradientDrawable();
-        fieldBg.setColor(0xFF0E0F11);
-        fieldBg.setCornerRadius(dp(ctx, 10));
-        fieldBg.setStroke(dp(ctx, 1), LINE);
-        et.setBackground(fieldBg);
+        if (weui) {
+            et.setHintTextColor(WeuiDialogKit.dim(ctx));
+            et.setTextColor(WeuiDialogKit.text(ctx));
+            et.setBackground(WeuiDialogKit.field(ctx));
+        } else {
+            et.setHintTextColor(0xFF5C6268);
+            et.setTextColor(TEXT);
+            GradientDrawable fieldBg = new GradientDrawable();
+            fieldBg.setColor(0xFF0E0F11);
+            fieldBg.setCornerRadius(dp(ctx, 10));
+            fieldBg.setStroke(dp(ctx, 1), LINE);
+            et.setBackground(fieldBg);
+        }
         et.setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10));
         return et;
     }
