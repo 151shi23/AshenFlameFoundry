@@ -63,21 +63,21 @@ public final class ProLoginDialog {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(true);
 
-        final boolean weui = WeuiDialogKit.isWeui(activity);
+        final boolean weui = ThemeDialogKit.isFlat(activity);
         final int pad = dp(activity, 20);
         final SharedPreferences sp = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        final int textC = weui ? WeuiDialogKit.text(activity) : com.mineways.ui.MwViews.text(activity);
-        final int dimC = weui ? WeuiDialogKit.dim(activity) : com.mineways.ui.MwViews.text2(activity);
-        final int accentC = weui ? WeuiDialogKit.BRAND : com.mineways.ui.MwViews.accent(activity);
-        final int okC = weui ? WeuiDialogKit.ok(activity) : OK_GREEN;
-        final int errC = weui ? WeuiDialogKit.danger(activity) : ERR_RED;
+        final int textC = weui ? ThemeDialogKit.text(activity) : com.mineways.ui.MwViews.text(activity);
+        final int dimC = weui ? ThemeDialogKit.dim(activity) : com.mineways.ui.MwViews.text2(activity);
+        final int accentC = weui ? ThemeDialogKit.accent(activity) : com.mineways.ui.MwViews.accent(activity);
+        final int okC = weui ? ThemeDialogKit.ok(activity) : OK_GREEN;
+        final int errC = weui ? ThemeDialogKit.danger(activity) : ERR_RED;
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
         if (weui) {
             root.setPadding(0, 0, 0, 0);
-            root.setBackground(WeuiDialogKit.card(activity));
-            WeuiDialogKit.clipCard(root);
+            root.setBackground(ThemeDialogKit.card(activity));
+            ThemeDialogKit.clipCard(root);
         } else {
             root.setPadding(pad, pad, pad, pad);
             root.setBackground(com.mineways.ui.MwViews.glass(
@@ -85,7 +85,7 @@ public final class ProLoginDialog {
                     com.mineways.ui.MwViews.isDark(activity) ? 0xFF141821 : 0xFAFCFFFF, root));
         }
 
-        TextView head = weui ? WeuiDialogKit.title(activity, "论坛账号登录") : new TextView(activity);
+        TextView head = weui ? ThemeDialogKit.title(activity, "论坛账号登录") : new TextView(activity);
         if (!weui) {
             head.setText("论坛账号登录");
             head.setTextSize(16);
@@ -153,11 +153,11 @@ public final class ProLoginDialog {
         submit.setText("验证码登录");
         submit.setTextSize(15);
         submit.setTypeface(Typeface.DEFAULT_BOLD);
-        submit.setTextColor(weui ? WeuiDialogKit.ON_BRAND : com.mineways.ui.MwViews.onAccent(activity));
+        submit.setTextColor(weui ? ThemeDialogKit.onAccent(activity) : com.mineways.ui.MwViews.onAccent(activity));
         com.mineways.ui.MwDefaultFonts.apply(submit, 700, false);
         submit.setGravity(Gravity.CENTER);
         submit.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12));
-        submit.setBackground(weui ? WeuiDialogKit.primaryButton(activity)
+        submit.setBackground(weui ? ThemeDialogKit.primaryButton(activity)
                 : com.mineways.ui.MwViews.accentFill(activity, 999, true));
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -254,12 +254,12 @@ public final class ProLoginDialog {
         });
 
         dialog.setOnDismissListener(d -> handler.removeCallbacksAndMessages(null));
-        if (weui) root.addView(WeuiDialogKit.lineView(activity, false), new LinearLayout.LayoutParams(
+        if (weui) root.addView(ThemeDialogKit.lineView(activity, false), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 1));
         dialog.setContentView(root);
         if (weui) {
-            WeuiDialogKit.configureWindow(activity, dialog);
-            WeuiDialogKit.show(dialog, root);
+            ThemeDialogKit.configureWindow(activity, dialog);
+            ThemeDialogKit.show(dialog, root);
         } else {
             Window w = dialog.getWindow();
             if (w != null) {
@@ -297,14 +297,14 @@ public final class ProLoginDialog {
     private static EditText input(Context ctx, String hint, boolean weui) {
         EditText et = new EditText(ctx);
         et.setHint(hint);
-        et.setHintTextColor(weui ? WeuiDialogKit.dim(ctx) : com.mineways.ui.MwViews.text3(ctx));
-        et.setTextColor(weui ? WeuiDialogKit.text(ctx) : com.mineways.ui.MwViews.text(ctx));
+        et.setHintTextColor(weui ? ThemeDialogKit.dim(ctx) : com.mineways.ui.MwViews.text3(ctx));
+        et.setTextColor(weui ? ThemeDialogKit.text(ctx) : com.mineways.ui.MwViews.text(ctx));
         et.setTextSize(14);
         com.mineways.ui.MwDefaultFonts.apply(et, 400, false);
         et.setSingleLine(true);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         if (weui) {
-            et.setBackground(WeuiDialogKit.field(ctx));
+            et.setBackground(ThemeDialogKit.field(ctx));
         } else {
             GradientDrawable fieldBg = new GradientDrawable();
             fieldBg.setColor(com.mineways.ui.MwViews.surface(ctx));

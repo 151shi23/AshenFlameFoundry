@@ -989,12 +989,11 @@ public final class AnnouncementCenter {
         final int TEXT = com.mineways.ui.MwViews.text(act);
         final int DIM = com.mineways.ui.MwViews.text2(act);
         final int ACCENT = com.mineways.ui.MwViews.accent(act);
-        // Stage 5：微信主题在 styles["dialog"] 写 style="weui" → 公告弹窗改按 WeUI dialog 风格绘制
-        final boolean weui = "weui".equalsIgnoreCase(
-                com.mineways.plugin.PluginUi.styleStr(act, "dialog", "style", ""));
+        // 通用令牌：styles["dialog"].mode="flat" 时按当前主题令牌渲染扁平弹窗（插件无关）
+        final boolean weui = ThemeDialogKit.isFlat(act);
         int pad = dp(act, 20);
         int levelColor = weui
-                ? levelColor(act, n.level, dark ? 0xFFD1D1D1 : 0xFF191919, 0xFF07C160)
+                ? levelColor(act, n.level, ThemeDialogKit.text(act), ThemeDialogKit.accent(act))
                 : levelColor(act, n.level, TEXT, ACCENT);
 
         LinearLayout root = new LinearLayout(act);
@@ -1002,8 +1001,8 @@ public final class AnnouncementCenter {
         GradientDrawable dlgBg = new GradientDrawable();
         if (weui) {
             // WeUI 2.6 dialog：12px 圆角、白底（深色 #191919）、无描边
-            dlgBg.setCornerRadius(dp(act, 12));
-            dlgBg.setColor(dark ? 0xFF191919 : 0xFFFFFFFF);
+            dlgBg.setCornerRadius(dp(act, ThemeDialogKit.radiusDp(act)));
+            dlgBg.setColor(ThemeDialogKit.cardBg(act));
             root.setPadding(0, 0, 0, 0);
             root.setClipToOutline(true);
             root.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
@@ -1048,7 +1047,7 @@ public final class AnnouncementCenter {
         TextView body = new TextView(act);
         body.setText(bodyText);
         body.setTextSize(weui ? 15 : 14);
-        body.setTextColor(weui ? (dark ? 0xFFA0A0A0 : 0xFF808080) : DIM);
+        body.setTextColor(weui ? ThemeDialogKit.dim(act) : DIM);
         body.setLineSpacing(dp(act, weui ? 4 : 5), 1f);
         if (weui) body.setPadding(dp(act, 24), dp(act, 8), dp(act, 24), dp(act, 20));
         else body.setPadding(0, dp(act, 12), 0, 0);
@@ -1120,8 +1119,8 @@ public final class AnnouncementCenter {
         }
         if (weui) {
             // WeUI dialog__ft：顶部发丝线；1~2 个按钮横向并排（中间竖线），3 个及以上纵向堆叠
-            final int line = dark ? 0x1FFFFFFF : 0x1A000000;
-            final int normal = dark ? 0xFFD1D1D1 : 0xFF191919;
+            final int line = ThemeDialogKit.line(act);
+            final int normal = ThemeDialogKit.text(act);
             root.addView(weuiLine(act, line, false));
             if (btns.size() <= 2) {
                 LinearLayout ft = new LinearLayout(act);
@@ -1225,7 +1224,7 @@ public final class AnnouncementCenter {
         btn.setText(label);
         btn.setTextSize(17);
         btn.setGravity(Gravity.CENTER);
-        btn.setTextColor(primary ? 0xFF07C160 : normal);
+        btn.setTextColor(primary ? ThemeDialogKit.accent(act) : normal);
         if (primary) btn.setTypeface(Typeface.DEFAULT_BOLD);
         btn.setPadding(dp(act, 12), dp(act, 17), dp(act, 12), dp(act, 17));
         btn.setBackground(new android.graphics.drawable.RippleDrawable(

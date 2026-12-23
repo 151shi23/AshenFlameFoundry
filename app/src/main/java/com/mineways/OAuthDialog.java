@@ -37,20 +37,20 @@ public final class OAuthDialog {
         dialog.setCancelable(true);
 
         final boolean dark = com.mineways.ui.MwViews.isDark(activity);
-        final boolean weui = WeuiDialogKit.isWeui(activity);
-        final int BG = weui ? WeuiDialogKit.cardBg(activity) : (dark ? 0xF5161922 : 0xFAFFFFFF);
-        final int LINE = weui ? WeuiDialogKit.line(activity) : com.mineways.ui.MwViews.hairline(activity);
-        final int TEXT = weui ? WeuiDialogKit.text(activity) : com.mineways.ui.MwViews.text(activity);
-        final int DIM = weui ? WeuiDialogKit.dim(activity) : com.mineways.ui.MwViews.text2(activity);
-        final int ACCENT = weui ? WeuiDialogKit.BRAND : com.mineways.ui.MwViews.accent(activity);
+        final boolean weui = ThemeDialogKit.isFlat(activity);
+        final int BG = weui ? ThemeDialogKit.cardBg(activity) : (dark ? 0xF5161922 : 0xFAFFFFFF);
+        final int LINE = weui ? ThemeDialogKit.line(activity) : com.mineways.ui.MwViews.hairline(activity);
+        final int TEXT = weui ? ThemeDialogKit.text(activity) : com.mineways.ui.MwViews.text(activity);
+        final int DIM = weui ? ThemeDialogKit.dim(activity) : com.mineways.ui.MwViews.text2(activity);
+        final int ACCENT = weui ? ThemeDialogKit.accent(activity) : com.mineways.ui.MwViews.accent(activity);
         int pad = dp(activity, 20);
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
         if (weui) {
             root.setPadding(0, 0, 0, 0);
-            root.setBackground(WeuiDialogKit.card(activity));
-            WeuiDialogKit.clipCard(root);
+            root.setBackground(ThemeDialogKit.card(activity));
+            ThemeDialogKit.clipCard(root);
         } else {
             root.setPadding(pad, pad, pad, pad);
             GradientDrawable bg = new GradientDrawable();
@@ -60,7 +60,7 @@ public final class OAuthDialog {
             root.setBackground(bg);
         }
 
-        TextView head = weui ? WeuiDialogKit.title(activity, "登录 AshenFlame Foundry") : new TextView(activity);
+        TextView head = weui ? ThemeDialogKit.title(activity, "登录 AshenFlame Foundry") : new TextView(activity);
         if (!weui) {
             head.setText("登录 AshenFlame Foundry");
             head.setTextSize(16);
@@ -113,7 +113,7 @@ public final class OAuthDialog {
         note.setText("手动抄码路线注意：网页生成的码是「待确认」状态，必须先去论坛「授权应用 → 待确认请求」"
                 + "点一次『确认』，码才有效（否则会提示“授权码尚未被确认”）。");
         note.setTextSize(11.5f);
-        note.setTextColor(weui ? WeuiDialogKit.dim(activity) : 0xFF6B7280);
+        note.setTextColor(weui ? ThemeDialogKit.dim(activity) : 0xFF6B7280);
         note.setLineSpacing(dp(activity, 4), 1f);
         note.setPadding(0, dp(activity, 6), 0, dp(activity, 10));
         root.addView(note);
@@ -133,7 +133,7 @@ public final class OAuthDialog {
         input.setLetterSpacing(0.15f);
         // 不用 CAP_CHARACTERS：论坛的授权码可能区分大小写，键盘自动大写会把正确的码改坏
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        if (weui) input.setBackground(WeuiDialogKit.field(activity));
+        if (weui) input.setBackground(ThemeDialogKit.field(activity));
         else com.mineways.ui.MwViews.styleInput(input, com.mineways.ui.MwViews.style(activity));
         input.setTextSize(16);
         root.addView(input, new LinearLayout.LayoutParams(
@@ -141,7 +141,7 @@ public final class OAuthDialog {
 
         final TextView status = new TextView(activity);
         status.setTextSize(12);
-        status.setTextColor(weui ? WeuiDialogKit.danger(activity) : com.mineways.ui.MwViews.danger(activity));
+        status.setTextColor(weui ? ThemeDialogKit.danger(activity) : com.mineways.ui.MwViews.danger(activity));
         status.setPadding(0, dp(activity, 8), 0, 0);
         status.setVisibility(View.GONE);
         status.setTextIsSelectable(true);      // 诊断信息可直接长按复制
@@ -177,9 +177,9 @@ public final class OAuthDialog {
 
         TextView cancel;
         if (weui) {
-            root.addView(WeuiDialogKit.lineView(activity, false), new LinearLayout.LayoutParams(
+            root.addView(ThemeDialogKit.lineView(activity, false), new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, 1));
-            cancel = WeuiDialogKit.footButton(activity, "取消", false);
+            cancel = ThemeDialogKit.footButton(activity, "取消", false);
         } else {
             cancel = textBtn(activity, "取消", DIM);
             cancel.setGravity(Gravity.CENTER);
@@ -206,8 +206,8 @@ public final class OAuthDialog {
 
         dialog.setContentView(root);
         if (weui) {
-            WeuiDialogKit.configureWindow(activity, dialog);
-            WeuiDialogKit.show(dialog, root);
+            ThemeDialogKit.configureWindow(activity, dialog);
+            ThemeDialogKit.show(dialog, root);
         } else {
             Window w = dialog.getWindow();
             if (w != null) {

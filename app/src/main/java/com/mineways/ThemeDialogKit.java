@@ -15,70 +15,102 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * WeUI 原生弹窗风格工具（微信主题 styles["dialog"].style="weui" 时启用）。
+ * 主题令牌驱动的原生弹窗工具（插件扩展系统通用能力，与任何具体主题/plugin 无关）。
  *
- * <p>与公告弹窗、登录主弹窗保持同一套 WeUI 2.6 视觉：12dp 圆角实底卡片、微信绿 #07C160、
- * 发丝线、居中 17sp 粗体标题、固定深浅文字色（不走 MwViews.styleDialog 的浅色文字适配）。
- * 供登录流程里的二级弹窗（OAuth / 手机号 / 邮箱验证码）复用，停用微信主题即回落原生风格。</p>
+ * <p>任一主题包在 {@code styles["dialog"]} 写 {@code mode:"flat"}（或 {@code custom} / {@code token}）
+ * 即启用「按当前生效主题令牌渲染的扁平弹窗」：颜色、圆角、宽度全部来自 {@code MwTheme}
+ * 与 {@code styles["dialog"]} 覆盖值，宿主不写死任何具体配色。主题包停用或未声明时回落原生玻璃弹窗。
+ * 登录主弹窗、公告弹窗、OAuth / 手机号 / 邮箱验证码弹窗统一走这套工具，任何主题包都能定制。</p>
  */
-public final class WeuiDialogKit {
+public final class ThemeDialogKit {
 
-    public static final int BRAND = 0xFF07C160;
-    public static final int ON_BRAND = 0xFFFFFFFF;
-
-    private WeuiDialogKit() {
+    private ThemeDialogKit() {
     }
 
-    public static boolean isWeui(Context c) {
+    /** 弹窗是否走主题令牌扁平风格：由 styles["dialog"].mode 决定，插件无关。 */
+    public static boolean isFlat(Context c) {
         try {
-            return "weui".equalsIgnoreCase(
-                    com.mineways.plugin.PluginUi.styleStr(c, "dialog", "style", ""));
+            String mode = com.mineways.plugin.PluginUi.styleStr(c, "dialog", "mode", "");
+            if (mode.isEmpty()) mode = com.mineways.plugin.PluginUi.styleStr(c, "dialog", "style", "");
+            return "flat".equalsIgnoreCase(mode) || "custom".equalsIgnoreCase(mode)
+                    || "token".equalsIgnoreCase(mode) || "weui".equalsIgnoreCase(mode);
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    private static com.mineways.ui.skin.MwTheme th(Context c) {
+        return com.mineways.ui.skin.MwSkin.load(c);
     }
 
     public static boolean dark(Context c) {
         return com.mineways.ui.MwViews.isDark(c);
     }
 
+    /** 颜色令牌：styles["dialog"] 覆盖优先，其次当前主题令牌，最后兜底。 */
+    public static int token(Context c, String key, int def) {
+        int v = com.mineways.plugin.PluginUi.styleColor(c, "dialog", key, 0);
+        return v != 0 ? v : def;
+    }
+
     public static int cardBg(Context c) {
-        return dark(c) ? 0xFF191919 : 0xFFFFFFFF;
+        return token(c, "bg", th(c).getSurface());
     }
 
     public static int text(Context c) {
-        return dark(c) ? 0xFFD1D1D1 : 0xFF191919;
+        return token(c, "fg", th(c).getTextPrimary());
     }
 
     public static int dim(Context c) {
-        return dark(c) ? 0xFFA0A0A0 : 0xFF808080;
+        return token(c, "fg2", th(c).getTextSecondary());
     }
 
     public static int line(Context c) {
-        return dark(c) ? 0x1FFFFFFF : 0x1A000000;
+        return token(c, "line", th(c).getHairline());
     }
 
     public static int fieldBg(Context c) {
-        return dark(c) ? 0xFF2C2C2C : 0xFFF7F7F7;
+        return token(c, "fieldBg", dark(c) ? 0xFF2C2C2C : 0xFFF4F4F4);
+    }
+
+    public static int accent(Context c) {
+        return token(c, "accent", th(c).getAccent());
+    }
+
+    public static int onAccent(Context c) {
+        return token(c, "onAccent", onColor(accent(c)));
+    }
+
+    private static int onColor(int c) {
+        int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+        return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? 0xFF000000 : 0xFFFFFFFF;
     }
 
     public static int danger(Context c) {
-        return dark(c) ? 0xFFFF8A80 : 0xFFE64340;
+        return token(c, "danger", th(c).getDanger());
     }
 
     public static int ok(Context c) {
-        return dark(c) ? 0xFF7DE08A : 0xFF07C160;
+        return token(c, "ok", th(c).getSuccess());
     }
 
     public static int warn(Context c) {
-        return dark(c) ? 0xFFFFC46B : 0xFFC26A18;
+        return token(c, "warn", th(c).getWarning());
     }
 
-    /** 12dp 圆角实底卡片背景。 */
+    public static int radiusDp(Context c) {
+        return com.mineways.plugin.PluginUi.styleInt(c, "dialog", "radius", th(c).getRadius());
+    }
+
+    public static int widthDp(Context c) {
+        return com.mineways.plugin.PluginUi.styleInt(c, "dialog", "width", 320);
+    }
+
+    /** 圆角实底卡片背景（圆角/底色均来自主题令牌）。 */
     public static GradientDrawable card(Context c) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(cardBg(c));
-        d.setCornerRadius(dp(c, 12));
+        d.setCornerRadius(dp(c, radiusDp(c)));
         return d;
     }
 
@@ -91,7 +123,7 @@ public final class WeuiDialogKit {
         }
     }
 
-    /** WeUI 输入框底：8dp 圆角、浅灰实底、无描边。 */
+    /** 输入框底：圆角来自主题令牌，浅灰实底。 */
     public static GradientDrawable field(Context c) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fieldBg(c));
@@ -99,15 +131,15 @@ public final class WeuiDialogKit {
         return d;
     }
 
-    /** WeUI 主按钮：微信绿实底 + 白字，8dp 圆角。 */
+    /** 主按钮：主题强调色实底，圆角来自主题令牌。 */
     public static GradientDrawable primaryButton(Context c) {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(BRAND);
-        d.setCornerRadius(dp(c, 8));
+        d.setColor(accent(c));
+        d.setCornerRadius(dp(c, Math.min(8, radiusDp(c))));
         return d;
     }
 
-    /** WeUI 发丝线：横向 1px 或纵向 1px。 */
+    /** 发丝线：横向 1px 或纵向 1px。 */
     public static View lineView(Context c, boolean vertical) {
         View v = new View(c);
         v.setBackgroundColor(line(c));
@@ -119,7 +151,7 @@ public final class WeuiDialogKit {
         return v;
     }
 
-    /** 弹窗窗口：透明背景、宽度 min(屏宽×0.8, 320dp)、高度自适应。 */
+    /** 弹窗窗口：透明背景、宽度 min(屏宽×0.8, width 令牌)、高度自适应。 */
     public static void configureWindow(Activity a, Dialog d) {
         Window w = d.getWindow();
         if (w == null) return;
@@ -127,11 +159,11 @@ public final class WeuiDialogKit {
         w.setGravity(Gravity.CENTER);
         DisplayMetrics dm = a.getResources().getDisplayMetrics();
         int width = Math.min((int) (dm.widthPixels * 0.8f),
-                (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 320, dm));
+                (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, widthDp(a), dm));
         w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
-    /** WeUI 弹窗文字固定色，不走 styleDialog 的浅色文字适配。 */
+    /** 弹窗文字用主题令牌，不走 styleDialog 的浅色文字适配。 */
     public static void show(Dialog d, View root) {
         try {
             d.show();
@@ -152,13 +184,13 @@ public final class WeuiDialogKit {
         return t;
     }
 
-    /** WeUI 底部文字按钮（17sp 居中，主按钮微信绿加粗，ripple）。 */
+    /** 底部文字按钮（17sp 居中，主按钮主题强调色加粗，ripple）。 */
     public static TextView footButton(Context c, String label, boolean primary) {
         TextView b = new TextView(c);
         b.setText(label);
         b.setTextSize(17);
         b.setGravity(Gravity.CENTER);
-        b.setTextColor(primary ? BRAND : text(c));
+        b.setTextColor(primary ? accent(c) : text(c));
         if (primary) b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setPadding(dp(c, 12), dp(c, 16), dp(c, 12), dp(c, 16));
         b.setBackground(new android.graphics.drawable.RippleDrawable(

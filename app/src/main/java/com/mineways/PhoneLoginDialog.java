@@ -110,12 +110,12 @@ public final class PhoneLoginDialog {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(true);
 
-        final boolean weui = WeuiDialogKit.isWeui(activity);
-        final int TEXT_C = weui ? WeuiDialogKit.text(activity) : TEXT;
-        final int DIM_C = weui ? WeuiDialogKit.dim(activity) : DIM;
-        final int ACCENT_C = weui ? WeuiDialogKit.BRAND : ACCENT;
-        final int OK_C = weui ? WeuiDialogKit.ok(activity) : OK_GREEN;
-        final int ERR_C = weui ? WeuiDialogKit.danger(activity) : ERR_RED;
+        final boolean weui = ThemeDialogKit.isFlat(activity);
+        final int TEXT_C = weui ? ThemeDialogKit.text(activity) : TEXT;
+        final int DIM_C = weui ? ThemeDialogKit.dim(activity) : DIM;
+        final int ACCENT_C = weui ? ThemeDialogKit.accent(activity) : ACCENT;
+        final int OK_C = weui ? ThemeDialogKit.ok(activity) : OK_GREEN;
+        final int ERR_C = weui ? ThemeDialogKit.danger(activity) : ERR_RED;
         final int pad = dp(activity, 20);
         final SharedPreferences sp = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 
@@ -123,15 +123,15 @@ public final class PhoneLoginDialog {
         root.setOrientation(LinearLayout.VERTICAL);
         if (weui) {
             root.setPadding(0, 0, 0, 0);
-            root.setBackground(WeuiDialogKit.card(activity));
-            WeuiDialogKit.clipCard(root);
+            root.setBackground(ThemeDialogKit.card(activity));
+            ThemeDialogKit.clipCard(root);
         } else {
             root.setPadding(pad, pad, pad, pad);
             root.setBackground(com.mineways.ui.MwViews.glass(
                     activity, com.mineways.ui.MwViews.style(activity), 18, 0xFF141821, root));
         }
 
-        TextView head = weui ? WeuiDialogKit.title(activity, "手机号登录") : new TextView(activity);
+        TextView head = weui ? ThemeDialogKit.title(activity, "手机号登录") : new TextView(activity);
         if (!weui) {
             head.setText("手机号登录");
             head.setTextSize(16);
@@ -153,7 +153,7 @@ public final class PhoneLoginDialog {
         final TextView why = new TextView(activity);
         why.setText("为什么用酷狗 / 网易云账号登录？");
         why.setTextSize(12);
-        why.setTextColor(weui ? WeuiDialogKit.BRAND : 0xFF9BC7FF);
+        why.setTextColor(weui ? ThemeDialogKit.accent(activity) : 0xFF9BC7FF);
         why.setPadding(0, 0, 0, dp(activity, 2));
         why.setClickable(true);
         root.addView(why);
@@ -223,10 +223,10 @@ public final class PhoneLoginDialog {
         submit.setText("登录");
         submit.setTextSize(15);
         submit.setTypeface(Typeface.DEFAULT_BOLD);
-        submit.setTextColor(weui ? WeuiDialogKit.ON_BRAND : ACCENT_C);
+        submit.setTextColor(weui ? ThemeDialogKit.onAccent(activity) : ACCENT_C);
         submit.setGravity(Gravity.CENTER);
         submit.setPadding(0, dp(activity, 14), 0, dp(activity, 6));
-        if (weui) submit.setBackground(WeuiDialogKit.primaryButton(activity));
+        if (weui) submit.setBackground(ThemeDialogKit.primaryButton(activity));
         submit.setClickable(true);
         root.addView(submit);
 
@@ -266,7 +266,7 @@ public final class PhoneLoginDialog {
             public void run() {
                 boolean k = provider[0] == KUGOU;
                 chan.setText(k ? "通道：酷狗（默认）" : "通道：网易云 · 酷狗通道暂不可用");
-                chan.setTextColor(k ? DIM_C : (weui ? WeuiDialogKit.warn(activity) : 0xFFFFC46B));
+                chan.setTextColor(k ? DIM_C : (weui ? ThemeDialogKit.warn(activity) : 0xFFFFC46B));
                 tip.setText(k
                         ? "使用酷狗账号验证身份：平台下发短信验证码，本应用不接触密码。"
                         : "酷狗通道暂时不可用，已自动切换到网易云。使用网易云账号验证身份，流程相同。");
@@ -408,7 +408,7 @@ public final class PhoneLoginDialog {
                         code.setText("");          // 酷狗的码在网易云不能用，清掉免得用户误以为还能提
                         applyProvider.run();
                         show(status, "酷狗通道登录失败：" + fr.message + "；已切到网易云，请重新获取验证码",
-                                (weui ? WeuiDialogKit.warn(activity) : 0xFFFFC46B));
+                                (weui ? ThemeDialogKit.warn(activity) : 0xFFFFC46B));
                         return;
                     }
                     if (!fr.ok) {
@@ -447,11 +447,11 @@ public final class PhoneLoginDialog {
         ScrollView scroll = new ScrollView(activity);
         scroll.setFillViewport(false);
         scroll.addView(root);
-        if (weui) root.addView(WeuiDialogKit.lineView(activity, false));
+        if (weui) root.addView(ThemeDialogKit.lineView(activity, false));
         dialog.setContentView(scroll);
         if (weui) {
-            WeuiDialogKit.configureWindow(activity, dialog);
-            WeuiDialogKit.show(dialog, scroll);
+            ThemeDialogKit.configureWindow(activity, dialog);
+            ThemeDialogKit.show(dialog, scroll);
         } else {
             final Window w = dialog.getWindow();
             if (w != null) {
@@ -567,9 +567,9 @@ public final class PhoneLoginDialog {
         et.setSingleLine(true);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         if (weui) {
-            et.setHintTextColor(WeuiDialogKit.dim(ctx));
-            et.setTextColor(WeuiDialogKit.text(ctx));
-            et.setBackground(WeuiDialogKit.field(ctx));
+            et.setHintTextColor(ThemeDialogKit.dim(ctx));
+            et.setTextColor(ThemeDialogKit.text(ctx));
+            et.setBackground(ThemeDialogKit.field(ctx));
         } else {
             et.setHintTextColor(0xFF5C6268);
             et.setTextColor(TEXT);

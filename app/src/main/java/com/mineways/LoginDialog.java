@@ -39,14 +39,9 @@ public final class LoginDialog {
     private LoginDialog() {
     }
 
-    /** 微信主题在 styles["dialog"].style="weui" 时，登录弹窗按 WeUI 原生弹窗风格绘制。 */
+    /** 主题包在 styles["dialog"] 声明 mode="flat" 时，登录弹窗按主题令牌扁平风格绘制（插件无关）。 */
     private static boolean weui(Activity a) {
-        try {
-            return "weui".equalsIgnoreCase(
-                    com.mineways.plugin.PluginUi.styleStr(a, "dialog", "style", ""));
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return ThemeDialogKit.isFlat(a);
     }
 
     public static void show(final Activity a, final Changed cb) {
@@ -327,11 +322,11 @@ public final class LoginDialog {
 
     private static void showWeui(final Activity a, final Changed cb) {
         final boolean dark = com.mineways.ui.MwViews.isDark(a);
-        final int normal = dark ? 0xFFD1D1D1 : 0xFF191919;
-        final int dim = dark ? 0xFFA0A0A0 : 0xFF808080;
-        final int line = dark ? 0x1FFFFFFF : 0x1A000000;
-        final int green = 0xFF07C160;
-        final int cardBg = dark ? 0xFF191919 : 0xFFFFFFFF;
+        final int normal = ThemeDialogKit.text(a);
+        final int dim = ThemeDialogKit.dim(a);
+        final int line = ThemeDialogKit.line(a);
+        final int green = ThemeDialogKit.accent(a);
+        final int cardBg = ThemeDialogKit.cardBg(a);
 
         final android.app.Dialog d = new android.app.Dialog(a);
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
@@ -442,7 +437,7 @@ public final class LoginDialog {
             });
         } else {
             action = weuiBtn(a, "登录", true, normal, dark);
-            if (green != 0) action.setTextColor(0xFFFFFFFF);
+            action.setTextColor(ThemeDialogKit.onAccent(a));
             action.setBackground(round(a, green, 6));
             action.setPadding(dp(a, 18), dp(a, 8), dp(a, 18), dp(a, 8));
             action.setOnClickListener(v -> enter(a, scope, cb));
@@ -459,11 +454,11 @@ public final class LoginDialog {
     /** 论坛登录选择（WeUI 风格）。 */
     private static void forumChooserWeui(final Activity a, final Changed cb) {
         final boolean dark = com.mineways.ui.MwViews.isDark(a);
-        final int normal = dark ? 0xFFD1D1D1 : 0xFF191919;
-        final int dim = dark ? 0xFFA0A0A0 : 0xFF808080;
-        final int line = dark ? 0x1FFFFFFF : 0x1A000000;
-        final int green = 0xFF07C160;
-        int cardBg = dark ? 0xFF191919 : 0xFFFFFFFF;
+        final int normal = ThemeDialogKit.text(a);
+        final int dim = ThemeDialogKit.dim(a);
+        final int line = ThemeDialogKit.line(a);
+        final int green = ThemeDialogKit.accent(a);
+        int cardBg = ThemeDialogKit.cardBg(a);
 
         final android.app.Dialog[] self = new android.app.Dialog[1];
         LinearLayout root = new LinearLayout(a);
@@ -493,7 +488,7 @@ public final class LoginDialog {
         root.addView(s);
 
         final TextView oauth = weuiBtn(a, "授权码 / 一键授权", true, normal, dark);
-        oauth.setTextColor(0xFFFFFFFF);
+        oauth.setTextColor(ThemeDialogKit.onAccent(a));
         oauth.setBackground(round(a, green, 8));
         oauth.setOnClickListener(v -> {
             if (self[0] != null && self[0].isShowing()) self[0].dismiss();
@@ -546,7 +541,7 @@ public final class LoginDialog {
         b.setText(label);
         b.setTextSize(16);
         b.setGravity(Gravity.CENTER);
-        b.setTextColor(primary ? 0xFF07C160 : normal);
+        b.setTextColor(primary ? ThemeDialogKit.accent(a) : normal);
         if (primary) b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setPadding(dp(a, 14), dp(a, 14), dp(a, 14), dp(a, 14));
         b.setBackground(new android.graphics.drawable.RippleDrawable(
