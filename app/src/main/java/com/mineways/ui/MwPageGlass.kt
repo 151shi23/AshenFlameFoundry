@@ -182,19 +182,24 @@ class MwGlassRoot(context: Context) : FrameLayout(context) {
     private var originX = 0f
     private var originY = 0f
 
-    // 背板只在「画面真的变了」时才重画。原来每帧无条件把整棵 body 软件重画一遍 + invalidate
-    // ComposeView，静置不动也在跑满 60fps 的快照 —— 真机反馈「骁龙 8 至尊版都觉得卡」的主因。
-    // 现在：滚动/布局变化置脏，doFrame 只在脏的那一帧抓图，静置 = 零开销。
+    // 背板用 PixelCopy 硬件抓帧（只抓顶栏周围一条），异步回调，主线程几乎零开销；
+    // 以前这里用软件 Canvas 把整个 body 视图树重画进 Bitmap，工具页一滚动就掉帧。
+    private val frameHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val buffers = arrayOfNulls<Bitmap>(2)
+    private var bufIdx = 0
+    private var framePosted = false
+    private var captureInFlight = false
+    private var captureReqId = 0
     private var dirty = true
     private val scrollPump = object : ViewTreeObserver.OnScrollChangedListener {
         override fun onScrollChanged() {
-            dirty = true
+            markDirty()
         }
     }
     private val layoutPump = object : View.OnLayoutChangeListener {
         override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int,
                                     ol: Int, ot: Int, orr: Int, ob: Int) {
-            dirty = true
+            markDirty()
         }
     }
 
@@ -202,7 +207,7 @@ class MwGlassRoot(context: Context) : FrameLayout(context) {
     fun backdrop(): Backdrop = ViewBackdrop(
             bitmap = { bitmap },
             bitmapOriginInWindow = { Offset(originX, originY) },
-            bitmapScale = { SCALE },
+            bitmapScale = { 1f },
             paddingPx = PADDING_DP * resources.displayMetrics.density)
 
     fun bindBody(v: View) {
@@ -217,9 +222,9 @@ class MwGlassRoot(context: Context) : FrameLayout(context) {
             v.clipToPadding = false
         }
         v.addOnLayoutChangeListener(layoutPump)
-        v.setOnScrollChangeListener { _, _, _, _, _ -> dirty = true }
+        v.setOnScrollChangeListener { _, _, _, _, _ -> markDirty() }
         v.viewTreeObserver.addOnScrollChangedListener(scrollPump)
-        dirty = true
+        markDirty()
     }
 
     fun bindHeader(v: View) {
@@ -234,74 +239,105 @@ class MwGlassRoot(context: Context) : FrameLayout(context) {
         }
     }
 
+    private fun markDirty() {
+        dirty = true
+        scheduleCapture()
+    }
+
+    private fun scheduleCapture() {
+        if (framePosted || captureInFlight || !running || !isAttachedToWindow) {
+            return
+        }
+        framePosted = true
+        Choreographer.getInstance().postFrameCallback(frameCallback)
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (!running) {
             running = true
-            Choreographer.getInstance().postFrameCallback(frameCallback)
+            markDirty()
         }
     }
 
     override fun onDetachedFromWindow() {
         running = false
+        framePosted = false
+        captureInFlight = false
         Choreographer.getInstance().removeFrameCallback(frameCallback)
+        frameHandler.removeCallbacksAndMessages(null)
         body?.let { v ->
             v.removeOnLayoutChangeListener(layoutPump)
             v.viewTreeObserver.removeOnScrollChangedListener(scrollPump)
         }
-        bitmap?.recycle()
         bitmap = null
+        buffers[0] = null
+        buffers[1] = null
         super.onDetachedFromWindow()
     }
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
+            framePosted = false
             if (!running || !isAttachedToWindow) {
                 return
             }
-            // 没变化就一帧都不做：不抓图、不重绘 ComposeView
-            if (isShown && dirty) {
+            if (isShown && dirty && !captureInFlight) {
                 dirty = false
                 snapshot()
-                header?.invalidate()
             }
-            Choreographer.getInstance().postFrameCallback(this)
         }
     }
 
-    /** 抓顶栏附近那一条（顶栏贴在宿主顶部）。 */
+    /** 抓顶栏周围一条（PixelCopy：GPU 合成结果，异步，不阻塞主线程）。 */
     private fun snapshot() {
-        val src = body ?: return
-        val h = header ?: return
-        if (width <= 0 || h.height <= 0 || src.width <= 0 || src.height <= 0) {
+        if (android.os.Build.VERSION.SDK_INT < 26) {
             return
         }
+        val h = header ?: return
+        if (width <= 0 || h.width <= 0 || h.height <= 0) {
+            return
+        }
+        val win = (context as? Activity)?.window ?: return
         try {
-            val padPx = PADDING_DP * resources.displayMetrics.density
-            val bandH = h.height + 2f * padPx
-            val bw = ((width + 2f * padPx) * SCALE).toInt().coerceAtLeast(1)
-            val bh = (bandH * SCALE).toInt().coerceAtLeast(1)
-            var bmp = bitmap
-            if (bmp == null || bmp.isRecycled || bmp.width != bw || bmp.height != bh) {
-                bmp?.recycle()
-                bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-                bitmap = bmp
+            val density = resources.displayMetrics.density
+            val padPx = (PADDING_DP * density).toInt()
+            val hloc = IntArray(2)
+            h.getLocationInWindow(hloc)
+            val decor = win.decorView
+            val left = (hloc[0] - padPx).coerceAtLeast(0)
+            val top = (hloc[1] - padPx).coerceAtLeast(0)
+            val right = (hloc[0] + h.width + padPx).coerceAtMost(decor.width)
+            val bottom = (hloc[1] + h.height + padPx).coerceAtMost(decor.height)
+            if (right <= left || bottom <= top) {
+                return
             }
-            getLocationInWindow(locHost)
-            src.getLocationInWindow(locBody)
-            val left = (locHost[0] - locBody[0] - padPx)
-            val top = (locHost[1] - locBody[1] - padPx)
-            bmp.eraseColor(0)
-            val c = Canvas(bmp)
-            c.scale(SCALE, SCALE)
-            c.clipRect(left, top, left + width + 2f * padPx, top + bandH)
-            c.translate(-left, -top)
-            src.draw(c)
-            originX = locHost[0] - padPx
-            originY = locHost[1] - padPx
+            val rw = right - left
+            val rh = bottom - top
+            var bmp = buffers[bufIdx]
+            if (bmp == null || bmp.isRecycled || bmp.width != rw || bmp.height != rh) {
+                bmp = Bitmap.createBitmap(rw, rh, Bitmap.Config.ARGB_8888)
+                buffers[bufIdx] = bmp
+            }
+            val target = bmp
+            val rect = android.graphics.Rect(left, top, right, bottom)
+            captureInFlight = true
+            val id = ++captureReqId
+            android.view.PixelCopy.request(win, rect, target, { result ->
+                captureInFlight = false
+                if (result == android.view.PixelCopy.SUCCESS && id == captureReqId) {
+                    bitmap = target
+                    originX = left.toFloat()
+                    originY = top.toFloat()
+                    bufIdx = 1 - bufIdx
+                    header?.invalidate()
+                }
+                if (dirty) {
+                    scheduleCapture()
+                }
+            }, frameHandler)
         } catch (t: Throwable) {
-            bitmap?.recycle()
-            bitmap = null
+            captureInFlight = false
         }
     }
 

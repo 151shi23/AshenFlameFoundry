@@ -53,6 +53,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Dns
@@ -177,6 +178,10 @@ import kotlin.math.tanh
  * 性能：一屏 6~9 个玻璃层；列表行不是玻璃；照片只画一次。BALANCED/FLAT 不做 contentBd
  * 捕获（那是一层全屏录制），顶栏只折射照片。
  */
+/** 统一文案覆盖（主界面页面作用域）：Compose 侧静态文案走这里，与 View 侧共用 MwStrings 规则。 */
+internal fun mwText(ctx: Context, s: String): String =
+        com.mineways.plugin.MwStrings.tPage(ctx, "MainActivity", s)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MwHomeScreen(
@@ -195,13 +200,6 @@ fun MwHomeScreen(
 ) {
     val context = LocalContext.current
     val tier = rememberMwTier(context)
-    // 主题切换（常规 ↔ 2027）用 600ms 颜色插值，避免整页「啪」一下换色；
-    // 只作用于节日装饰层，不动卡片与文字的令牌，换色期间不会出现半截配色。
-    val festiveAccent by androidx.compose.animation.animateColorAsState(
-            targetValue = spec.accent,
-            animationSpec = androidx.compose.animation.core.tween(
-                    (MwTokens.animDuration * 2.5f).toInt().coerceIn(200, 1200)),
-            label = "festive_accent")
     val tilt = rememberMwTilt(spec.motion)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -235,6 +233,8 @@ fun MwHomeScreen(
     val aiChat = MwAi.chat
     // 全局开关：MainActivity 的返回键要靠它先收面板（而不是直接切页/退出）
     var aiOpen by MwAiBus.open
+    // 后台更新检查状态：有可用新版本时在顶栏显示不透明蓝色「更新」按钮
+    val hasUpdate by MwUpdateBus.available
     // 面板展开时把底部导航栏藏掉 —— 它是后加进 FrameLayout 的，会压住全屏输入条
     LaunchedEffect(aiOpen, aiVisible) {
         if (!aiVisible) aiOpen = false
@@ -327,41 +327,38 @@ fun MwHomeScreen(
     }
 
     val sceneBd = rememberLayerBackdrop()
-    val contentBd = rememberLayerBackdrop()
-    // 只有 HIGH 档才把滚动内容折进顶栏：contentBd 是一层全屏录制，低端机赔不起。
-    val chromeBd = if (tier == MwTier.HIGH) {
-        rememberCombinedBackdrop(sceneBd, contentBd)
-    } else {
-        sceneBd
-    }
-    val contentModifier = if (tier == MwTier.HIGH) {
-        Modifier.layerBackdrop(contentBd)
-    } else {
-        Modifier
-    }
+    // 顶栏 / 搜索条直接用静态场景背板（sceneBd）。
+    // 以前 HIGH 档给整条 LazyColumn 套 layerBackdrop(contentBd) + combinedBackdrop(sceneBd, contentBd)：
+    // 滚动时每一帧都要重录整屏列表、再和场景混合给顶栏做 blur/lens —— 这是首页滑动「特别卡」的大头。
+    // 场景背板（照片/渐变）不再随滚动或传感器逐帧变化，各玻璃面板只采样一张静态图，
+    // 液态玻璃的 vibrancy / blur / lens / 高光 / 内阴影全部保留不变。
+    val chromeBd = sceneBd
+    val contentModifier = Modifier
 
     val theme = spec.theme
+    // 组件样式钩子：remove=true 时顶栏/搜索框整块不占位（与组件内部早退保持一致）
+    val showTopBarEff = spec.showTopBar && !pluginStyle("home.topbar").psRemove()
+    val showSearchEff = spec.showSearch && !pluginStyle("home.search").psRemove()
     val bgMode = theme.bgMode
     val isDark = MwTokens.syncComposeTheme()
-    val useLightBackdrop = !isDark && theme.bgImage.isEmpty() && bgMode == "auto"
+    // 浅色默认底色才铺日光场景；用户/主题把 bg/bgTop 改成别的颜色时走纯色/渐变分支，
+    // 不能再用写死的浅色渐变盖住主题色（以前浅色背景写死、主题改 bg 不生效）。
+    val defaultLightBg = theme.bg == 0xFFF2F5FA.toInt() && theme.bgTop == 0xFFEAF0F8.toInt()
+    val useLightBackdrop = !isDark && theme.bgImage.isEmpty() && bgMode == "auto" &&
+            (spec.festival || defaultLightBg)
+    val isPhoto = bgMode == "image" || (bgMode == "auto" && spec.flow && isDark)
+    val gyroLight = useLightBackdrop && theme.bgParallax && spec.flow
+    val gyroPhoto = isPhoto && theme.bgParallax
     // 背景三档（照片 / 纯色 / 渐变 / 本地图）的绘制统一走这里；
     // 浅色默认模式铺日光柔和渐变与柔色光斑，让液态玻璃透镜能真正折射色彩。
-    Box(Modifier.fillMaxSize().background(if (isDark) Color(theme.bg) else MwTokens.bg)) {
+    Box(Modifier.fillMaxSize().background(Color(theme.bg))) {
         Box(Modifier.fillMaxSize().layerBackdrop(sceneBd)) {
-            val isPhoto = bgMode == "image" || (bgMode == "auto" && spec.flow)
             if (useLightBackdrop) {
                 MwLightSceneBackdrop(spec, photoVer, context)
-                if (theme.bgParallax && spec.flow) {
-                    MwGyroGlow(tilt, spec.motion)
-                }
             } else if (isPhoto) {
-                MwBackdropImage(theme, tier, context, photoVer,
-                        Modifier.fillMaxSize()
-                                .then(if (spec.motion) {
-                                    Modifier.mwScrollParallax(listState, MwTokens.parallaxBg)
-                                } else {
-                                    Modifier
-                                }))
+                // 背景照片不再挂滚动视差：每帧平移会让 sceneBd 重录、所有玻璃跟着重采样，
+                // 观感只是背景慢了 3.6%，代价却是整屏掉帧，直接去掉。
+                MwBackdropImage(theme, tier, context, photoVer, Modifier.fillMaxSize())
                 // 深色用暗幕保对比；浅色自定义照片用轻薄雾面保字色清晰
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                         if (isDark) listOf(
@@ -373,36 +370,98 @@ fun MwHomeScreen(
                                 Color(0xFFF7FAFF).copy(alpha = 0.46f),
                                 Color(0xFFEAF0FA).copy(alpha = 0.68f)))))
                 if (spec.festival) {
-                    AuroraField(festiveAccent, spec.motion, tier,
-                            com.mineways.newyear.FestivalTheme.washPercent(),
-                            Modifier.fillMaxSize(),
-                            parallax = {
-                                (listState.firstVisibleItemIndex * 600f
-                                        + listState.firstVisibleItemScrollOffset).toFloat()
-                            })
-                }
-                if (theme.bgParallax) {
-                    MwGyroGlow(tilt, spec.motion)
+                    if (newYearSpring) {
+                        SpringVeil(
+                                com.mineways.newyear.FestivalTheme.washPercent(),
+                                spec.motion,
+                                Modifier.fillMaxSize(),
+                                parallax = {
+                                    (listState.firstVisibleItemIndex * 600f
+                                            + listState.firstVisibleItemScrollOffset).toFloat()
+                                })
+                    } else {
+                        NewYearWarmVeil(
+                                com.mineways.newyear.FestivalTheme.washPercent(),
+                                spec.motion,
+                                Modifier.fillMaxSize(),
+                                parallax = {
+                                    (listState.firstVisibleItemIndex * 600f
+                                            + listState.firstVisibleItemScrollOffset).toFloat()
+                                })
+                    }
                 }
             } else {
                 Box(Modifier.fillMaxSize().background(
                         MwBackgroundBrush(theme, spec.accent, theme.bgFollowAccent)))
                 if (spec.festival) {
-                    AuroraField(festiveAccent, spec.motion, tier,
-                            (com.mineways.newyear.FestivalTheme.washPercent() * 0.7f).toInt(),
-                            Modifier.fillMaxSize(),
-                            parallax = {
-                                (listState.firstVisibleItemIndex * 600f
-                                        + listState.firstVisibleItemScrollOffset).toFloat()
-                            })
+                    if (newYearSpring) {
+                        SpringVeil(
+                                (com.mineways.newyear.FestivalTheme.washPercent() * 0.7f).toInt(),
+                                spec.motion,
+                                Modifier.fillMaxSize(),
+                                parallax = {
+                                    (listState.firstVisibleItemIndex * 600f
+                                            + listState.firstVisibleItemScrollOffset).toFloat()
+                                })
+                    } else {
+                        NewYearWarmVeil(
+                                (com.mineways.newyear.FestivalTheme.washPercent() * 0.7f).toInt(),
+                                spec.motion,
+                                Modifier.fillMaxSize(),
+                                parallax = {
+                                    (listState.firstVisibleItemIndex * 600f
+                                            + listState.firstVisibleItemScrollOffset).toFloat()
+                                })
+                    }
                 }
             }
+            // 新春态：多点梅枝环境层（上方左右两枝 + 两侧中段 + 底部两角，共 4~5 枝；纯 Canvas 无指针声明，触摸穿透）
+            if (spec.festival && query.isBlank() && MwFestival.version >= 0) {
+                NewYearAmbientPlum(
+                        spring = newYearSpring,
+                        motion = spec.motion,
+                        navPad = navPad,
+                        modifier = Modifier.fillMaxSize())
+            }
+            // 新春态：背景撒金（静态金点 + 极慢明暗）
+            if (spec.festival && tier != MwTier.FLAT) {
+                NewYearGoldDust(Modifier.fillMaxSize())
+            }
+        }
+        // 陀螺仪高光挪到场景背板之外：加速度计 50Hz 更新只动这一层，
+        // 不再让 sceneBd 每 20ms 重录一次（那会让所有玻璃面板跟着每秒重采样 50 次）。
+        if (gyroLight || gyroPhoto) {
+            MwGyroGlow(tilt, spec.motion)
         }
 
-        // ② 落雪：MwSnowOverlay 现在挂到 Activity 的独立 Window，
-        // 带 FLAG_NOT_TOUCHABLE。视觉在按钮/卡片上方，触摸直接穿透给主窗口。
+        // ② 落梅 / 金屑：取代原先的物理雪堆（雪堆是独立 Window + 高度场，会压在卡片与文字上）。
+        //    现在是背景层 Canvas，慢、淡、不碰触摸；ui_motion=0 或 petal=0 整层不画。
+        //    位置在内容层之前（背景），所以不会盖住任何文字。
         if (spec.festival && spec.theme.snowOn && tier != MwTier.FLAT) {
-            MwSnowOverlay(spec, tier, Modifier.fillMaxSize(), listState)
+            NewYearPetals(
+                    com.mineways.newyear.FestivalTheme.petalCount(),
+                    spec.motion,
+                    Modifier.fillMaxSize())
+        }
+        // ②b 顶沿金线（带一道 12s 掠光）
+        //    宫灯不挂首页：顶栏是通宽玻璃胶囊，挂上沿会被吃掉或压住标题；灯挂到开场与祝福弹窗。
+        if (spec.festival && query.isBlank()) {
+            if (newYearSpring) {
+                // 春节：两道金线 + 等距金点（灯会门楼描金）
+                SpringTopTrim(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(10.dp),
+                        alpha = 0.5f)
+            } else {
+                NewYearTopHairline(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(2.dp))
+            }
+        }
+        // ②c 春节专属：右上角垂下一串鞭炮 + 中部右侧一枚斗方「福」（不挡内容；搜索态不挂）
+        if (spec.festival && query.isBlank()) {
+            if (newYearSpring) {
+                SpringFirecrackers(
+                        Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp)
+                                .size(56.dp, 104.dp),
+                        length = 92.dp, alpha = 0.85f)
+            }
         }
 
         // ③ 内容层：从顶栏下面滚过去
@@ -425,9 +484,9 @@ fun MwHomeScreen(
                 contentPadding = PaddingValues(start = MwTokens.gutter + sidePad,
                         end = MwTokens.gutter + sidePad,
                         top = (when {
-                            spec.showTopBar && spec.showSearch -> 136.dp
-                            spec.showTopBar -> 80.dp
-                            spec.showSearch -> 72.dp
+                            showTopBarEff && showSearchEff -> 136.dp
+                            showTopBarEff -> 80.dp
+                            showSearchEff -> 72.dp
                             else -> 24.dp
                         }) + MwTokens.listTopGap,
                         bottom = navPad + 24.dp),
@@ -529,6 +588,9 @@ fun MwHomeScreen(
                         }
                     }
                     com.mineways.ui.skin.MwSection.TOOLS -> {
+                        item(key = "slot-home-header") {
+                            PluginSlotList(host, spec, "home", "home.header")
+                        }
                         item(key = "tools-title") {
                             Column(Modifier.then(rememberMwEnter(
                                     section.animOrder, spec.motion, played,
@@ -538,15 +600,15 @@ fun MwHomeScreen(
                                     Column(Modifier.fillMaxWidth()) {
                                         MwPanelHeader(
                                                 title = when {
-                                                    query.isNotBlank() -> "搜索结果"
+                                                    query.isNotBlank() -> mwText(context, "搜索结果")
                                                     rail > 0 && rail < meta.categories.size ->
                                                         meta.categories[rail]
-                                                    index == 0 -> "全部工具"
+                                                    index == 0 -> mwText(context, "全部工具")
                                                     else -> meta.title
                                                 },
                                                 subtitle = null,
                                                 trailing = if (rail > 0 || query.isNotBlank())
-                                                    "清除" else null,
+                                                    mwText(context, "清除") else null,
                                                 onTrailing = if (rail > 0 || query.isNotBlank()) {
                                                     {
                                                         onRail(0)
@@ -555,7 +617,9 @@ fun MwHomeScreen(
                                                 } else {
                                                     null
                                                 },
-                                                accent = spec.accent)
+                                                accent = spec.accent,
+                                                // 首页头部那一个面板挂朱红方印（全页唯一一块高饱和红面）
+                                                seal = index == 0 && rail == 0 && query.isBlank())
                                     }
                                 }
                                 Spacer(Modifier.height(MwTokens.panelGap))
@@ -590,7 +654,10 @@ fun MwHomeScreen(
                             }
                         }
                     }
-                    com.mineways.ui.skin.MwSection.FOOTER ->
+                    com.mineways.ui.skin.MwSection.FOOTER -> {
+                        item(key = "slot-home-footer") {
+                            PluginSlotList(host, spec, "home", "home.footer")
+                        }
                         if (spec.showFooter && spec.descVisible && spec.descFooter.isNotBlank()) {
                             item(key = "footer") {
                                 Spacer(Modifier.height(4.dp))
@@ -607,6 +674,7 @@ fun MwHomeScreen(
                                 }
                             }
                         }
+                    }
                 }
             }
         }
@@ -614,11 +682,11 @@ fun MwHomeScreen(
 
         // ③ 悬浮玻璃顶栏 + 搜索：折射照片与滚动内容。
         //    滚动时顶栏上移、缩小、淡出，给内容让出阅读空间；读 state 在 draw 阶段，不重组。
-        if (spec.showTopBar || spec.showSearch) {
+        if (showTopBarEff || showSearchEff) {
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .mwScrollHeader(listState, spec.motion)
                     .padding(horizontal = MwTokens.gutter, vertical = 12.dp)) {
-                if (spec.showTopBar) {
+                if (showTopBarEff) {
                     MwTopBar(
                             title = meta.heroTitle ?: (if (index == 0) "工具箱" else meta.title),
                             spec = spec, tier = tier, bd = chromeBd,
@@ -630,16 +698,18 @@ fun MwHomeScreen(
                                     host.run(MwUiHost.ACTION_ABOUT, null, null)
                                 }
                             },
-                            onSearch = if (spec.showSearch) {
+                            onSearch = if (showSearchEff) {
                                 { try { searchFocus.requestFocus() } catch (t: Throwable) { } }
                             } else {
                                 null
-                            })
+                            },
+                            showUpdate = hasUpdate,
+                            onUpdate = { host.run(MwUiHost.ACTION_UPDATE, null, null) })
                 }
-                if (spec.showTopBar && spec.showSearch) {
+                if (showTopBarEff && showSearchEff) {
                     Spacer(Modifier.height(MwTokens.panelGap))
                 }
-                if (spec.showSearch) {
+                if (showSearchEff) {
                     MwSearchField(query, onQuery,
                             MwTokens.searchHint.ifEmpty {
                                 meta.searchHint.ifEmpty { "搜索功能、站点、分类" }
@@ -647,6 +717,15 @@ fun MwHomeScreen(
                             spec, tier, chromeBd, searchFocus)
                 }
             }
+        }
+
+        // ③b 顶部梅枝层：从屏幕上沿两角垂下（画在界面之上、AI 之下）。
+        //     纯 Canvas、不声明任何指针事件 —— 触摸天然穿透到顶栏 / 搜索框 / 卡片。
+        if (spec.festival && query.isBlank() && MwFestival.version >= 0) {
+            NewYearPlumCrown(
+                    spring = newYearSpring,
+                    motion = spec.motion,
+                    modifier = Modifier.fillMaxSize())
         }
 
         // ④ AI 入口：暗场 + 液态玻璃水波纹 + 悬浮输入框（画在最上层，压住顶栏与列表）
@@ -681,6 +760,9 @@ internal fun MwTopBar(
         onAction: () -> Unit,
         /** 顶栏搜索按钮；主题 topbar_actions 含 search 时才用得到。 */
         onSearch: (() -> Unit)? = null,
+        /** 后台检出新版本时显示不透明蓝色「更新」按钮。 */
+        showUpdate: Boolean = false,
+        onUpdate: (() -> Unit)? = null,
 ) {
     /*
      * 顶栏密度（主题 topbar_style）：
@@ -692,18 +774,23 @@ internal fun MwTopBar(
      */
     val compact = spec.theme.topbarStyle == "inline"
     val th = spec.theme
-    val barH = th.topbarHeight.dp
+    // 组件样式钩子 home.topbar：高度/标题字号/对齐/右侧动作/标题替换/徽标/隐藏
+    val topSt = pluginStyle("home.topbar")
+    if (topSt.psRemove()) return
+    val barH = topSt.psInt("height", th.topbarHeight).dp
     val padH = if (compact) 14.dp else 20.dp
-    val titleSp = (th.topbarTitleSize / 10f).sp
+    val titleSp = (topSt.psInt("titleSize", th.topbarTitleSize) / 10f).sp
     val btnDp = th.topbarButtonSize.dp
     val iconDp = (btnDp.value * 0.46f).dp
     val glassOn = spec.glass && tier != MwTier.FLAT && MwGlass.supported()
     val dark = MwTokens.isDark
     val ink = MwTokens.ink
-    // 标题对齐（主题 topbar_align）：left 靠左 / center 居中。
-    val centerTitle = th.topbarAlign == "center"
-    // 右侧动作（主题 topbar_actions）：more 更多 / search 搜索 / both 两个 / none 不要。
-    val actions = MwTokens.topbarActions
+    // 标题对齐（主题 topbar_align / 样式钩子 align）：left 靠左 / center 居中。
+    val centerTitle = topSt.psStr("align", th.topbarAlign) == "center"
+    // 右侧动作（主题 topbar_actions / 样式钩子 actions）：more 更多 / search 搜索 / both 两个 / none 不要。
+    val actions = topSt.psStr("actions", MwTokens.topbarActions)
+    val barTitle = topSt.psReplace("title", title)
+    val barBadges = topSt.psAddTexts()
     val showMore = actions == "more" || actions == "both"
     val showSearchBtn = (actions == "search" || actions == "both") && onSearch != null
     if (glassOn && spec.motion) {
@@ -714,7 +801,7 @@ internal fun MwTopBar(
         ) { topBarBackdrop ->
             LiquidTitleChip(
                     backdrop = topBarBackdrop,
-                    title = title,
+                    title = barTitle,
                     isDark = dark,
                     // 字号与高度也跟着主题走，否则「顶栏标题字号」在玻璃那版是死参数。
                     titleSize = titleSp,
@@ -727,6 +814,12 @@ internal fun MwTopBar(
             Row(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showUpdate && onUpdate != null) {
+                    MwUpdateChip(
+                            height = (barH.value - 18f).coerceIn(30f, 38f).dp,
+                            motion = spec.motion,
+                            onClick = onUpdate)
+                }
                 if (showSearchBtn) {
                     MwGlassPanel(topBarBackdrop, spec, tier, Modifier.size(btnDp),
                             quality = MwGlassQuality.FULL, radius = 100.dp,
@@ -753,6 +846,12 @@ internal fun MwTopBar(
                         }
                     }
                 }
+                MwStyleBadges(barBadges, ink)
+            }
+            // 新春态：顶栏四角回纹角标（只四角，中间留白）
+            if (MwFestival.active) {
+                NewYearCorner(Modifier.matchParentSize().padding(7.dp),
+                        corner = 9.dp, alpha = 0.34f)
             }
         }
         return
@@ -764,8 +863,15 @@ internal fun MwTopBar(
             Row(Modifier.fillMaxSize().padding(horizontal = padH),
                     verticalAlignment = Alignment.CenterVertically) {
                 if (centerTitle) Spacer(Modifier.weight(1f))
-                BasicText(title, style = MwType.headline.copy(fontSize = titleSp))
+                BasicText(barTitle, style = MwType.headline.copy(fontSize = titleSp))
                 Spacer(Modifier.weight(1f))
+                if (showUpdate && onUpdate != null) {
+                    MwUpdateChip(
+                            height = (barH.value - 18f).coerceIn(30f, 38f).dp,
+                            motion = false,
+                            onClick = onUpdate)
+                    Spacer(Modifier.width(8.dp))
+                }
                 if (showSearchBtn) {
                     Box(Modifier.size(btnDp).clip(Capsule(RoundedCornerStyle.Continuous)).clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -782,6 +888,7 @@ internal fun MwTopBar(
                         IconVec(actionIcon, ink.copy(alpha = 0.9f), iconDp)
                     }
                 }
+                MwStyleBadges(barBadges, ink)
             }
         }
         return
@@ -797,8 +904,15 @@ internal fun MwTopBar(
             .padding(horizontal = padH),
             verticalAlignment = Alignment.CenterVertically) {
         if (centerTitle) Spacer(Modifier.weight(1f))
-        BasicText(title, style = MwType.headline.copy(fontSize = titleSp))
+        BasicText(barTitle, style = MwType.headline.copy(fontSize = titleSp))
         Spacer(Modifier.weight(1f))
+        if (showUpdate && onUpdate != null) {
+            MwUpdateChip(
+                    height = (barH.value - 18f).coerceIn(30f, 38f).dp,
+                    motion = false,
+                    onClick = onUpdate)
+            Spacer(Modifier.width(8.dp))
+        }
         if (showSearchBtn) {
             Box(Modifier.size(btnDp).clip(Capsule(RoundedCornerStyle.Continuous)).clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -815,6 +929,63 @@ internal fun MwTopBar(
                 IconVec(actionIcon, ink.copy(alpha = 0.9f), iconDp)
             }
         }
+        MwStyleBadges(barBadges, ink)
+    }
+}
+
+/** 样式钩子 add 子键：组件内受控的文本徽标（顶栏 / 分组标题共用）。 */
+@Composable
+internal fun MwStyleBadges(texts: List<String>, ink: Color) {
+    if (texts.isEmpty()) return
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+        for (t in texts) {
+            val shape = Capsule(RoundedCornerStyle.Continuous)
+            Box(Modifier.clip(shape).background(ink.copy(alpha = 0.08f))
+                    .border(1.dp, ink.copy(alpha = 0.12f), shape)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)) {
+                BasicText(t, style = MwType.caption.copy(fontSize = 11.sp,
+                        color = ink.copy(alpha = 0.8f)), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** 顶栏不透明蓝色「更新」胶囊按钮：含向上箭头图标 + 文字，深浅模式下都保持高对比度。 */
+@Composable
+private fun MwUpdateChip(
+        height: Dp,
+        motion: Boolean,
+        onClick: () -> Unit,
+) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+            targetValue = if (motion && pressed) 0.95f else 1f,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+            label = "update_chip_scale")
+    val shape = Capsule(RoundedCornerStyle.Continuous)
+    Row(
+            modifier = Modifier
+                    .height(height)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clip(shape)
+                    .background(Color(0xFF1A73E8))
+                    .clickable(interactionSource = src, indication = null, onClick = onClick)
+                    .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        IconVec(Icons.Rounded.ArrowUpward, Color.White, 15.dp)
+        BasicText(
+                text = "更新",
+                style = MwType.badge.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White))
     }
 }
 
@@ -832,10 +1003,21 @@ private fun MwSearchField(
         focus: FocusRequester? = null,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
+    // 组件样式钩子 home.search：高度/形状/占位文案/搜索图标/隐藏
+    val st = pluginStyle("home.search")
+    if (st.psRemove()) return
+    val searchH = st.psInt("height", MwTokens.searchHeight.value.toInt()).coerceIn(36, 72).dp
+    val searchShape = when (st.psStr("style", "")) {
+        "round" -> RoundedRectangle(16.dp, RoundedCornerStyle.Continuous)
+        "flat" -> RoundedRectangle(4.dp, RoundedCornerStyle.Continuous)
+        "pill" -> Capsule(RoundedCornerStyle.Continuous)
+        else -> MwTokens.searchShape()
+    }
+    val shownPlaceholder = st.psStr("hint", placeholder)
+    val showSearchIcon = st.psBool("showIcon", MwTokens.searchIcon)
     var focused by remember { mutableStateOf(false) }
     val ring by animateFloatAsState(if (focused) 1f else 0f, tween((MwTokens.animDuration * 0.75f).toInt().coerceIn(80, 400)), label = "search-ring")
-    val searchShape = MwTokens.searchShape()
-    Box(Modifier.fillMaxWidth().height(MwTokens.searchHeight)
+    Box(Modifier.fillMaxWidth().height(searchH)
             .border(1.dp, spec.accent.copy(alpha = 0.55f * ring), searchShape)) {
     MwGlassPanel(bd, spec, tier, Modifier.fillMaxSize(),
             quality = MwGlassQuality.FULL, radius = 100.dp, chromatic = true,
@@ -843,12 +1025,12 @@ private fun MwSearchField(
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (MwTokens.searchIcon) {
+            if (showSearchIcon) {
                 IconVec(Icons.Rounded.Search, MwTokens.ink.copy(alpha = 0.55f), 18.dp)
             }
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) {
-                    BasicText(placeholder, style = MwType.body.copy(fontSize = 13.sp),
+                    BasicText(shownPlaceholder, style = MwType.body.copy(fontSize = 13.sp),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 BasicTextField(
@@ -871,6 +1053,11 @@ private fun MwSearchField(
                     IconVec(Icons.Rounded.Close, MwTokens.ink.copy(alpha = 0.6f), 14.dp)
                 }
             }
+        }
+        // 新春态：搜索框四角回纹角标
+        if (MwFestival.active) {
+            NewYearCorner(Modifier.matchParentSize().padding(6.dp),
+                    corner = 8.dp, alpha = 0.34f)
         }
     }
     }
@@ -944,6 +1131,38 @@ internal fun MwQuickPanel(
     }
 }
 
+/**
+ * 点击瞬间把共用转场代理挪到这张卡片的位置（见 MwSharedView.armSource）。
+ *
+ * 坐标在点击时从 LayoutCoordinates 现取，列表里不再为每行挂一个 AndroidView 代理：
+ * 那 50 多个原生 ImageView 才是首页滑动卡顿的大头；同时这里不做任何截图，
+ * 同步的 decor.draw 已经不在了（截图交给 start() 里的 PixelCopy 异步完成）。
+ */
+private fun armShared(
+        ctx: android.content.Context,
+        coords: androidx.compose.ui.layout.LayoutCoordinates?,
+        out: android.graphics.Rect,
+) {
+    if (coords == null || !coords.isAttached) {
+        return
+    }
+    var c: android.content.Context? = ctx
+    while (c is android.content.ContextWrapper && c !is android.app.Activity) {
+        c = c.baseContext
+    }
+    val act = c as? android.app.Activity ?: return
+    try {
+        val pos = coords.localToWindow(Offset.Zero)
+        val x = pos.x.toInt()
+        val y = pos.y.toInt()
+        out.set(x, y, x + coords.size.width, y + coords.size.height)
+        if (!out.isEmpty) {
+            com.mineways.ui.MwSharedView.armSource(act, out)
+        }
+    } catch (t: Throwable) {
+    }
+}
+
 /** 快捷格：白色图标 + 一层很薄的底托。不再用糖果色 —— 颜色交给背后的照片。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -952,12 +1171,12 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
     // 技能 InteractiveHighlight：按压 1+4dp/h 放大、tanh 跟手、方向性拉伸
     val scope = rememberCoroutineScope()
     val hl = remember(scope, motion) { if (motion) InteractiveHighlight(scope) else null }
-    // 快捷格也要有一镜到底：代理 View + 点击时记源
-    val entryProxy = remember { arrayOfNulls<android.view.View>(1) }
+    // 快捷格也要有一镜到底：只记布局坐标，点击时把共用代理挪过来挂源（不常驻原生 View）
+    val entryCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val entryRect = remember { android.graphics.Rect() }
     val entryCtx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.foundation.layout.Box(modifier) {
-    Column(Modifier.fillMaxWidth().heightIn(min = 82.dp)
+    Column(modifier.fillMaxWidth().heightIn(min = 82.dp)
+            .onGloballyPositioned { entryCoords[0] = it }
             .graphicsLayer {
                 val h = size.height.coerceAtLeast(1f)
                 val w = size.width.coerceAtLeast(1f)
@@ -983,10 +1202,7 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
             }
             .combinedClickable(interactionSource = null, indication = null,
                     onClick = {
-                        val bmp = (entryCtx as? android.app.Activity)?.let {
-                            MwSharedView.prepareBitmap(it, entryRect)
-                        }
-                        MwSharedView.setSourceView(entryProxy[0], bmp)
+                        armShared(entryCtx, entryCoords[0], entryRect)
                         onClick()
                     }, onLongClick = onAsk)
             .then(if (hl != null) Modifier.then(hl.modifier).then(hl.gestureModifier) else Modifier)
@@ -1006,24 +1222,7 @@ private fun MwQuickTile(cell: MwCell, motion: Boolean, modifier: Modifier = Modi
                 color = ink.copy(alpha = if (dark) 0.72f else 0.80f), textAlign = TextAlign.Center),
                 maxLines = MwTokens.quickLabelLines, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp))
-    }
-        androidx.compose.ui.viewinterop.AndroidView(
-                factory = { c ->
-                    android.widget.ImageView(c).apply {
-                        transitionName = MwSharedView.TRANSITION_NAME
-                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
-                        // 平时透明，点击瞬间由 setSourceView 塞入卡片截图并置 1
-                        alpha = 0f
-                        isClickable = false
-                        isFocusable = false
-                        entryProxy[0] = this
-                    }
-                },
-                modifier = Modifier.matchParentSize().onGloballyPositioned { coords ->
-                    val r = coords.boundsInWindow()
-                    entryRect.set(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
-                })
-    }
+}
 }
 
 @Composable
@@ -1137,6 +1336,19 @@ internal fun MwGroupPanel(
     if (all.isEmpty()) {
         return
     }
+    // 组件样式钩子 home.card：圆角/底色/不透明度/描边/行高/箭头/副标题/分隔线/对齐/图标侧/徽标
+    val cardSt = pluginStyle("home.card")
+    val cardRadius = cardSt.psDp("radius", spec.radius)
+    val cardFill = cardSt.psColor("fill", Color.Unspecified)
+    val cardAlpha = cardSt.psFloat("alpha", -1f)
+    val cardBorder = cardSt.psInt("border", MwTokens.cardBorder.value.toInt()).coerceIn(0, 4).dp
+    val rowH = cardSt.psInt("rowHeight", MwTokens.rowHeight).coerceIn(40, 110)
+    val showArrow = cardSt.psBool("showArrow", MwTokens.showArrow)
+    val showSub = cardSt.psBool("showSub", MwTokens.showSub)
+    val showDividers = cardSt.psBool("showDividers", MwTokens.showDividers)
+    val titleCenter = cardSt.psStr("titleAlign", if (MwTokens.titleCenter) "center" else "left") == "center"
+    val iconOnRight = cardSt.psStr("iconSide", if (MwTokens.iconOnRight) "right" else "left") == "right"
+    val cardBadges = cardSt.psAddTexts()
     var expanded by remember(block.title) { mutableStateOf(false) }
     val collapsed = !expanded && all.size > 8
     val cells = if (collapsed) all.subList(0, 6) else all
@@ -1147,69 +1359,107 @@ internal fun MwGroupPanel(
      *  · list    —— 64dp 行 + 分隔线 + 右侧箭头。信息量最大，长标题最友好。
      *  · compact —— 50dp 行、无分隔线、图标缩到 32dp。一屏多塞两行。
      *  · grid    —— 双列方块，图标居中、标题一行。视觉上最"App 抽屉"，适合图标好认的清单。
-     * 三态都在同一块玻璃面板里，切换只换内层排布，不重建面板（避免切换时闪一下）。
+     *
+     * 为什么分组要拆成多块玻璃再叠放（见 CHUNK 常量）：
+     * 一块 glass 面板 = 一个带 RenderEffect（blur + lens）的图层。46 个本地工具全展开时整块面板
+     * 高约 9000px（3x 屏），超过 GPU 单图层 8192px 上限：后半段（动作捕捉以下 / GIF 工具以下）
+     * 既画不出来也点不动，而且整块大图层每帧做模糊/折射会拖垮滚动。
+     * 拆成每块 ≤8 行的小玻璃：层级高度回到安全范围，每一行都可见可点，玻璃观感一致。
      */
     val style = spec.theme.cardStyle
+    val chunkSize = 8
 
-    MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
-            quality = MwGlassQuality.FULL, radius = spec.radius) {
+    if (style == "grid") {
+        val cols = MwTokens.gridCols.coerceIn(2, 3)
+        val rowList = cells.chunked(cols)
+        val rowChunks = rowList.chunked(4)   // 每块至多 4 行瓦片 = 8~12 格
         Column(Modifier.fillMaxWidth()) {
-        if (MwTokens.showPanelHeader) {
-            MwPanelHeader(block.title ?: "", null, null, null, spec.accent)
-        }
-        if (style == "grid") {
-            // 列数由主题 grid_cols 决定（2–3）。三列适合标题短的清单。
-            val cols = MwTokens.gridCols.coerceIn(2, 3)
-            Column(Modifier.fillMaxWidth()
-                    .padding(horizontal = (MwTokens.panelPad - 4.dp).coerceAtLeast(4.dp),
-                            vertical = 6.dp)
-                    .animateContentSize(spring(dampingRatio = MwTokens.enterDamping.coerceIn(0.6f, 1f),
-                            stiffness = 320f / (spec.theme.motionScale.coerceIn(50, 150) / 100f))),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                var j = 0
-                while (j < cells.size) {
-                    Row(Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (k in 0 until cols) {
-                            val c = cells.getOrNull(j + k)
-                            Box(Modifier.weight(1f)
-                                    .then(if (c != null) {
-                                        rememberMwItemEnter(j + k, spec.motion, rowPlayed,
-                                                spec.theme.motionScale)
-                                    } else {
-                                        Modifier
-                                    })) {
-                                if (c != null) {
-                                    MwToolTile(c, onCell, onAsk, motion = spec.motion)
+            rowChunks.forEachIndexed { ci, chunkRows ->
+                if (ci > 0) Spacer(Modifier.height(8.dp))
+                MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
+                        quality = MwGlassQuality.FULL, radius = cardRadius,
+                        fillOverride = cardFill, alphaOverride = cardAlpha) {
+                    Column(Modifier.fillMaxWidth()) {
+                        if (ci == 0 && MwTokens.showPanelHeader) {
+                            MwPanelHeader(block.title ?: "", null, null, null, spec.accent)
+                            if (cardBadges.isNotEmpty()) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = MwTokens.panelPad,
+                                        vertical = 2.dp)) {
+                                    MwStyleBadges(cardBadges, MwTokens.ink)
+                                }
+                            }
+                        }
+                        Column(Modifier.fillMaxWidth()
+                                .padding(horizontal = (MwTokens.panelPad - 4.dp).coerceAtLeast(4.dp),
+                                        vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            chunkRows.forEachIndexed { ri, rowCells ->
+                                val baseIdx = ci * 4 * cols + ri * cols
+                                Row(Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (k in 0 until cols) {
+                                        val c = rowCells.getOrNull(k)
+                                        Box(Modifier.weight(1f)
+                                                .then(if (c != null) {
+                                                    rememberMwItemEnter(baseIdx + k, spec.motion,
+                                                            rowPlayed, spec.theme.motionScale)
+                                                } else {
+                                                    Modifier
+                                                })) {
+                                            if (c != null) {
+                                                MwToolTile(c, onCell, onAsk, motion = spec.motion,
+                                                        cardBorder = cardBorder)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    j += cols
                 }
             }
-        } else {
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    .animateContentSize(spring(dampingRatio = MwTokens.enterDamping.coerceIn(0.6f, 1f),
-                            stiffness = 320f / (spec.theme.motionScale.coerceIn(50, 150) / 100f)))) {
-                for (j in cells.indices) {
-                    val cell = cells[j]
-                    if (j > 0 && style != "compact") {
-                        MwDivider(inset = MwTokens.dividerInset)
-                    }
-                    Box(Modifier.then(rememberMwItemEnter(j, spec.motion, rowPlayed,
-                            spec.theme.motionScale))) {
-                        MwToolRow(cell, onCell, onAsk,
-                                dense = style == "compact", motion = spec.motion)
+        }
+    } else {
+        val chunks = cells.chunked(chunkSize)
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            chunks.forEachIndexed { ci, chunk ->
+                if (ci > 0) Spacer(Modifier.height(8.dp))
+                MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
+                        quality = MwGlassQuality.FULL, radius = cardRadius,
+                        fillOverride = cardFill, alphaOverride = cardAlpha) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        if (ci == 0 && MwTokens.showPanelHeader) {
+                            MwPanelHeader(block.title ?: "", null, null, null, spec.accent)
+                            if (cardBadges.isNotEmpty()) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = MwTokens.panelPad,
+                                        vertical = 2.dp)) {
+                                    MwStyleBadges(cardBadges, MwTokens.ink)
+                                }
+                            }
+                        }
+                        for (k in chunk.indices) {
+                            val j = ci * chunkSize + k
+                            val cell = chunk[k]
+                            if (k > 0 && style != "compact" && showDividers) {
+                                MwDivider(inset = MwTokens.dividerInset)
+                            }
+                            Box(Modifier.then(rememberMwItemEnter(j, spec.motion, rowPlayed,
+                                    spec.theme.motionScale))) {
+                                MwToolRow(cell, onCell, onAsk,
+                                        dense = style == "compact", motion = spec.motion,
+                                        rowHeight = rowH, showArrow = showArrow, showSub = showSub,
+                                        titleCenter = titleCenter, iconOnRight = iconOnRight)
+                            }
+                        }
                     }
                 }
             }
         }
     }
-    }
     if (collapsed) {
         Spacer(Modifier.height(8.dp))
-        MwExpandPill("展开", spec, tier, bd) { expanded = true }
+        val expandLabel = mwText(androidx.compose.ui.platform.LocalContext.current, "展开")
+        MwExpandPill(expandLabel, spec, tier, bd) { expanded = true }
     }
 }
 
@@ -1223,7 +1473,8 @@ internal fun MwGroupPanel(
 @Composable
 internal fun MwToolTile(cell: MwCell, onCell: (MwCell) -> Unit,
         onAsk: (MwCell) -> Unit = {},
-        motion: Boolean = true) {
+        motion: Boolean = true,
+        cardBorder: Dp = MwTokens.cardBorder) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     // 缩放与变暗都走动画（以前是硬切背景色），关动效时目标恒为 0。
@@ -1241,8 +1492,8 @@ internal fun MwToolTile(cell: MwCell, onCell: (MwCell) -> Unit,
             .background(androidx.compose.ui.graphics.lerp(
                     MwTokens.surface,
                     ink.copy(alpha = MwTokens.cardPress), dim))
-            .then(if (MwTokens.cardBorder > 0.dp) {
-                Modifier.border(MwTokens.cardBorder, MwTokens.hairline, tileCard)
+            .then(if (cardBorder > 0.dp) {
+                Modifier.border(cardBorder, MwTokens.hairline, tileCard)
             } else {
                 Modifier
             })
@@ -1284,7 +1535,12 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
         onAsk: (MwCell) -> Unit = {},
         /** compact 形态：行高压到 50dp、图标 32dp、不画箭头，一屏能多露两行。 */
         dense: Boolean = false,
-        motion: Boolean = true) {
+        motion: Boolean = true,
+        rowHeight: Int = MwTokens.rowHeight,
+        showArrow: Boolean = MwTokens.showArrow,
+        showSub: Boolean = MwTokens.showSub,
+        titleCenter: Boolean = MwTokens.titleCenter,
+        iconOnRight: Boolean = MwTokens.iconOnRight) {
     val note = cell.note
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
@@ -1293,14 +1549,13 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
             animationSpec = spring(dampingRatio = 0.80f, stiffness = 520f),
             label = "row_dim")
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    // 这张行的窗口坐标，点击时用来截 Bitmap 和算返回落点
+    // 这张行的布局坐标：点击时现取窗口矩形，把共用代理挪过来（不再每行挂一个 AndroidView）
+    val rowCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val rowRect = remember { android.graphics.Rect() }
-    // 原生共享元素需要一个真实 View；在 Compose 行上盖一层透明 FrameLayout 当代理
-    val proxy = remember { arrayOfNulls<android.view.View>(1) }
     val dark = MwTokens.isDark
     val ink = MwTokens.ink
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
-    Row(Modifier.fillMaxWidth().heightIn(min = if (dense) 50.dp else MwTokens.rowHeight.dp)
+    Row(Modifier.fillMaxWidth().onGloballyPositioned { rowCoords[0] = it }
+            .heightIn(min = if (dense) 50.dp else rowHeight.dp)
             // 按压回弹只作用于绘制层，不挤动相邻行
             .mwPressScale(pressed, motion)
             .background(androidx.compose.ui.graphics.lerp(
@@ -1308,12 +1563,8 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
                     ink.copy(alpha = MwTokens.cardPress * 0.7f), dim))
             .combinedClickable(interactionSource = src, indication = null,
                     onClick = {
-                        // 先截这张卡片，作为原生共享元素的源画面
-                        val bmp = (ctx as? android.app.Activity)?.let {
-                            MwSharedView.prepareBitmap(it, rowRect)
-                        }
-                        // 原生共享元素的源 View：显示这张卡片的截图，系统才看得见
-                        MwSharedView.setSourceView(proxy[0], bmp)
+                        // 只摆共用代理并登记源；截图由 start() 里的 PixelCopy 异步抓
+                        armShared(ctx, rowCoords[0], rowRect)
                         onCell(cell)
                     },
                     onLongClick = if (cell.item == null) null else {
@@ -1322,7 +1573,6 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
             .padding(horizontal = MwTokens.panelPad, vertical = if (dense) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (dense) 8.dp else 12.dp)) {
-        val iconOnRight = MwTokens.iconOnRight
         // 底托用令牌（卡片表面 / 分隔线），「界面与主题」里那两支滑块才看得见效果。
         // dense 时底托只比图标大 10dp，常规行大 18dp —— 两档共用同一个 icon_size。
         val rBox = (MwTokens.iconSize + if (dense) 10 else 18).dp
@@ -1342,7 +1592,7 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
             iconBlock()
         }
         Column(Modifier.weight(1f),
-                horizontalAlignment = if (MwTokens.titleCenter) Alignment.CenterHorizontally
+                horizontalAlignment = if (titleCenter) Alignment.CenterHorizontally
                 else Alignment.Start) {
             Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1355,7 +1605,7 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
                     MwBadge(badge, Color(cell.badgeArgb))
                 }
             }
-            if (MwTokens.showSub && cell.sub.isNotEmpty()) {
+            if (showSub && cell.sub.isNotEmpty()) {
                 BasicText(cell.sub, style = MwType.caption.copy(
                         fontSize = (MwTokens.subSize / 10f).sp),
                         maxLines = MwTokens.cardSubLines, overflow = TextOverflow.Ellipsis,
@@ -1374,28 +1624,10 @@ internal fun MwToolRow(cell: MwCell, onCell: (MwCell) -> Unit,
         if (iconOnRight) {
             iconBlock()
         }
-        if (!dense && MwTokens.showArrow) {
+        if (!dense && showArrow) {
             IconVec(Icons.AutoMirrored.Rounded.ArrowForwardIos,
                     ink.copy(alpha = MwTokens.cardArrowAlpha), MwTokens.cardArrowSize)
         }
-    }
-        androidx.compose.ui.viewinterop.AndroidView(
-                factory = { c ->
-                    android.widget.ImageView(c).apply {
-                        transitionName = MwSharedView.TRANSITION_NAME
-                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
-                        // 平时透明，点击瞬间由 setSourceView 塞入卡片截图并置 1
-                        alpha = 0f
-                        isClickable = false
-                        isFocusable = false
-                        proxy[0] = this
-                    }
-                },
-                modifier = Modifier.matchParentSize().onGloballyPositioned { coords ->
-                    // 落点取代理（未缩放）的窗口坐标：按下的回弹缩放不影响截图与共享元素起点
-                    val r = coords.boundsInWindow()
-                    rowRect.set(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
-                })
     }
 }
 
@@ -1432,30 +1664,39 @@ internal fun MwGlassButton(
         modifier: Modifier = Modifier,
         onClick: () -> Unit,
 ) {
+    // 组件样式钩子 button：高度 / 圆角 / 字号 / 隐藏
+    val btnSt = pluginStyle("button")
+    if (btnSt.psRemove()) return
+    val btnH = btnSt.psInt("height", 40).coerceIn(30, 64).dp
+    val btnRadiusRaw = btnSt.psInt("radius", 100)
+    val btnShape: Shape = if (btnRadiusRaw >= 50) Capsule(RoundedCornerStyle.Continuous)
+            else RoundedRectangle(btnRadiusRaw.coerceIn(0, 48).dp, RoundedCornerStyle.Continuous)
+    val btnTextSp = (btnSt.psInt("textSize", 135) / 10f).sp
     if (primary) {
         val src = remember { MutableInteractionSource() }
         val pressed by src.collectIsPressedAsState()
         val scale by animateFloatAsState(
                 if (pressed && spec.motion) MwTokens.pressScaleTarget else 1f,
                 spring(dampingRatio = 0.80f, stiffness = 520f), label = "btn-scale")
-        Box(modifier.height(40.dp)
+        Box(modifier.height(btnH)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(Capsule(RoundedCornerStyle.Continuous))
+                .clip(btnShape)
                 .then(Modifier.mwAccentFill())
                 .clickable(interactionSource = src, indication = null, onClick = onClick)
                 .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center) {
-            BasicText(text, style = MwType.headline.copy(fontSize = 13.5.sp,
+            BasicText(text, style = MwType.headline.copy(fontSize = btnTextSp,
                     fontWeight = FontWeight.Bold, color = MwTokens.onColorFor(spec.accent)))
         }
         return
     }
     // 内容横向贴文字（fillMaxHeight 只吃高度），否则胶囊会撑满整行、把文字压在底下
-    MwGlassPanel(bd, spec, tier, modifier.height(40.dp).widthIn(min = 96.dp),
-            quality = MwGlassQuality.FULL, radius = 100.dp, liquid = true, onClick = onClick) {
+    MwGlassPanel(bd, spec, tier, modifier.height(btnH).widthIn(min = 96.dp),
+            quality = MwGlassQuality.FULL, radius = 100.dp, liquid = true, onClick = onClick,
+            shapeOverride = btnShape) {
         Box(Modifier.fillMaxHeight().padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center) {
-            BasicText(text, style = MwType.headline.copy(fontSize = 13.sp,
+            BasicText(text, style = MwType.headline.copy(fontSize = btnTextSp,
                     color = MwTokens.ink.copy(alpha = 0.88f)))
         }
     }
@@ -1468,6 +1709,12 @@ internal fun MwGlassButton(
 @Composable
 private fun MwEmptyPanel(query: String, onAsk: (() -> Unit)?) {
     val ink = MwTokens.ink
+    val emptyCtx = androidx.compose.ui.platform.LocalContext.current
+    // 组件样式钩子 empty：空态标题 / 隐藏
+    val emptySt = pluginStyle("empty")
+    if (emptySt.psRemove()) return
+    val emptyTitle = emptySt.psStr("title",
+            emptySt.psReplace("title", if (query.isBlank()) "这一页还没有功能" else "没有找到「$query」"))
     val emptyShape = RoundedRectangle(20.dp, RoundedCornerStyle.Continuous)
     Box(Modifier.fillMaxWidth().heightIn(min = 140.dp)
             .clip(emptyShape)
@@ -1478,8 +1725,7 @@ private fun MwEmptyPanel(query: String, onAsk: (() -> Unit)?) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(vertical = 16.dp)) {
             IconVec(Icons.Rounded.Search, ink.copy(alpha = 0.45f), 26.dp)
-            BasicText(if (query.isBlank()) "这一页还没有功能" else "没有找到「$query」",
-                    style = MwType.headline)
+            BasicText(emptyTitle, style = MwType.headline)
             if (onAsk != null) {
                 Spacer(Modifier.height(4.dp))
                 val askShape = Capsule(RoundedCornerStyle.Continuous)
@@ -1489,7 +1735,7 @@ private fun MwEmptyPanel(query: String, onAsk: (() -> Unit)?) {
                         .clickable(interactionSource = remember { MutableInteractionSource() },
                                 indication = null, onClick = onAsk)
                         .padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    BasicText("让 AI 帮我找", style = MwType.headline.copy(fontSize = 13.sp))
+                    BasicText(mwText(emptyCtx, "让 AI 帮我找"), style = MwType.headline.copy(fontSize = 13.sp))
                 }
             }
         }
@@ -1540,8 +1786,11 @@ internal fun rememberMwEnter(
     val alpha = remember(order) { Animatable(if (play) 0f else 1f) }
     val shift = remember(order) { Animatable(if (play && mode == "rise") 14f * k else 0f) }
     val zoom = remember(order) { Animatable(if (play && mode == "zoom") 1f - 0.04f * k else 1f) }
+    // 动画结束就撤掉 graphicsLayer：不播的、播完的区块不再常驻一层图层（减图层数=减合成开销）
+    var active by remember(order) { mutableStateOf(play) }
     LaunchedEffect(order) {
         if (!play) {
+            active = false
             return@LaunchedEffect
         }
         played.add(order)
@@ -1571,6 +1820,10 @@ internal fun rememberMwEnter(
                         stiffness = (if (bouncy) 260f else 320f) / k))
             }
         }
+        active = false
+    }
+    if (!active) {
+        return Modifier
     }
     return Modifier.graphicsLayer {
         this.alpha = alpha.value
@@ -1597,8 +1850,11 @@ internal fun rememberMwItemEnter(
     val k = scale.coerceIn(50, 150) / 100f
     val alpha = remember(key) { Animatable(if (play) 0f else 1f) }
     val shift = remember(key) { Animatable(if (play) 10f * k else 0f) }
+    // 播完即撤图层：长分组展开时几十行各带一层 graphicsLayer 是没必要的常驻合成开销
+    var active by remember(key) { mutableStateOf(play) }
     LaunchedEffect(key) {
         if (!play) {
+            active = false
             return@LaunchedEffect
         }
         played.add(key)
@@ -1614,6 +1870,10 @@ internal fun rememberMwItemEnter(
                         stiffness = 380f / k))
             }
         }
+        active = false
+    }
+    if (!active) {
+        return Modifier
     }
     return Modifier.graphicsLayer {
         this.alpha = alpha.value
@@ -1632,24 +1892,50 @@ internal fun MwPanelHeader(
         trailing: String? = null,
         onTrailing: (() -> Unit)? = null,
         accent: Color = MwTokens.accentDefault,
+        /** 新春态：标题行右侧加一枚朱红方印（只在首页头部那一个面板传 true）。 */
+        seal: Boolean = false,
 ) {
     // show_panel_header 关掉后卡片直接从第一行开始。
     if (!MwTokens.showPanelHeader) {
         return
     }
+    // 组件样式钩子 sectionBar：强调条形态（bar/dot/none）/ 徽标 / 隐藏
+    val secSt = pluginStyle("sectionBar")
+    if (secSt.psRemove()) return
+    val secBarStyle = secSt.psStr("style", MwTokens.sectionBarStyle)
+    val secBadges = secSt.psAddTexts()
+    val festival = MwFestival.active
     Row(Modifier.fillMaxWidth().padding(
             start = MwTokens.panelPad, end = 10.dp, top = 12.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-        when (MwTokens.sectionBarStyle) {
+        when (secBarStyle) {
             "dot" -> Box(Modifier.size(5.dp).background(accent, RoundedRectangle(3.dp)))
             "none" -> Unit
             else -> Box(Modifier.width(3.dp).height(14.dp)
                     .background(accent, RoundedRectangle(2.dp)))
         }
         Spacer(Modifier.width(8.dp))
+        // 新春态：面板标题右侧挂一枚极小的回纹折角，给面板一个"线装书"的落款感
+        if (festival) {
+            NewYearCorner(Modifier.size(10.dp), corner = 5.dp, alpha = 0.45f)
+            Spacer(Modifier.width(6.dp))
+        }
+        if (seal && festival) {
+            if (newYearSpring) {
+                // 春节：斗方「福」（菱形朱红金边）
+                SpringFu(Modifier.size(22.dp), size = 22.dp)
+            } else {
+                NewYearSeal(Modifier.size(20.dp), size = 20.dp)
+            }
+            Spacer(Modifier.width(8.dp))
+        }
         Column(Modifier.weight(1f)) {
             BasicText(title, style = MwType.title.copy(fontSize = 15.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (secBadges.isNotEmpty()) {
+            MwStyleBadges(secBadges, MwTokens.ink)
+            Spacer(Modifier.width(6.dp))
         }
         if (trailing != null) {
             val click = if (onTrailing != null) {
@@ -1990,6 +2276,45 @@ internal fun textShadow(): TextShadow = if (MwTokens.isDark) {
 /** 浅色模式背板：柔和天光渐变 + 三团低饱和淡彩光斑 + 轻薄景色纹理，让液态玻璃透镜产生真实折射。 */
 @Composable
 internal fun MwLightSceneBackdrop(spec: MwTokens.Spec, photoVer: Long, context: Context) {
+    // 新春态：浅色背景换成「宣纸 + 朱砂 / 鎏金暖晕」，不再铺冷蓝天光与三团蓝紫青
+    if (spec.festival) {
+        val cinnabar = Color(com.mineways.newyear.FestivalTheme.accent(false))
+        val gilt = Color(com.mineways.newyear.FestivalTheme.gilt(false))
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                    Color(0xFFF6F1E7),
+                    Color(0xFFFBF7EF),
+                    Color(0xFFF2EBDD)))))
+            Box(Modifier.fillMaxSize().drawBehind {
+                drawCircle(
+                        brush = Brush.radialGradient(
+                                listOf(cinnabar.copy(alpha = 0.10f), Color.Transparent),
+                                center = Offset(size.width * 0.14f, size.height * 0.10f),
+                                radius = size.width * 0.74f),
+                        center = Offset(size.width * 0.14f, size.height * 0.10f),
+                        radius = size.width * 0.74f)
+                drawCircle(
+                        brush = Brush.radialGradient(
+                                listOf(gilt.copy(alpha = 0.13f), Color.Transparent),
+                                center = Offset(size.width * 0.88f, size.height * 0.34f),
+                                radius = size.width * 0.68f),
+                        center = Offset(size.width * 0.88f, size.height * 0.34f),
+                        radius = size.width * 0.68f)
+                drawCircle(
+                        brush = Brush.radialGradient(
+                                listOf(cinnabar.copy(alpha = 0.07f), Color.Transparent),
+                                center = Offset(size.width * 0.30f, size.height * 0.88f),
+                                radius = size.width * 0.72f),
+                        center = Offset(size.width * 0.30f, size.height * 0.88f),
+                        radius = size.width * 0.72f)
+            })
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                    Color(0xFFF8F3E9).copy(alpha = 0.34f),
+                    Color(0xFFFCF8F0).copy(alpha = 0.18f),
+                    Color(0xFFF1E9D9).copy(alpha = 0.38f)))))
+        }
+        return
+    }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
                 Color(0xFFDDE9FA),
@@ -2169,16 +2494,13 @@ private fun MwStoryBanner(
         1f
     }
 
-    val storyProxy = remember { arrayOfNulls<android.view.View>(1) }
+    val storyCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val storyRect = remember { android.graphics.Rect() }
     val storyCtx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
-    MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth(),
+    MwGlassPanel(bd, spec, tier, Modifier.fillMaxWidth()
+            .onGloballyPositioned { storyCoords[0] = it },
             quality = MwGlassQuality.LITE, radius = spec.radius, onClick = {
-                val bmp = (storyCtx as? android.app.Activity)?.let {
-                    MwSharedView.prepareBitmap(it, storyRect)
-                }
-                MwSharedView.setSourceView(storyProxy[0], bmp)
+                armShared(storyCtx, storyCoords[0], storyRect)
                 onClick()
             }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -2194,23 +2516,6 @@ private fun MwStoryBanner(
                     style = MwType.headline.copy(fontSize = 22.sp,
                             color = MwTokens.ink.copy(alpha = 0.42f)))
         }
-    }
-        androidx.compose.ui.viewinterop.AndroidView(
-                factory = { c ->
-                    android.widget.ImageView(c).apply {
-                        transitionName = MwSharedView.TRANSITION_NAME
-                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
-                        // 平时透明，点击瞬间由 setSourceView 塞入卡片截图并置 1
-                        alpha = 0f
-                        isClickable = false
-                        isFocusable = false
-                        storyProxy[0] = this
-                    }
-                },
-                modifier = Modifier.matchParentSize().onGloballyPositioned { coords ->
-                    val r = coords.boundsInWindow()
-                    storyRect.set(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
-                })
     }
 }
 
@@ -2268,6 +2573,10 @@ fun MwGlassPanel(
         onClick: (() -> Unit)? = null,
         /** 调用点直接指定形状（搜索框要跟 search_style 走，不能按 radius 推）。 */
         shapeOverride: Shape? = null,
+        /** 组件样式钩子 home.card：底色覆盖（Unspecified = 用默认玻璃底色）。 */
+        fillOverride: Color = Color.Unspecified,
+        /** 组件样式钩子 home.card：不透明度百分比 0..100（<0 = 不覆盖）。 */
+        alphaOverride: Float = -1f,
         content: @Composable BoxScope.() -> Unit,
 ) {
     // 胶囊（radius≥100）用连续曲率胶囊；其余走主题圆角风格。
@@ -2292,7 +2601,11 @@ fun MwGlassPanel(
     } else {
         Modifier
     }
-    val base = if (effTint.isSpecified) {
+    val base = if (fillOverride.isSpecified) {
+        val a = if (alphaOverride >= 0f) (alphaOverride / 100f).coerceIn(0f, 1f)
+        else fillOverride.alpha
+        fillOverride.copy(alpha = a)
+    } else if (effTint.isSpecified) {
         (if (dark) Color(0xFF0A0C12).copy(alpha = 0.40f) else Color.White.copy(alpha = 0.84f))
                 .compositeOver(effTint)
     } else {
@@ -2314,7 +2627,14 @@ fun MwGlassPanel(
     }
 
     val surface: DrawScope.() -> Unit = {
-        if (dark) {
+        if (fillOverride.isSpecified) {
+            val a = if (alphaOverride >= 0f) (alphaOverride / 100f).coerceIn(0f, 1f)
+            else fillOverride.alpha
+            drawRect(fillOverride.copy(alpha = a))
+            drawRect(Brush.verticalGradient(listOf(
+                    Color.White.copy(alpha = (if (dark) 0.05f else 0.18f) + 0.05f * press),
+                    Color.Transparent), startY = 0f, endY = size.height * 0.38f))
+        } else if (dark) {
             drawRect(Color(0xFF0A0C12).copy(alpha = 0.34f))
             drawRect(Brush.verticalGradient(listOf(
                     Color.White.copy(alpha = 0.05f + 0.05f * press),
@@ -2390,7 +2710,15 @@ fun MwGlassPanel(
                 onDrawSurface = surface,
         )
     }
-    Box(m.then(click), content = content)
+    Box(m.then(click)) {
+        content()
+        // 新春态：面板上沿一道 1dp 鎏金饰线（中央小云头 + 两端回纹收口）。
+        // 只做「上沿」不做整圈边框 —— 整圈会像红框发票；饰线不拦触摸。
+        if (spec.festival && radius < 100.dp && newYearMotifOn) {
+            NewYearPanelTrim(Modifier.fillMaxWidth(), shapeRadius = radius,
+                    alpha = if (dark) 0.30f else 0.24f)
+        }
+    }
 }
 
 /**

@@ -91,8 +91,11 @@ public class PoseCaptureBridge {
     /** 本段录制的起始时刻（0 = 还没开始）。帧时间戳一律减它，保证动画从 0 秒起算。 */
     private volatile long recordStartMs = 0;
     private final ExecutorService analyzer = Executors.newSingleThreadExecutor();
+    /** stop() 之后后台模型加载线程必须放弃结果并自行关闭，否则离开动捕页后模型/GPU 资源一直泄漏。 */
+    private volatile boolean stopped = false;
 
     public void start(Context ctx, LifecycleOwner owner, PreviewView view) throws Exception {
+        stopped = false;
         overlay = new OverlayView(ctx);              // 实时标注层（原先无参构造，这里补 Context）
 
         // 1) CameraX 先起：预览立刻可见，用户马上能判断"相机正常"。
@@ -128,11 +131,22 @@ public class PoseCaptureBridge {
         new Thread(() -> {
             Throwable last = null;
             for (String name : MODELS) {
+                if (stopped) {
+                    return;
+                }
                 if (!assetExists(ctx, name)) {
                     continue;
                 }
                 try {
                     PoseLandmarker lm = PoseLandmarker.createFromOptions(ctx, optionsFor(ctx, name));
+                    if (stopped) {
+                        // 页面在模型加载期间已经退出：立刻关掉刚建好的模型，别留在进程里吃 GPU/内存
+                        try {
+                            lm.close();
+                        } catch (Throwable ignored) {
+                        }
+                        return;
+                    }
                     landmarker = lm;
                     modelAsset = name;
                     modelError = null;
@@ -175,6 +189,9 @@ public class PoseCaptureBridge {
                     + "请换一份完整的模型文件重新打包。";
             return;
         }
+        if (stopped) {
+            return;
+        }
         try {
             BaseOptions base = baseFor(ctx, HAND_MODEL);
             HandLandmarker.HandLandmarkerOptions opt = HandLandmarker.HandLandmarkerOptions.builder()
@@ -190,7 +207,15 @@ public class PoseCaptureBridge {
                         android.util.Log.e("mocap4mc", "hand error", e);
                     })
                     .build();
-            handLandmarker = HandLandmarker.createFromOptions(ctx, opt);
+            HandLandmarker hm = HandLandmarker.createFromOptions(ctx, opt);
+            if (stopped) {
+                try {
+                    hm.close();
+                } catch (Throwable ignored) {
+                }
+                return;
+            }
+            handLandmarker = hm;
             handModelError = null;
             android.util.Log.i("mocap4mc", "hand model loaded");
         } catch (Throwable e) {
@@ -570,11 +595,29 @@ public class PoseCaptureBridge {
     }
 
     public void stop() throws Exception {
+        stopped = true;
         recording = false;
-        if (landmarker != null) { landmarker.close(); landmarker = null; }
-        if (handLandmarker != null) { handLandmarker.close(); handLandmarker = null; }
-        if (csv != null) { csv.close(); csv = null; }
-        analyzer.shutdownNow();
+        // 每一项独立兜底：以前 landmarker.close() 一抛异常，后面的手部模型不关、
+        // analyzer 线程也不 shutdown，退出动捕后资源一直挂着，整机越用越卡。
+        try {
+            if (landmarker != null) { landmarker.close(); landmarker = null; }
+        } catch (Throwable t) {
+            landmarker = null;
+        }
+        try {
+            if (handLandmarker != null) { handLandmarker.close(); handLandmarker = null; }
+        } catch (Throwable t) {
+            handLandmarker = null;
+        }
+        try {
+            if (csv != null) { csv.close(); csv = null; }
+        } catch (Throwable t) {
+            csv = null;
+        }
+        try {
+            analyzer.shutdownNow();
+        } catch (Throwable ignored) {
+        }
     }
 
     // 3) 结果 → 内存帧（本地解算）+ CSV 行（mocap4mc-poses v1 同源格式）+ 实时标注

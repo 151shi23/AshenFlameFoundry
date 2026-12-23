@@ -43,7 +43,7 @@ public final class LegalConsent {
 
         TextView intro = new TextView(act);
         intro.setTextSize(14);
-        intro.setTextColor(0xFFE6E8EE);
+        intro.setTextColor(com.mineways.ui.MwViews.text(act));
         intro.setLineSpacing(dp(act, 3), 1f);
         intro.setText("欢迎使用 AshenFlame Foundry（Mineways Mobile）。\n\n"
                 + "开始使用前，请你完整阅读并同意以下文件。它们逐条说明了我们提供哪些服务、"
@@ -60,7 +60,7 @@ public final class LegalConsent {
 
         TextView tip = new TextView(act);
         tip.setTextSize(12);
-        tip.setTextColor(0xFF9AA0AE);
+        tip.setTextColor(com.mineways.ui.MwViews.text2(act));
         tip.setPadding(0, dp(act, 12), 0, 0);
         tip.setLineSpacing(dp(act, 2), 1f);
         tip.setText("点击上方标题可查看完整内容。不同意将无法使用本应用。");
@@ -117,6 +117,7 @@ public final class LegalConsent {
             }
         });
         dlg.show();
+        com.mineways.ui.MwViews.styleDialog(dlg);
         return false;
     }
 
@@ -125,7 +126,7 @@ public final class LegalConsent {
         tv.setText(label);
         tv.setTextSize(16);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setTextColor(0xFF7FB2FF);
+        tv.setTextColor(com.mineways.ui.MwViews.isDark(act) ? 0xFF7FB2FF : 0xFF1A73E8);
         tv.setPadding(0, dp(act, 12), 0, 0);
         tv.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -141,18 +142,20 @@ public final class LegalConsent {
         int pad = dp(act, 18);
         body.setPadding(pad, dp(act, 8), pad, dp(act, 8));
         body.setTextSize(13);
-        body.setTextColor(0xFFE6E8EE);
+        body.setTextColor(com.mineways.ui.MwViews.text(act));
         body.setLineSpacing(dp(act, 4), 1f);
         body.setText(read(act, raw));
         body.setTextIsSelectable(true);
         ScrollView sv = new ScrollView(act);
         sv.addView(body, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        new AlertDialog.Builder(act)
+        AlertDialog docDlg = new AlertDialog.Builder(act)
                 .setTitle(title)
                 .setView(sv)
                 .setPositiveButton("关闭", null)
-                .show();
+                .create();
+        docDlg.show();
+        com.mineways.ui.MwViews.styleDialog(docDlg);
     }
 
     private static String read(Activity act, int raw) {

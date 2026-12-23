@@ -14,6 +14,7 @@ var ROOT='tabs';
 var SESSION=ROOT+'/session.json';
 var DEBOUNCE=20000;
 var MAX_TAB_BYTES=6*1024*1024;   // 单个标签页超过 6MB 不存（避免写盘过久）
+var MAX_AUTO_CUBES=6000;         // 元素超过此数的自动快照直接跳过（手动保存不受限）
 var MAX_RESTORE=6;               // 最多还原 6 个标签页
 var AUTO_KEY='mw_tabs_auto';
 
@@ -90,10 +91,20 @@ function currentTab(){
   try{ return window.Project||null; }catch(e){ return null; }
 }
 
-// 编译当前标签
+// 编译当前标签。
+// 注意：compile 本身会派发 save_project 事件；若这里不加防重入，save_project 钩子回调
+// saveCurrent → compile → save_project → … 会无限递归，UI 线程被灌满（大模型表现为持续卡死）。
+// 另外 history:true 会把整个 Undo 栈序列化，模型越大越昂贵 —— 只在小项目上带，大项目不带。
+var compiling=false;
 function compileCurrent(){
-  // history:true = 把 Undo 栈一并存进标签页快照；export_options 内核默认就带。
-  try{ return Codecs.project.compile({raw:false,history:true}); }catch(e){ log('compile fail',e); }
+  if(compiling) return null;      // 重入直接放弃，不抛错
+  compiling=true;
+  try{
+    var big=false;
+    try{ big=!!(window.Outliner&&Outliner.elements&&Outliner.elements.length>400); }catch(e){}
+    return Codecs.project.compile({raw:false, history:!big});
+  }catch(e){ log('compile fail',e); }
+  finally{ compiling=false; }
   return null;
 }
 
@@ -145,6 +156,11 @@ function writeSession(items,activeUuid){
 
 // 只保存当前标签（不切页），索引里的其它条目保持不变
 function saveCurrent(reason){
+  if(state.saving) return false;
+  state.saving=true;
+  try{ return saveCurrentInner(reason); } finally { state.saving=false; }
+}
+function saveCurrentInner(reason){
   var cur=currentTab();
   if(!cur) return false;
   var json=compileCurrent();
@@ -256,6 +272,12 @@ function markDirty(){
     if(!state.dirty) return;
     state.dirty=false;
     if(document.hidden) return;       // 隐藏时由 hide 钩子整会话保存
+    try{
+      if(window.Outliner&&Outliner.elements&&Outliner.elements.length>MAX_AUTO_CUBES){
+        log('skip large auto snapshot', Outliner.elements.length);
+        return;
+      }
+    }catch(e){}
     saveCurrent('debounce');
   },DEBOUNCE);
 }
@@ -269,12 +291,8 @@ function hookEvents(){
     Blockbench.on('add_element',markDirty);
     Blockbench.on('remove_element',markDirty);
   }catch(e){}
-  try{
-    Blockbench.on('save_project',function(){
-      // 用户自己保存了：顺手把会话也刷一遍（当前标签即可）
-      saveCurrent('save_project');
-    });
-  }catch(e){}
+  // 不再监听 save_project：Codecs.project.compile 每次都会派发该事件，
+  // 在这里编译会把 save_project 变成循环触发器。用户保存的会话刷新由 markDirty 防抖覆盖。
   try{
     Blockbench.on('select_project',function(){
       state.sawTab=true;

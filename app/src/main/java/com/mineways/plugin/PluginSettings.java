@@ -160,12 +160,40 @@ public final class PluginSettings {
         return out;
     }
 
+    /** 单个插件的全部设置项（带 pluginId / pluginName / value），供插件设置页用。 */
+    public static List<JSONObject> itemsFor(Context c, String pluginId) {
+        // 停用的插件也返回它的设置项：插件设置页允许在停用状态下查看 / 预改，启用后生效
+        return itemsOf(c, pluginId, true, false);
+    }
+
+    /** 把某个插件的全部设置恢复默认（删掉它写在 SharedPreferences 里的所有键）。 */
+    public static void resetAll(Context c, String pluginId) {
+        if (c == null || pluginId == null) return;
+        try {
+            SharedPreferences sp = c.getApplicationContext()
+                    .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            SharedPreferences.Editor ed = sp.edit();
+            String pre = pluginId + ".";
+            for (String k : sp.getAll().keySet()) {
+                if (k != null && k.startsWith(pre)) ed.remove(k);
+            }
+            ed.apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static List<JSONObject> itemsOf(Context c, String pluginId, boolean withMeta) {
+        return itemsOf(c, pluginId, withMeta, true);
+    }
+
+    private static List<JSONObject> itemsOf(Context c, String pluginId, boolean withMeta,
+            boolean requireEnabled) {
         List<JSONObject> out = new ArrayList<>();
         try {
             PluginManager mgr = PluginManager.get(c);
             PluginPackage p = mgr.find(pluginId);
-            if (p == null || !mgr.enabled(p)) return out;
+            if (p == null) return out;
+            if (requireEnabled && !mgr.enabled(p)) return out;
             Map<String, JSONObject> defs = new LinkedHashMap<>();
             if (p.manifest != null && p.manifest.contributes != null) {
                 JSONArray arr = p.manifest.contributes.optJSONArray("settings");
@@ -201,6 +229,18 @@ public final class PluginSettings {
                 String def = String.valueOf(item.opt("default") == null ? "" : item.opt("default"));
                 if ("switch".equals(type)) {
                     if (def.isEmpty()) def = "false";
+                    item.put("default", def);
+                } else if ("choice".equals(type) && def.isEmpty()) {
+                    // 没写 default 的选项：默认取第一个，避免界面上一项都没选中
+                    try {
+                        JSONArray opts = item.optJSONArray("options");
+                        if (opts != null && opts.length() > 0) {
+                            Object v0 = opts.opt(0);
+                            if (v0 instanceof JSONObject) def = ((JSONObject) v0).optString("value", "");
+                            else if (v0 != null) def = String.valueOf(v0);
+                        }
+                    } catch (Throwable ignored) {
+                    }
                     item.put("default", def);
                 }
                 if (!item.has("title")) item.put("title", key);

@@ -263,10 +263,10 @@ public class VaultActivity extends Activity {
     private void applyMode() {
         tabEncrypt.setBackground(encrypt ? MwViews.accentFill(this, 100, true)
                 : MwViews.outline(this, 100, MwViews.HAIRLINE));
-        tabEncrypt.setTextColor(encrypt ? MwViews.onAccent() : MwViews.TEXT_2);
+        tabEncrypt.setTextColor(encrypt ? MwViews.onAccent(this) : MwViews.text2(this));
         tabDecrypt.setBackground(!encrypt ? MwViews.accentFill(this, 100, true)
                 : MwViews.outline(this, 100, MwViews.HAIRLINE));
-        tabDecrypt.setTextColor(!encrypt ? MwViews.onAccent() : MwViews.TEXT_2);
+        tabDecrypt.setTextColor(!encrypt ? MwViews.onAccent(this) : MwViews.text2(this));
         pass2Box.setVisibility(encrypt ? View.VISIBLE : View.GONE);
         kdfCard.setVisibility(encrypt ? View.VISIBLE : View.GONE);
         btnStart.setText(encrypt ? "开始加密" : "开始解密");
@@ -281,10 +281,10 @@ public class VaultActivity extends Activity {
                 : VaultCrypto.KdfParams.defaults();
         tvKdfStd.setBackground(!strong ? MwViews.accentFill(this, 100, true)
                 : MwViews.outline(this, 100, MwViews.HAIRLINE));
-        tvKdfStd.setTextColor(!strong ? MwViews.onAccent() : MwViews.TEXT_2);
+        tvKdfStd.setTextColor(!strong ? MwViews.onAccent(this) : MwViews.text2(this));
         tvKdfHigh.setBackground(strong ? MwViews.accentFill(this, 100, true)
                 : MwViews.outline(this, 100, MwViews.HAIRLINE));
-        tvKdfHigh.setTextColor(strong ? MwViews.onAccent() : MwViews.TEXT_2);
+        tvKdfHigh.setTextColor(strong ? MwViews.onAccent(this) : MwViews.text2(this));
     }
 
     // ------------------------------------------------------------------ 密钥

@@ -59,8 +59,8 @@ public class WebToolActivity extends AppCompatActivity {
     private static final int REQ_FILE = 4001;
     private static final int BG = 0xFF0E0F11;
     private static final int LINE = 0x1FFFFFFF;
-    private static final int TEXT = 0xFFEDEDED;
-    private static final int DIM = 0xFF8A9099;
+    private int TEXT = 0xFFEDEDED;
+    private int DIM = 0xFF8A9099;
 
     private WebView web;
     private ProgressBar progress;
@@ -83,6 +83,8 @@ public class WebToolActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         homeUrl = getIntent() != null ? getIntent().getStringExtra(EXTRA_URL) : null;
         toolTitle = getIntent() != null ? getIntent().getStringExtra(EXTRA_TITLE) : null;
         if (homeUrl == null || homeUrl.length() == 0) {

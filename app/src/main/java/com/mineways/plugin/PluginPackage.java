@@ -16,6 +16,7 @@ public final class PluginPackage {
     public long installedAt;
     public boolean enabled = true;      // 用户启停
     public boolean autoDisabled;        // 反复崩溃自动停用
+    public boolean builtin;             // 内置插件：随 APK 分发，可停用/云控下架但不可卸载
     public String lastError = "";
 
     public PluginManifest manifest;
@@ -39,6 +40,7 @@ public final class PluginPackage {
             o.put("installedAt", installedAt);
             o.put("enabled", enabled);
             o.put("autoDisabled", autoDisabled);
+            o.put("builtin", builtin);
             o.put("lastError", lastError == null ? "" : lastError);
         } catch (Throwable ignored) {
         }
@@ -56,6 +58,7 @@ public final class PluginPackage {
         p.installedAt = o.optLong("installedAt", 0);
         p.enabled = o.optBoolean("enabled", true);
         p.autoDisabled = o.optBoolean("autoDisabled", false);
+        p.builtin = o.optBoolean("builtin", false);
         p.lastError = o.optString("lastError", "");
         return p;
     }

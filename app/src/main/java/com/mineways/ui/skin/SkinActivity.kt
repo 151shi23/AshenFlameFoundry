@@ -1,5 +1,10 @@
 package com.mineways.ui.skin
 
+import com.mineways.ui.LocalPluginStyles
+import com.mineways.ui.PluginSlotRaw
+import com.mineways.ui.pluginStyle
+import com.mineways.ui.psColor
+import com.mineways.ui.psInt
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -57,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.font.FontWeight
@@ -215,7 +221,10 @@ class SkinActivity : AppCompatActivity() {
         // 和 MwHost 同一条路：ComposeView 挂在 Activity 的视图树里，不额外造 owner。
         val view = ComposeView(this)
         view.setContent {
-            SkinScreen(this, MwSkin.load(this))
+            androidx.compose.runtime.CompositionLocalProvider(
+                    LocalPluginStyles provides com.mineways.plugin.PluginUi.composeStyles(this)) {
+                SkinScreen(this, MwSkin.load(this))
+            }
         }
         setContentView(view)
     }
@@ -233,6 +242,9 @@ private data class PluginSettingRow(
         val options: List<Pair<String, String>>,
         val service: String
 )
+
+private val LocalSkinInk = androidx.compose.runtime.compositionLocalOf { Color.White }
+
 
 @Composable
 private fun SkinScreen(act: Activity, initial: MwTheme) {
@@ -355,6 +367,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
             "动效", "底部导航", "导航标签", "每页签强调色", "生效范围", "高级",
             "主题存档（3 套）", "插件设置")
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalSkinInk provides fg) {
     Column(Modifier.fillMaxSize().background(Color(theme.bg)).verticalScroll(
             pageScroll).padding(horizontal = 18.dp, vertical = 18.dp)) {
 
@@ -379,7 +392,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
         if (festivalOn) {
             Column(Modifier.fillMaxWidth().padding(top = 10.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
+                    .background(LocalSkinInk.current.copy(alpha = 0.05f))
                     .border(1.dp, line, RoundedCornerShape(12.dp))
                     .padding(horizontal = 10.dp, vertical = 9.dp)) {
                 Text("节日主题生效中 · 你的自定义主题已保存，窗口结束后自动恢复",
@@ -387,23 +400,26 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                 Spacer(Modifier.height(7.dp))
                 Row(verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("当前生效", color = Color.White.copy(alpha = 0.52f), fontSize = 10.5.sp)
-                    // 这两块是「实际渲染用的」颜色，不是用户正在编辑的颜色 ——
-                    // 节日期间 accent/accent2 被接管，得让人一眼看到最终效果。
+                    Text("当前生效", color = LocalSkinInk.current.copy(alpha = 0.52f), fontSize = 10.5.sp)
+                    // 这三块是「实际渲染用的」颜色：朱砂 / 鎏金 / 玄黑或宣纸底
+                    val darkNow = !com.mineways.ui.skin.MwSkin.isLightActive(act)
                     for (c in listOf(
-                            com.mineways.newyear.FestivalTheme.accent(),
-                            com.mineways.newyear.FestivalTheme.accent2())) {
+                            com.mineways.newyear.FestivalTheme.accent(darkNow),
+                            com.mineways.newyear.FestivalTheme.gilt(darkNow),
+                            com.mineways.newyear.FestivalTheme.bg(darkNow))) {
                         Box(Modifier.size(16.dp).clip(RoundedCornerShape(8.dp))
                                 .background(Color(c))
                                 .border(1.dp, line, RoundedCornerShape(8.dp)))
                     }
-                    Text("新年强调色 → 渐变二色", color = sub, fontSize = 10.5.sp)
+                    Text(if (com.mineways.newyear.FestivalTheme.blueStyle())
+                        "旧版蓝 · 主题回退中" else "朱砂 · 鎏金 · 底",
+                            color = sub, fontSize = 10.5.sp)
                 }
             }
         }
 
         Text("长按任意控件的标签 / 色块 / 开关，可把该项单独恢复出厂值",
-                color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+                color = LocalSkinInk.current.copy(alpha = 0.42f), fontSize = 10.5.sp,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
 
         // 分组跳转条：点一下滚到那一组。分组多到二十来个，没有索引等于让人瞎翻。
@@ -411,9 +427,9 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                 .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (g in groups) {
-                Text(g, color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp,
+                Text(g, color = LocalSkinInk.current.copy(alpha = 0.72f), fontSize = 11.sp,
                         modifier = Modifier.clip(RoundedCornerShape(9.dp))
-                                .background(Color.White.copy(alpha = 0.05f))
+                                .background(LocalSkinInk.current.copy(alpha = 0.05f))
                                 .border(1.dp, line, RoundedCornerShape(9.dp))
                                 .clickable {
                                     jumpScope.launch {
@@ -440,7 +456,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                 Column(Modifier.width(80.dp)
                         .clip(chipShape)
                         .background(if (on) activeTint.copy(alpha = 0.22f)
-                        else Color.White.copy(alpha = 0.05f))
+                        else LocalSkinInk.current.copy(alpha = 0.05f))
                         .border(1.dp, if (on) activeTint else line, chipShape)
                         .clickable { theme = MwSkin.preset(p.id) }
                         .padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -523,9 +539,9 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                         for (f in images) {
                             val on = f.name == theme.bgImage
                             Text(MwBackground.safeName(f.name),
-                                    color = if (on) Color.Black else fg, fontSize = 11.sp,
+                                    color = if (on) com.mineways.ui.MwTokens.onColorFor(fg) else fg, fontSize = 11.sp,
                                     modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                                            .background(if (on) fg else Color.White.copy(alpha = 0.05f))
+                                            .background(if (on) fg else LocalSkinInk.current.copy(alpha = 0.05f))
                                             .border(1.dp, if (on) fg else line, RoundedCornerShape(10.dp))
                                             .clickable { theme = theme.copy(bgImage = f.name) }
                                             .padding(horizontal = 10.dp, vertical = 7.dp))
@@ -587,7 +603,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
         Spacer(Modifier.height(18.dp))
         Label("背景氛围", sub, Modifier.markAnchor("背景氛围"))
         Text("暗角压暗四周、颗粒加一点胶片感，四档背景都吃这两项。",
-                color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+                color = LocalSkinInk.current.copy(alpha = 0.42f), fontSize = 10.5.sp,
                 modifier = Modifier.padding(bottom = 2.dp))
         SliderRow("暗角 ${theme.bgVignette}%", theme.bgVignette.toFloat(), 0f, 100f,
                 reset = { theme = theme.copy(bgVignette = fac.bgVignette) }) {
@@ -674,7 +690,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
         Spacer(Modifier.height(20.dp))
         Label("首页区块", sub, Modifier.markAnchor("首页区块"))
         Text("云控仍可强制关闭；这里只能再关掉，不能越过云控打开。",
-                color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+                color = LocalSkinInk.current.copy(alpha = 0.42f), fontSize = 10.5.sp,
                 modifier = Modifier.padding(bottom = 4.dp))
         SwitchRow("顶部栏", theme.showTopBar,
                 reset = { theme = theme.copy(showTopBar = fac.showTopBar) }) {
@@ -977,10 +993,10 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (f in fonts) {
                     val on = f.name == currentFont
-                    Text(MwFonts.displayName(f), color = if (on) Color.Black else fg,
+                    Text(MwFonts.displayName(f), color = if (on) com.mineways.ui.MwTokens.onColorFor(fg) else fg,
                             fontSize = 11.sp,
                             modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                                    .background(if (on) fg else Color.White.copy(alpha = 0.05f))
+                                    .background(if (on) fg else LocalSkinInk.current.copy(alpha = 0.05f))
                                     .border(1.dp, if (on) fg else line, RoundedCornerShape(10.dp))
                                     .clickable { theme = theme.copy(fontFile = f.name) }
                                     .padding(horizontal = 10.dp, vertical = 7.dp))
@@ -1014,7 +1030,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
         Spacer(Modifier.height(16.dp))
         Label("标题字体（与正文分开）", sub, Modifier.markAnchor("标题字体（与正文分开）"))
         Text("留空 = 标题跟正文同一支。这里选的只作用于标题 / 分组头 / 顶栏。",
-                color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+                color = LocalSkinInk.current.copy(alpha = 0.42f), fontSize = 10.5.sp,
                 modifier = Modifier.padding(bottom = 4.dp))
         Chips(listOf("inherit" to "跟随", "normal" to "常规",
                 "medium" to "中等", "bold" to "粗体"),
@@ -1036,10 +1052,10 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (f in fonts) {
                     val on = f.name == theme.titleFontFile
-                    Text(MwFonts.displayName(f), color = if (on) Color.Black else fg,
+                    Text(MwFonts.displayName(f), color = if (on) com.mineways.ui.MwTokens.onColorFor(fg) else fg,
                             fontSize = 11.sp,
                             modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                                    .background(if (on) fg else Color.White.copy(alpha = 0.05f))
+                                    .background(if (on) fg else LocalSkinInk.current.copy(alpha = 0.05f))
                                     .border(1.dp, if (on) fg else line, RoundedCornerShape(10.dp))
                                     .clickable { theme = theme.copy(titleFontFile = f.name) }
                                     .padding(horizontal = 10.dp, vertical = 7.dp))
@@ -1193,64 +1209,15 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                 reset = { theme = theme.copy(pressScale = fac.pressScale) }) {
             theme = theme.copy(pressScale = it.toInt())
         }
-        SwitchRow("节日落雪", theme.snowOn,
+        // 新春「落梅」：取代旧版物理雪堆（雪堆已移除）。这里只留总开关；
+        // 粒数走云控 newyear_theme_petal（0~24），主题页不再重复放滑块。
+        SwitchRow("节日落梅", theme.snowOn,
                 reset = { theme = theme.copy(snowOn = fac.snowOn) }) {
             theme = theme.copy(snowOn = it)
         }
-        // 落雪的物理参数：只在开雪时出现，否则六个滑块全是死的。
         if (theme.snowOn) {
-            SliderRow("雪量 ${theme.snowDensity}%", theme.snowDensity.toFloat(), 0f, 200f,
-                    reset = { theme = theme.copy(snowDensity = fac.snowDensity) }) {
-                theme = theme.copy(snowDensity = it.toInt())
-            }
-            SliderRow("风力 ${theme.snowWind}%", theme.snowWind.toFloat(), 0f, 100f,
-                    reset = { theme = theme.copy(snowWind = fac.snowWind) }) {
-                theme = theme.copy(snowWind = it.toInt())
-            }
-            SliderRow("雪花泛光 ${theme.snowBloom}%",
-                    theme.snowBloom.toFloat(), 0f, 150f,
-                    reset = { theme = theme.copy(snowBloom = fac.snowBloom) }) {
-                theme = theme.copy(snowBloom = it.toInt())
-            }
-            SliderRow("物理强度 ${theme.snowPhysics}%",
-                    theme.snowPhysics.toFloat(), 0f, 200f,
-                    reset = { theme = theme.copy(snowPhysics = fac.snowPhysics) }) {
-                theme = theme.copy(snowPhysics = it.toInt())
-            }
-            SwitchRow("积雪堆积", theme.snowPile,
-                    reset = { theme = theme.copy(snowPile = fac.snowPile) }) {
-                theme = theme.copy(snowPile = it)
-            }
-            SwitchRow("随机阵风", theme.snowGust,
-                    reset = { theme = theme.copy(snowGust = fac.snowGust) }) {
-                theme = theme.copy(snowGust = it)
-            }
-            SwitchRow("卡片也接雪", theme.snowCoverCards,
-                    reset = { theme = theme.copy(snowCoverCards = fac.snowCoverCards) }) {
-                theme = theme.copy(snowCoverCards = it)
-            }
-            SliderRow("雪檐长度 ${theme.snowEave}%",
-                    theme.snowEave.toFloat(), 0f, 200f,
-                    reset = { theme = theme.copy(snowEave = fac.snowEave) }) {
-                theme = theme.copy(snowEave = it.toInt())
-            }
-            SliderRow("雪面闪光 ${theme.snowSparkle}%",
-                    theme.snowSparkle.toFloat(), 0f, 200f,
-                    reset = { theme = theme.copy(snowSparkle = fac.snowSparkle) }) {
-                theme = theme.copy(snowSparkle = it.toInt())
-            }
-            SliderRow("融化速度 ${theme.snowMelt}%",
-                    theme.snowMelt.toFloat(), 0f, 200f,
-                    reset = { theme = theme.copy(snowMelt = fac.snowMelt) }) {
-                theme = theme.copy(snowMelt = it.toInt())
-            }
-            SliderRow("雪堆不透明 ${theme.snowPileAlpha}%",
-                    theme.snowPileAlpha.toFloat(), 60f, 100f,
-                    reset = { theme = theme.copy(snowPileAlpha = fac.snowPileAlpha) }) {
-                theme = theme.copy(snowPileAlpha = it.toInt())
-            }
-            Text("物理强度控制落雪冲击凹陷、表面波纹、溅射与雪崩；雪堆不透明调到 90 左右能让玻璃边缘高光透出来。",
-                    color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+            Text("新春主题下为 ≤24 粒落梅 / 金屑，只在背景层、不盖文字；旧版雪堆与物理参数已移除。",
+                    color = LocalSkinInk.current.copy(alpha = 0.42f), fontSize = 10.5.sp,
                     modifier = Modifier.padding(top = 6.dp))
         }
 
@@ -1296,7 +1263,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
             theme = theme.copy(navGlassLens = it.toInt())
         }
         Text("改完点右上角保存；页面底距会跟着栏高自动调整。",
-                color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+                color = LocalSkinInk.current.copy(alpha = 0.42f), fontSize = 10.5.sp,
                 modifier = Modifier.padding(top = 4.dp))
 
         // ============================================================ 布局与转场
@@ -1341,7 +1308,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
         Spacer(Modifier.height(18.dp))
         Label("每页签强调色", sub, Modifier.markAnchor("每页签强调色"))
         Text("每个页签可以各带一支色；留空（关闭）= 跟随主强调色。",
-                color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+                color = LocalSkinInk.current.copy(alpha = 0.42f), fontSize = 10.5.sp,
                 modifier = Modifier.padding(bottom = 2.dp))
         TabAccentRow("全部", theme.tabAccent0, sub, theme.accent,
                 reset = { theme = theme.copy(tabAccent0 = 0) }) {
@@ -1373,9 +1340,9 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((id, name) in listOf(0 to "全部", 1 to "免费", 2 to "白名单", 3 to "限制")) {
                     val on = picked.contains(id)
-                    Text(name, color = if (on) Color.Black else fg, fontSize = 11.sp,
+                    Text(name, color = if (on) com.mineways.ui.MwTokens.onColorFor(fg) else fg, fontSize = 11.sp,
                             modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                                    .background(if (on) fg else Color.White.copy(alpha = 0.05f))
+                                    .background(if (on) fg else LocalSkinInk.current.copy(alpha = 0.05f))
                                     .border(1.dp, if (on) fg else line, RoundedCornerShape(8.dp))
                                     .clickable {
                                         val next = if (on) picked - id else picked + id
@@ -1473,7 +1440,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                 val time = remember(slotVersion) { MwThemeSlot.timeText(act, i) }
                 Column(Modifier.weight(1f)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = if (has) 0.08f else 0.04f))
+                        .background(LocalSkinInk.current.copy(alpha = if (has) 0.08f else 0.04f))
                         .border(1.dp, if (has) Color(theme.accent).copy(alpha = 0.5f) else line,
                                 RoundedCornerShape(12.dp))
                         .combinedClickable(
@@ -1490,10 +1457,10 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
                             maxLines = 1)
                     if (has) {
                         Spacer(Modifier.height(6.dp))
-                        Text("清空", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp,
+                        Text("清空", color = LocalSkinInk.current.copy(alpha = 0.55f), fontSize = 10.sp,
                                 modifier = Modifier
                                         .clip(RoundedCornerShape(7.dp))
-                                        .background(Color.White.copy(alpha = 0.06f))
+                                        .background(LocalSkinInk.current.copy(alpha = 0.06f))
                                         .clickable {
                                             MwThemeSlot.clear(act, i)
                                             slotVersion++
@@ -1505,7 +1472,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
             }
         }
         Text("点空槽存入当前主题；点已存槽载入；长按覆盖",
-                color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+                color = LocalSkinInk.current.copy(alpha = 0.42f), fontSize = 10.5.sp,
                 modifier = Modifier.padding(top = 6.dp))
 
         // ============================================================ 插件设置
@@ -1552,7 +1519,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
             }
         }
         Text("分享时把二维码图片发给对方，对方用下面「图片导入」选这张图即可复刻同一套配色",
-                color = Color.White.copy(alpha = 0.42f), fontSize = 10.5.sp,
+                color = LocalSkinInk.current.copy(alpha = 0.42f), fontSize = 10.5.sp,
                 modifier = Modifier.padding(top = 6.dp))
 
         // ============================================================ 导入
@@ -1586,12 +1553,20 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
 
         if (showQr) {
             val bmp = qrBitmap
+            // 组件样式钩子 dialog：圆角 / 底色 / 不透明度（Compose Dialog 通过 CompositionLocal 拿覆盖表）
+            val dlgSt = pluginStyle("dialog")
+            val dlgRadius = dlgSt.psInt("radius", 18).coerceIn(0, 40).dp
+            val dlgShape = RoundedCornerShape(dlgRadius)
+            val dlgBgHook = dlgSt.psColor("bg", Color.Unspecified)
+            val dlgAlpha = dlgSt.psInt("alpha", 100).coerceIn(0, 100) / 100f
+            val dlgBg = if (dlgBgHook.isSpecified) dlgBgHook.copy(alpha = dlgAlpha)
+            else if (com.mineways.ui.MwTokens.onColorFor(Color(theme.bg)) == Color.Black) Color(0xFFFFFFFF) else Color(0xFF121212)
             Dialog(onDismissRequest = { showQr = false }) {
                 Column(
                         Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Color(0xFF121212))
-                                .border(1.dp, line, RoundedCornerShape(18.dp))
+                                .clip(dlgShape)
+                                .background(dlgBg)
+                                .border(1.dp, line, dlgShape)
                                 .padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("主题二维码", color = fg, fontSize = 15.sp,
@@ -1647,6 +1622,7 @@ private fun SkinScreen(act: Activity, initial: MwTheme) {
 
         Spacer(Modifier.height(40.dp))
     }
+    }
 }
 
 /** 主题里 grad_angle 与 accent2 的真渐变，给「强调二色」下面那条预览条用。 */
@@ -1682,7 +1658,7 @@ private fun PhotoParams(
             reset = { onDim(fac.bgDim) }) { onDim(it.toInt()) }
     SliderRow("背景模糊 ${theme.bgBlur}dp", theme.bgBlur.toFloat(), 0f, 24f,
             reset = { onBlur(fac.bgBlur) }) { onBlur(it.toInt()) }
-    Text("填充方式", color = Color.White.copy(alpha = 0.45f), fontSize = 10.5.sp,
+    Text("填充方式", color = LocalSkinInk.current.copy(alpha = 0.45f), fontSize = 10.5.sp,
             modifier = Modifier.padding(top = 10.dp))
     Chips(listOf("crop" to "铺满裁切", "fit" to "完整显示", "stretch" to "拉伸铺满"),
             theme.bgFit, fg, line,
@@ -1701,7 +1677,7 @@ private fun PhotoParams(
 @Composable
 private fun HsvColorRow(label: String, color: Int, onPick: (Int) -> Unit) {
     // 背景档位不挂预设色块：整屏面积最大的颜色，预设只会诱导所有人用同一支。
-    ColorField(label, color, Color.White.copy(alpha = 0.72f), emptyList(), null, onPick)
+    ColorField(label, color, LocalSkinInk.current.copy(alpha = 0.72f), emptyList(), null, onPick)
 }
 
 /** 「字间距 +0.3sp」这种人话，比裸数字好读。 */
@@ -1741,7 +1717,7 @@ private fun longPressReset(reset: (() -> Unit)?): Modifier =
 private fun SliderRow(label: String, value: Float, from: Float, to: Float,
         reset: (() -> Unit)? = null, onChange: (Float) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp,
+        Text(label, color = LocalSkinInk.current.copy(alpha = 0.72f), fontSize = 12.sp,
                 modifier = Modifier.width(118.dp).then(longPressReset(reset)))
         Slider(value = value, onValueChange = onChange, valueRange = from..to,
                 modifier = Modifier.weight(1f))
@@ -1752,7 +1728,7 @@ private fun SliderRow(label: String, value: Float, from: Float, to: Float,
 private fun SwitchRow(label: String, on: Boolean,
         reset: (() -> Unit)? = null, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp,
+        Text(label, color = LocalSkinInk.current.copy(alpha = 0.72f), fontSize = 13.sp,
                 modifier = Modifier.weight(1f).then(longPressReset(reset)))
         Switch(checked = on, onCheckedChange = onChange)
     }
@@ -1766,17 +1742,17 @@ private fun Chips(items: List<Pair<String, String>>, selected: String,
             verticalAlignment = Alignment.CenterVertically) {
         for ((id, name) in items) {
             val on = id == selected
-            Text(name, color = if (on) Color.Black else fg, fontSize = 12.sp,
+            Text(name, color = if (on) com.mineways.ui.MwTokens.onColorFor(fg) else fg, fontSize = 12.sp,
                     modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (on) fg else Color.White.copy(alpha = 0.05f))
+                            .background(if (on) fg else LocalSkinInk.current.copy(alpha = 0.05f))
                             .border(1.dp, if (on) fg else line, RoundedCornerShape(10.dp))
                             .clickable { onPick(id) }
                             .padding(horizontal = 12.dp, vertical = 7.dp))
         }
         // 一排 chip 没有"标签"可以长按，所以补一个显式的复位按钮（只有这一项可恢复时才出现）
         if (reset != null) {
-            Text("↺", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp,
+            Text("↺", color = LocalSkinInk.current.copy(alpha = 0.5f), fontSize = 12.sp,
                     modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .border(1.dp, line, RoundedCornerShape(10.dp))
@@ -1805,12 +1781,12 @@ private fun TabAccentRow(label: String, value: Int, sub: Color, fallback: Int,
     }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp,
+        Text(label, color = LocalSkinInk.current.copy(alpha = 0.72f), fontSize = 12.sp,
                 modifier = Modifier.width(72.dp).then(longPressReset(reset)))
         Box(Modifier.size(30.dp).clip(RoundedCornerShape(15.dp))
-                .background(if (value == 0) Color.White.copy(alpha = 0.06f) else Color(value))
+                .background(if (value == 0) LocalSkinInk.current.copy(alpha = 0.06f) else Color(value))
                 .border(if (value == 0) 1.dp else 2.dp,
-                        if (value == 0) Color.White.copy(alpha = 0.22f) else Color.White,
+                        if (value == 0) LocalSkinInk.current.copy(alpha = 0.22f) else LocalSkinInk.current,
                         RoundedCornerShape(15.dp)))
         Spacer(Modifier.width(10.dp))
         Slider(value = hsv[0], onValueChange = {
@@ -1819,7 +1795,7 @@ private fun TabAccentRow(label: String, value: Int, sub: Color, fallback: Int,
         }, valueRange = 0f..360f, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
         Text(if (value == 0) "跟随" else "改",
-                color = if (value == 0) Color.White.copy(alpha = 0.42f) else Color(fallback),
+                color = if (value == 0) LocalSkinInk.current.copy(alpha = 0.42f) else Color(fallback),
                 fontSize = 11.sp,
                 modifier = Modifier.clickable { reset?.invoke() })
     }
@@ -1861,7 +1837,7 @@ private fun ColorField(label: String, value: Int, labelColor: Color,
                     modifier = Modifier.width(64.dp).then(longPressReset(reset)))
             Box(Modifier.size(26.dp).clip(RoundedCornerShape(13.dp))
                     .background(Color(value))
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(13.dp))
+                    .border(1.dp, LocalSkinInk.current.copy(alpha = 0.35f), RoundedCornerShape(13.dp))
                     .clickable { open = !open })
             Spacer(Modifier.width(8.dp))
             if (presets.isNotEmpty()) {
@@ -1873,7 +1849,7 @@ private fun ColorField(label: String, value: Int, labelColor: Color,
                         Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp))
                                 .background(Color(c))
                                 .border(if (on) 2.dp else 1.dp,
-                                        if (on) Color.White else Color.White.copy(alpha = 0.22f),
+                                        if (on) LocalSkinInk.current else LocalSkinInk.current.copy(alpha = 0.22f),
                                         RoundedCornerShape(11.dp))
                                 .clickable { onPick(c) })
                     }
@@ -1882,7 +1858,7 @@ private fun ColorField(label: String, value: Int, labelColor: Color,
                 Spacer(Modifier.weight(1f))
             }
             Text(if (open) "收起" else "自定义",
-                    color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp,
+                    color = LocalSkinInk.current.copy(alpha = 0.55f), fontSize = 11.sp,
                     modifier = Modifier.clickable { open = !open }.padding(start = 8.dp))
         }
         if (open) {
@@ -1891,7 +1867,7 @@ private fun ColorField(label: String, value: Int, labelColor: Color,
             SliderRow("明度 ${(hsv[2] * 100).toInt()}%", hsv[2], 0f, 1f) { emit(v = it) }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                Text("十六进制", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp,
+                Text("十六进制", color = LocalSkinInk.current.copy(alpha = 0.72f), fontSize = 12.sp,
                         modifier = Modifier.width(118.dp))
                 androidx.compose.foundation.text.BasicTextField(
                         value = hex,
@@ -1905,18 +1881,18 @@ private fun ColorField(label: String, value: Int, labelColor: Color,
                         },
                         singleLine = true,
                         textStyle = androidx.compose.ui.text.TextStyle(
-                                color = Color.White, fontSize = 13.sp),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                                color = LocalSkinInk.current, fontSize = 13.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalSkinInk.current),
                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .border(1.dp, Color.White.copy(alpha = 0.18f),
+                                .background(LocalSkinInk.current.copy(alpha = 0.06f))
+                                .border(1.dp, LocalSkinInk.current.copy(alpha = 0.18f),
                                         RoundedCornerShape(8.dp))
                                 .padding(horizontal = 10.dp, vertical = 8.dp))
                 if (reset != null) {
                     Spacer(Modifier.width(8.dp))
-                    Text("↺", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp,
+                    Text("↺", color = LocalSkinInk.current.copy(alpha = 0.5f), fontSize = 12.sp,
                             modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.2f),
+                                    .border(1.dp, LocalSkinInk.current.copy(alpha = 0.2f),
                                             RoundedCornerShape(10.dp))
                                     .clickable(onClick = reset)
                                     .padding(horizontal = 8.dp, vertical = 7.dp))
@@ -1936,18 +1912,18 @@ private fun ColorRow(label: String, value: Int, sub: Color,
 @Composable
 private fun TextInputRow(label: String, value: String, onChange: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        Text(label, color = Color.White.copy(alpha = 0.62f), fontSize = 11.sp)
+        Text(label, color = LocalSkinInk.current.copy(alpha = 0.62f), fontSize = 11.sp)
         androidx.compose.foundation.text.BasicTextField(
                 value = value,
                 onValueChange = { onChange(it.take(24)) },
                 singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(
-                        color = Color.White, fontSize = 13.sp),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                        color = LocalSkinInk.current, fontSize = 13.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalSkinInk.current),
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                        .background(LocalSkinInk.current.copy(alpha = 0.06f))
+                        .border(1.dp, LocalSkinInk.current.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp)
         )
     }
@@ -1958,7 +1934,7 @@ private fun SmallButton(text: String, fg: Color, line: Color, onClick: () -> Uni
     Text(text, color = fg, fontSize = 12.sp,
             modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
+                    .background(LocalSkinInk.current.copy(alpha = 0.05f))
                     .border(1.dp, line, RoundedCornerShape(10.dp))
                     .clickable(onClick = onClick)
                     .padding(horizontal = 12.dp, vertical = 9.dp))
@@ -2090,6 +2066,7 @@ private fun PluginSettingsSection(act: Activity, fg: Color, sub: Color, line: Co
         com.mineways.plugin.PluginExt.entries(act, "slot:settings.extra")
     }
     Label("插件设置", sub)
+    PluginSlotRaw(com.mineways.ui.MwTokens.spec(act), "settings", "settings.top")
     for (it in plugItems) {
         val owner = if (it.pluginName.isNotEmpty() && it.pluginName != it.pluginId)
             it.title + "  ·  " + it.pluginName else it.title

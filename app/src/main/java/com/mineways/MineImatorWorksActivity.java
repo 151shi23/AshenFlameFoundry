@@ -41,8 +41,8 @@ public class MineImatorWorksActivity extends Activity {
 
     private static final int BG = 0xFF15171A;
     private static final int CARD = 0xFF1E2126;
-    private static final int TEXT = 0xFFECECEC;
-    private static final int DIM = 0xFF9AA0A6;
+    private int TEXT = 0xFFECECEC;
+    private int DIM = 0xFF9AA0A6;
     private static final int ACCENT = 0xFFD9603A;
 
     private LinearLayout list;
@@ -50,6 +50,8 @@ public class MineImatorWorksActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         setContentView(buildUi());
         requestLegacyStorageIfNeeded();
         refresh();
@@ -61,7 +63,7 @@ public class MineImatorWorksActivity extends Activity {
             if (android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.P
                     && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{
+                com.mineways.plugin.PluginHooks.requestPermission(this, new String[]{
                         android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 72);
             }
         } catch (Throwable ignored) {

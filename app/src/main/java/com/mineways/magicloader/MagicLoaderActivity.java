@@ -138,7 +138,7 @@ public class MagicLoaderActivity extends Activity {
     private void packFeedback(String text, int color) {
         if (packFeedback == null) return;
         packFeedback.setText(text);
-        packFeedback.setTextColor(color);
+        packFeedback.setTextColor(MwViews.resolveTextColor(this, color));
     }
 
     /**
@@ -576,7 +576,7 @@ public class MagicLoaderActivity extends Activity {
         tab.setBackground(selected
                 ? MwViews.accentFill(this, 100, false)
                 : new ColorDrawable(Color.TRANSPARENT));
-        tab.setTextColor(selected ? MwViews.onAccent() : MwViews.TEXT_2);
+        tab.setTextColor(selected ? MwViews.onAccent(this) : MwViews.text2(this));
     }
 
     private void refreshStatus() {
@@ -717,7 +717,7 @@ public class MagicLoaderActivity extends Activity {
             activePackDescription.setText("⚠ " + effect.label + " · " + effect.hint
                     + "。若要看到光影效果，请到光影页启用带「完整光影」标签的包。");
         }
-        activePackDescription.setTextColor(effect.rank == 2 ? MwViews.TEXT_3 : MwViews.WARN);
+        activePackDescription.setTextColor(effect.rank == 2 ? MwViews.text3(this) : MwViews.warn(this));
         activePackChip = replaceChip(activePackChip, effect.label, effect.color);
     }
 
@@ -822,7 +822,7 @@ public class MagicLoaderActivity extends Activity {
                 }));
 
         configRenderer.setText(rendererEnabled ? "开启" : "关闭");
-        configRenderer.setTextColor(rendererEnabled ? MwViews.OK : MwViews.WARN);
+        configRenderer.setTextColor(rendererEnabled ? MwViews.ok(this) : MwViews.warn(this));
         configRefresh.setText(RefreshRate.Companion.current(this).getLabel());
         configCompat.setText(CompatMode.Companion.current(this).getLabel());
     }

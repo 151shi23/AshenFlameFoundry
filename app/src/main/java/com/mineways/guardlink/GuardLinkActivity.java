@@ -606,15 +606,15 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
 
     private int auditColor(GuardApkAudit.Report r) {
         if (r == null) {
-            return MwViews.TEXT_2;
+            return MwViews.text2(this);
         }
         switch (r.level) {
             case DANGEROUS:
-                return MwViews.DANGER;
+                return MwViews.danger(this);
             case SUSPICIOUS:
-                return MwViews.WARN;
+                return MwViews.warn(this);
             default:
-                return MwViews.TEXT;
+                return MwViews.text(this);
         }
     }
 

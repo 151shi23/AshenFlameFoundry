@@ -155,6 +155,23 @@ public final class PlazaCatalog {
         }
     }
 
+    /**
+     * 只读磁盘缓存（不联网）：插件桥 / 首屏摘要用，避免在 JS 桥线程里等网络（连接 15s + 读取 25s）。
+     * 没有缓存或解析失败返回 null；过期与否不判断（资源页自己打开原生广场时会强制刷新）。
+     */
+    public static Snapshot loadCached(Context ctx) {
+        try {
+            File root = new File(ctx.getFilesDir(), "plaza/" + PlazaRepo.REPO_PATH.replace('/', '_'));
+            String pointer = readPointer(root);
+            if (pointer == null) return null;
+            File dir = new File(root, pointer);
+            if (!dir.isDirectory()) return null;
+            return parseDir(dir);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static Snapshot fetch(Context ctx) throws Exception {
         String[] catalogUrls = {PlazaFlags.catalogUrl(), PlazaFlags.mirrorUrl()};
         Throwable last = null;

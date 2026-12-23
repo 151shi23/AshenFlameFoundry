@@ -82,8 +82,8 @@ public class PrismActivity extends AppCompatActivity {
     private static final int CARD = 0xFF17181B;
     private static final int CARD_HI = 0xFF22242A;
     private static final int LINE = 0xFF2C2E34;
-    private static final int TEXT = 0xFFF2F3F5;
-    private static final int DIM = 0xFF9A9DA6;
+    private int TEXT = 0xFFF2F3F5;
+    private int DIM = 0xFF9A9DA6;
     private static final int WARN = 0xFFFFB24D;
     private static final int OK = 0xFF58D68D;
     private static final int DANGER = 0xFFFF6B6B;
@@ -135,6 +135,8 @@ public class PrismActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         // 云端一票下架：首页入口已隐藏，这里再拦一次（可能从快捷方式/历史任务直接进来）
         if (!PrismFlags.on(this)) {
             String n = PrismFlags.notice(this);

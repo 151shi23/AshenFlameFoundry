@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -48,6 +49,8 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
 
     private val titles = mutableStateListOf<String>()
     private val icons = mutableStateListOf<Int>()
+    /** 插件/主题包用 SVG / 图片覆盖后的图标位图；null = 用内置 drawable。 */
+    private val iconBitmaps = mutableStateListOf<android.graphics.Bitmap?>()
     private val accentColor = mutableIntStateOf(0xFFD9603A.toInt())
     private val dimColor = mutableIntStateOf(0xFF5C6268.toInt())
     private val selectedIndex = mutableIntStateOf(0)
@@ -63,6 +66,10 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
     private val navHeight = mutableIntStateOf(64)
     private val navIconSize = mutableIntStateOf(22)
     private val navLabelSize = mutableIntStateOf(100)
+    /** 扁平全宽底栏（主题 nav.bar style=flat）：整条贴底、纯色底、顶部发丝线，不画玻璃胶囊。 */
+    private val navFlat = mutableStateOf(false)
+    private val navFlatBg = mutableIntStateOf(0)
+    private val navFlatHairline = mutableStateOf(true)
     private val composeView = ComposeView(context)
     private val controller = GlassNavController()
     private var onTabSelectedListener: OnTabSelectedListener? = null
@@ -92,7 +99,8 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
                 return
             }
             // 抓帧发生在 TRAVERSAL 之前：先快照内容，再让玻璃按同一帧重画 —— 真·实时
-            if (isShown) {
+            // 扁平全宽模式不画玻璃，不需要每帧抓帧（省一次离屏快照）
+            if (isShown && !navFlat.value) {
                 snapshotBackdrop()
                 composeView.invalidate()
             }
@@ -119,6 +127,7 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
             GlassBottomBar(
                 titles = titles,
                 iconRes = icons,
+                iconBitmap = iconBitmaps,
                 selectedIndex = selectedIndex.intValue,
                 backdrop = backdrop,
                 accentColor = Color(accentColor.intValue),
@@ -133,18 +142,43 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
                 sceneColor = Color(sceneColor.intValue),
                 tintColor = if (glassTint.intValue == 0) Color.Transparent
                         else Color(glassTint.intValue),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 4.dp,
-                        bottom = 12.dp
-                    )
+                flat = navFlat.value,
+                flatBg = Color(navFlatBg.intValue),
+                flatHairline = navFlatHairline.value,
+                modifier = if (navFlat.value) {
+                    // 扁平全宽：贴底、通栏（微信 / WeUI tabbar）
+                    Modifier.fillMaxWidth()
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 4.dp,
+                            bottom = 12.dp
+                        )
+                }
             )
         }
         addView(composeView)
     }
+
+    /**
+     * 扁平全宽底栏开关（主题 {@code nav.bar} 槽位 style=flat / fullWidth=true）。
+     *
+     * @param flat     true = 贴底通栏纯色底栏（WeUI / 微信 tabbar），false = 原液态玻璃胶囊
+     * @param bgArgb   底栏底色（0 = 跟随页面底色）
+     * @param hairline 顶边是否画一根发丝线
+     */
+    fun setFlat(flat: Boolean, bgArgb: Int, hairline: Boolean) {
+        navFlat.value = flat
+        navFlatBg.intValue = bgArgb
+        navFlatHairline.value = hairline
+        composeView.invalidate()
+    }
+
+    /** 当前是否扁平全宽底栏（MainActivity 据此决定页面底部让位要不要加 28dp 余量）。 */
+    fun isFlat(): Boolean = navFlat.value
 
     fun setOnTabSelectedListener(listener: OnTabSelectedListener?) {
         onTabSelectedListener = listener
@@ -156,6 +190,22 @@ class LiquidGlassNav(context: Context) : FrameLayout(context) {
         icons.addAll(iconRes.toList())
         titles.clear()
         titles.addAll(tabTitles.toList())
+        iconBitmaps.clear()
+        repeat(iconRes.size) { iconBitmaps.add(null) }
+    }
+
+    /**
+     * 插件/主题包用 SVG / 图片覆盖的导航图标位图。
+     * 传与页签等长的数组，null 项表示该页签继续用内置图标；传空数组 = 全部恢复内置图标。
+     */
+    fun setIconBitmaps(list: List<android.graphics.Bitmap?>) {
+        iconBitmaps.clear()
+        if (list.isEmpty()) {
+            repeat(icons.size) { iconBitmaps.add(null) }
+        } else {
+            iconBitmaps.addAll(list)
+        }
+        composeView.invalidate()
     }
 
     /** 选中色（强调色）/ 未选中色。 */

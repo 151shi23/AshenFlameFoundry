@@ -87,7 +87,11 @@ object MwHost {
             MwTokens.setBodyFamily(family)
             val titleFamily = remember(ver) { MwFonts.family(context, theme.titleFontFile) }
             MwTokens.setTitleFamily(titleFamily ?: family)
+            val pluginStyles = remember(ver) {
+                com.mineways.plugin.PluginUi.composeStyles(context)
+            }
             CompositionLocalProvider(
+                    LocalPluginStyles provides pluginStyles,
                     LocalDensity provides scaled,
                     LocalTextStyle provides LocalTextStyle.current.copy(
                             fontFamily = family,

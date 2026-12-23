@@ -191,6 +191,13 @@ object MwAiBus {
      */
     @JvmField
     val prefill = mutableStateOf("")
+
+    /**
+     * 当前屏上是不是插件页签（contributes.tabs 整页接管）。是的话 AI 面板由 MainActivity 顶层的
+     * [MwAiGlobalOverlay] 画（原生首页不在屏上），否则仍由 [MwHomeScreen] 自己画，两者不重叠。
+     */
+    @JvmField
+    val pluginActive = mutableStateOf(false)
 }
 
 /**
@@ -1062,6 +1069,7 @@ private fun MwAiRemoteImage(url: String) {
     }
 
     val b = bmp
+    val ink = MwTokens.ink
     if (b != null) {
         Image(
                 bitmap = b.asImageBitmap(),
@@ -1070,7 +1078,7 @@ private fun MwAiRemoteImage(url: String) {
                 modifier = Modifier.fillMaxWidth()
                         .aspectRatio(b.width.toFloat() / b.height.coerceAtLeast(1))
                         .clip(shape)
-                        .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+                        .border(1.dp, ink.copy(alpha = 0.10f), shape)
                         .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null) {
@@ -1082,8 +1090,8 @@ private fun MwAiRemoteImage(url: String) {
     } else {
         Box(Modifier.fillMaxWidth().height(168.dp)
                 .clip(shape)
-                .background(Color.White.copy(alpha = 0.05f))
-                .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+                .background(ink.copy(alpha = 0.05f))
+                .border(1.dp, ink.copy(alpha = 0.08f), shape)
                 .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null) {
@@ -1095,7 +1103,7 @@ private fun MwAiRemoteImage(url: String) {
             BasicText(
                     if (failed) "图片加载失败 · 点按重试" else "正在生成图片…",
                     style = MwType.caption.copy(fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.45f)))
+                            color = ink.copy(alpha = 0.52f)))
         }
     }
 }

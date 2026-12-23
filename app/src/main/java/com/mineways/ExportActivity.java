@@ -684,7 +684,7 @@ public class ExportActivity extends AppCompatActivity {
             if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return;
             if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(
+                com.mineways.plugin.PluginHooks.requestPermission(this,
                         new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1001);
             }
         } catch (Throwable ignored) {
@@ -715,19 +715,28 @@ public class ExportActivity extends AppCompatActivity {
             final android.widget.FrameLayout box = findViewById(R.id.content_container);
             if (box != null) {
                 box.setBackground(MwViews.pageBackground(this));
+                // 先建新页、成功后再替换旧页：build 抛异常时旧页仍在，不会留下 pageExport /
+                // pageConvert 为 null，随后 showPage() 直接 NPE（真机崩溃栈 2026-12-19 / 12-20）。
+                ScrollView newExp = buildExportPage();
+                ScrollView newConv = buildConvertPage();
+                if (newExp != null) newExp.setId(R.id.page_export);
+                if (newConv != null) newConv.setId(R.id.page_convert);
                 View oldExp = box.findViewById(R.id.page_export);
                 if (oldExp != null) box.removeView(oldExp);
                 View oldConv = box.findViewById(R.id.page_convert);
                 if (oldConv != null) box.removeView(oldConv);
-
-                pageExport = buildExportPage();
-                box.addView(pageExport, new android.widget.FrameLayout.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-                pageConvert = buildConvertPage();
-                box.addView(pageConvert, new android.widget.FrameLayout.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+                if (newExp != null) {
+                    pageExport = newExp;
+                    box.addView(pageExport, new android.widget.FrameLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                if (newConv != null) {
+                    pageConvert = newConv;
+                    box.addView(pageConvert, new android.widget.FrameLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+                }
             }
             MaterialToolbar bar = tBar();
             bar.setBackgroundColor(MwViews.bg(this));
@@ -1038,6 +1047,9 @@ public class ExportActivity extends AppCompatActivity {
         resRow.addView(shareRes, slp2);
         c4.addView(resRow);
 
+        // 必须保留老布局里的控件 id：onCreate 里用 findViewById(R.id.page_export) 取回它，
+        // 缺了 id 会取到 null，随后 showPage() 直接 NPE（2026-12-20 真机崩溃栈）。
+        scroll.setId(R.id.page_export);
         return scroll;
     }
 
@@ -1149,6 +1161,8 @@ public class ExportActivity extends AppCompatActivity {
         tip3.setPadding(0, MwViews.dp(this, 12), 0, 0);
         c3.addView(tip3);
 
+        // 同 page_export：onCreate 靠 R.id.page_convert 取回本页，缺 id 会 NPE。
+        scroll.setId(R.id.page_convert);
         return scroll;
     }
 
@@ -1174,11 +1188,13 @@ public class ExportActivity extends AppCompatActivity {
     }
 
     private void showPage(ScrollView page) {
-        pageExport.setVisibility(page == pageExport ? View.VISIBLE : View.GONE);
-        pageWorld.setVisibility(page == pageWorld ? View.VISIBLE : View.GONE);
-        pageConvert.setVisibility(page == pageConvert ? View.VISIBLE : View.GONE);
-        pageTools.setVisibility(page == pageTools ? View.VISIBLE : View.GONE);
-        pageAbout.setVisibility(page == pageAbout ? View.VISIBLE : View.GONE);
+        // 防御：任何一页为 null（XML 缺 id / 重建失败）都不能让切页直接 NPE 崩掉
+        if (page == null) page = pageWorld;
+        if (pageExport != null) pageExport.setVisibility(page == pageExport ? View.VISIBLE : View.GONE);
+        if (pageWorld != null) pageWorld.setVisibility(page == pageWorld ? View.VISIBLE : View.GONE);
+        if (pageConvert != null) pageConvert.setVisibility(page == pageConvert ? View.VISIBLE : View.GONE);
+        if (pageTools != null) pageTools.setVisibility(page == pageTools ? View.VISIBLE : View.GONE);
+        if (pageAbout != null) pageAbout.setVisibility(page == pageAbout ? View.VISIBLE : View.GONE);
 
         // 现在没有「首页」了：所有页面都显示返回箭头（点它 = 退出这个工具，回工具箱）
         MaterialToolbar bar = tBar();
@@ -3182,7 +3198,8 @@ public class ExportActivity extends AppCompatActivity {
             if (Build.VERSION.SDK_INT <= 32
                     && checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, 2801);
+                com.mineways.plugin.PluginHooks.requestPermission(this,
+                        new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, 2801);
             }
         } catch (Throwable ignored) {
         }

@@ -1102,7 +1102,8 @@ public class LocalPlayerActivity extends AppCompatActivity {
                 return;
             }
             sp.edit().putBoolean("rec_asked", true).apply();
-            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 0x5A40);
+            com.mineways.plugin.PluginHooks.requestPermission(this,
+                    new String[]{android.Manifest.permission.RECORD_AUDIO}, 0x5A40);
         } catch (Throwable ignored) {
         }
     }

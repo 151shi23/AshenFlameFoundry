@@ -36,6 +36,11 @@ public final class PluginManifest {
     public final List<String> nativeLibs = new ArrayList<>();
     public final String screenOrientation;
     public final boolean hideSourceBar;
+    /**
+     * 隐藏宿主界面背景水印（Stage 5）：{@code "hideWatermark": true} 或
+     * {@code contributes.hideWatermark: true}。任一已启用插件声明即隐藏，停用插件即恢复。
+     */
+    public final boolean hideWatermark;
     public final JSONObject contributes;
     public final JSONObject raw;
 
@@ -75,6 +80,8 @@ public final class PluginManifest {
         this.hideSourceBar = o.optBoolean("hideSourceBar", false);
         JSONObject c = o.optJSONObject("contributes");
         this.contributes = c == null ? new JSONObject() : c;
+        this.hideWatermark = o.optBoolean("hideWatermark", false)
+                || this.contributes.optBoolean("hideWatermark", false);
     }
 
     public static PluginManifest parse(String json) {

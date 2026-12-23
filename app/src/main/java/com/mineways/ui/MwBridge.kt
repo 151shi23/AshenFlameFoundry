@@ -99,6 +99,15 @@ object MwInsets {
     val bottomNavDp = androidx.compose.runtime.mutableIntStateOf(0)
 }
 
+/** 后台更新检查结果：有可用新版本时在工具箱顶栏显示蓝色「更新」按钮。 */
+object MwUpdateBus {
+    @JvmField
+    val available = androidx.compose.runtime.mutableStateOf(false)
+
+    @JvmField
+    val targetTag = androidx.compose.runtime.mutableStateOf("")
+}
+
 interface MwUiHost {
 
     companion object {
@@ -147,6 +156,9 @@ interface MwUiHost {
 
         /** 关于页「快捷入口 → 本地功能层（LocalFeatures）」：url 传细节点的 key。 */
         const val ACTION_LOCAL_FEATURE = 24
+        /** 顶栏蓝色「更新」按钮：打开原版更新页面（保留完整更新提示与下载逻辑）。 */
+        const val ACTION_UPDATE = 25
+
     }
 
     /** 界面参数（云控可覆盖）。 */
@@ -184,4 +196,24 @@ interface MwUiHost {
 
     /** 分类导轨选中某一项时的过滤；返回过滤后的分组。 */
     fun blocksFiltered(index: Int, categoryIndex: Int): List<MwBlock>
+
+    /**
+     * 插件声明式组件：返回某个 Compose 页插槽上的条目（JSON 字符串，数组）。
+     * 每条形如 {id, title, desc, pluginId, action, url, json, icon}；没有就返回 "[]"。
+     * 组件 JSON 的 schema 见 PluginComponents。
+     */
+    fun pluginSlot(page: String, point: String): String = "[]"
+
+    /** 插件页 / 服务动作：url:… 打开链接、service:… 调服务、open:… 打开插件页。 */
+    fun pluginAction(spec: String, args: String?) {}
+
+    /**
+     * 底栏状态（Stage 4，插件替换导航栏时用）：返回 JSON
+     * {ok, bar:"plugin"|"host", current, currentBase, items:[{index, base, token, title, icon, selected}]}。
+     * 插件页拿它自绘 tabbar（WeUI weui-tabbar），不自己判页签列表。
+     */
+    fun navState(): String = ""
+
+    /** 切换底栏页签（内部索引，含插件页签）；由插件自绘 tabbar 调用，走与原生底栏同一条 selectTab。 */
+    fun navSelect(index: Int): Boolean = false
 }

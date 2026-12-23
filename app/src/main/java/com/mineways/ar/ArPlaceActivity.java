@@ -160,7 +160,8 @@ public class ArPlaceActivity extends AppCompatActivity implements SensorEventLis
                 == PackageManager.PERMISSION_GRANTED) {
             startCamera();
         } else {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, REQ_CAM);
+            com.mineways.plugin.PluginHooks.requestPermission(this,
+                    new String[]{Manifest.permission.CAMERA}, REQ_CAM);
         }
     }
 

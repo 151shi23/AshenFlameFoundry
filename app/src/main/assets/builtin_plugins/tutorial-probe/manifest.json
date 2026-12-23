@@ -1,0 +1,592 @@
+{
+  "id": "com.aff.tutorial.probe",
+  "name": "教程识别探针",
+  "version": "1.2.0",
+  "apiVersion": 1,
+  "minAppVersion": 0,
+  "entry": "assets/index.html",
+  "script": "probe.js",
+  "description": "GitHub Pages「识别当前功能并看教程」插件：使用宿主通用协议路由 aff://<插件id>/probe，功能表在清单声明，判定全在插件 JS。",
+  "author": {
+    "name": "AshenFlame Foundry",
+    "homepage": "https://github.com/151shi23/AshenFlameFoundry"
+  },
+  "permissions": [],
+  "contributes": {
+    "links": [
+      {
+        "actions": [
+          "probe"
+        ],
+        "script": "probe.js",
+        "hosts": [
+          "151shi23.github.io"
+        ],
+        "features": {
+          "MainActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "ExportActivity": {
+            "title": "存档转模型",
+            "tutorial": "../local/world/save-to-model.html"
+          },
+          "FormatConvertActivity": {
+            "title": "格式转换",
+            "tutorial": "../local/media/format-convert.html"
+          },
+          "PngToModelActivity": {
+            "title": "图片转模型",
+            "tutorial": "../local/model/png-to-model.html"
+          },
+          "RealWorldActivity": {
+            "title": "真实世界生成",
+            "tutorial": "../local/world/real-world.html"
+          },
+          "SeedMapActivity": {
+            "title": "离线种子地图",
+            "tutorial": "../local/world/seed-map.html"
+          },
+          "PixelmapActivity": {
+            "title": "像素地图存档",
+            "tutorial": "../local/world/pixelmap.html"
+          },
+          "PackConvertActivity": {
+            "title": "基岩材质包转 Java",
+            "tutorial": "../local/media/bedrock-pack-to-java.html"
+          },
+          "FileRepairActivity": {
+            "title": "存档修复",
+            "tutorial": "../local/world/file-repair.html"
+          },
+          "P3DConvertActivity": {
+            "title": "P3D 工程工具",
+            "tutorial": "../local/world/p3d-tools.html"
+          },
+          "BbToObjActivity": {
+            "title": "BB 模型转 OBJ",
+            "tutorial": "../local/model/bb-to-obj.html"
+          },
+          "ObjPreviewActivity": {
+            "title": "3D 预览",
+            "tutorial": "../local/model/3d-preview.html"
+          },
+          "ObjZipPreviewActivity": {
+            "title": "3D 预览",
+            "tutorial": "../local/model/3d-preview.html"
+          },
+          "ArPlaceActivity": {
+            "title": "AR 实景摆放",
+            "tutorial": "../local/model/ar-place.html"
+          },
+          "BlueprintActivity": {
+            "title": "蓝图中心",
+            "tutorial": "../local/model/blueprint.html"
+          },
+          "BlockbenchActivity": {
+            "title": "Blockbench",
+            "tutorial": "../local/model/blockbench.html"
+          },
+          "SkinStudioActivity": {
+            "title": "皮肤工坊",
+            "tutorial": "../local/model/skin-studio.html"
+          },
+          "MineImatorActivity": {
+            "title": "Mine-imator 动画",
+            "tutorial": "../local/model/mineimator.html"
+          },
+          "AiAnimActivity": {
+            "title": "AI 动画助手",
+            "tutorial": "../local/model/ai-animation.html"
+          },
+          "MocapActivity": {
+            "title": "动作捕捉",
+            "tutorial": "../local/model/mocap.html"
+          },
+          "BlenderActivity": {
+            "title": "Blender 渲染",
+            "tutorial": "../local/model/blender-render.html"
+          },
+          "SnowstormActivity": {
+            "title": "雪景粒子",
+            "tutorial": "../local/model/snowstorm.html"
+          },
+          "PhotoCraftActivity": {
+            "title": "PhotoCraft",
+            "tutorial": "../local/media/photocraft.html"
+          },
+          "PhotoCraftGameActivity": {
+            "title": "PhotoCraft",
+            "tutorial": "../local/media/photocraft.html"
+          },
+          "GifActivity": {
+            "title": "GIF 工具",
+            "tutorial": "../local/media/gif-workbench.html"
+          },
+          "MusicActivity": {
+            "title": "音乐播放器",
+            "tutorial": "../local/media/music-player.html"
+          },
+          "LocalPlayerActivity": {
+            "title": "本地播放器",
+            "tutorial": "../local/media/local-player.html"
+          },
+          "OpenCutActivity": {
+            "title": "视频剪辑",
+            "tutorial": "../local/media/opencut.html"
+          },
+          "BrandScrubActivity": {
+            "title": "剪辑标识清除",
+            "tutorial": "../local/media/brand-scrub.html"
+          },
+          "ColorCodeActivity": {
+            "title": "颜色代码",
+            "tutorial": "../local/media/color-code.html"
+          },
+          "PhraseToolboxActivity": {
+            "title": "串词工具箱",
+            "tutorial": "../local/media/phrase-toolbox.html"
+          },
+          "UniversalExtractActivity": {
+            "title": "通用资源提取",
+            "tutorial": "../local/model/universal-extract.html"
+          },
+          "YsmActivity": {
+            "title": "YSM 解密",
+            "tutorial": "../local/model/ysm-decrypt.html"
+          },
+          "LandscapeEnhanceActivity": {
+            "title": "风景增强",
+            "tutorial": "../local/media/landscape-enhance.html"
+          },
+          "MagicLoaderActivity": {
+            "title": "基岩版启动器",
+            "tutorial": "../local/system/magicloader.html"
+          },
+          "MiniGameActivity": {
+            "title": "游戏库",
+            "tutorial": "../local/play/mini-game.html"
+          },
+          "KomiStoreActivity": {
+            "title": "开源商店",
+            "tutorial": "../local/play/komi-store.html"
+          },
+          "KomiDetailActivity": {
+            "title": "开源商店",
+            "tutorial": "../local/play/komi-store.html"
+          },
+          "PlazaActivity": {
+            "title": "资源广场",
+            "tutorial": "../local/play/plaza.html"
+          },
+          "PlazaLegacyActivity": {
+            "title": "资源广场",
+            "tutorial": "../local/play/plaza.html"
+          },
+          "CloudTrainActivity": {
+            "title": "云间列车",
+            "tutorial": "../local/play/cloud-train.html"
+          },
+          "RhineLabActivity": {
+            "title": "莱茵生命终端",
+            "tutorial": "../local/play/rhine-lab.html"
+          },
+          "GjgjxActivity": {
+            "title": "搞机工具箱",
+            "tutorial": "../local/system/gjgjx.html"
+          },
+          "PrismActivity": {
+            "title": "棱镜玩机",
+            "tutorial": "../local/system/prism.html"
+          },
+          "PrismScreenTestActivity": {
+            "title": "棱镜玩机",
+            "tutorial": "../local/system/prism.html"
+          },
+          "LogAnalyzerActivity": {
+            "title": "日志诊断",
+            "tutorial": "../local/system/log-diagnosis.html"
+          },
+          "GuardLinkActivity": {
+            "title": "安全守护",
+            "tutorial": "../local/system/security-guard.html"
+          },
+          "GuardConfirmActivity": {
+            "title": "安全守护",
+            "tutorial": "../local/system/security-guard.html"
+          },
+          "VaultActivity": {
+            "title": "文件保险箱",
+            "tutorial": "../local/system/vault.html"
+          },
+          "SparseFileActivity": {
+            "title": "稀疏文件制作器",
+            "tutorial": "../local/system/sparse-file.html"
+          },
+          "AstrBotActivity": {
+            "title": "AstrBot 机器人",
+            "tutorial": "../local/system/astrbot.html"
+          },
+          "JobCenterActivity": {
+            "title": "任务中心",
+            "tutorial": "../local/about/job-center.html"
+          },
+          "InboxActivity": {
+            "title": "消息中心",
+            "tutorial": "../local/about/inbox.html"
+          },
+          "StorageCenterActivity": {
+            "title": "存储中心",
+            "tutorial": "../local/about/storage-center.html"
+          },
+          "SkinActivity": {
+            "title": "界面与主题",
+            "tutorial": "../advanced/ui-theme.html"
+          },
+          "PluginCenterActivity": {
+            "title": "插件中心",
+            "tutorial": "../plugin/overview.html"
+          },
+          "PluginHostActivity": {
+            "title": "插件中心",
+            "tutorial": "../plugin/overview.html"
+          },
+          "FourDGenActivity": {
+            "title": "真实世界生成",
+            "tutorial": "../local/world/real-world.html"
+          },
+          "PanoActivity": {
+            "title": "3D 预览",
+            "tutorial": "../local/model/3d-preview.html"
+          },
+          "StoryWallActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "ShareActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "ReportActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "WebToolActivity": {
+            "title": "在线工具",
+            "tutorial": "../online/index.html"
+          },
+          "OpenWithActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "SocialRedirectActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "SocialWebActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "OAuthWebActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "CloudGateActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "UpdateGateActivity": {
+            "title": "安装与更新",
+            "tutorial": "install.html"
+          },
+          "GameBootActivity": {
+            "title": "基岩版启动器",
+            "tutorial": "../local/system/magicloader.html"
+          },
+          "com.mineways.MainActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "com.mineways.ExportActivity": {
+            "title": "存档转模型",
+            "tutorial": "../local/world/save-to-model.html"
+          },
+          "com.mineways.conv.FormatConvertActivity": {
+            "title": "格式转换",
+            "tutorial": "../local/media/format-convert.html"
+          },
+          "com.mineways.PngToModelActivity": {
+            "title": "图片转模型",
+            "tutorial": "../local/model/png-to-model.html"
+          },
+          "com.mineways.RealWorldActivity": {
+            "title": "真实世界生成",
+            "tutorial": "../local/world/real-world.html"
+          },
+          "com.mineways.SeedMapActivity": {
+            "title": "离线种子地图",
+            "tutorial": "../local/world/seed-map.html"
+          },
+          "com.mineways.PixelmapActivity": {
+            "title": "像素地图存档",
+            "tutorial": "../local/world/pixelmap.html"
+          },
+          "com.mineways.PackConvertActivity": {
+            "title": "基岩材质包转 Java",
+            "tutorial": "../local/media/bedrock-pack-to-java.html"
+          },
+          "com.mineways.FileRepairActivity": {
+            "title": "存档修复",
+            "tutorial": "../local/world/file-repair.html"
+          },
+          "com.mineways.P3DConvertActivity": {
+            "title": "P3D 工程工具",
+            "tutorial": "../local/world/p3d-tools.html"
+          },
+          "com.mineways.BbToObjActivity": {
+            "title": "BB 模型转 OBJ",
+            "tutorial": "../local/model/bb-to-obj.html"
+          },
+          "com.mineways.ObjPreviewActivity": {
+            "title": "3D 预览",
+            "tutorial": "../local/model/3d-preview.html"
+          },
+          "com.mineways.ObjZipPreviewActivity": {
+            "title": "3D 预览",
+            "tutorial": "../local/model/3d-preview.html"
+          },
+          "com.mineways.ar.ArPlaceActivity": {
+            "title": "AR 实景摆放",
+            "tutorial": "../local/model/ar-place.html"
+          },
+          "com.mineways.BlueprintActivity": {
+            "title": "蓝图中心",
+            "tutorial": "../local/model/blueprint.html"
+          },
+          "com.mineways.BlockbenchActivity": {
+            "title": "Blockbench",
+            "tutorial": "../local/model/blockbench.html"
+          },
+          "com.mineways.SkinStudioActivity": {
+            "title": "皮肤工坊",
+            "tutorial": "../local/model/skin-studio.html"
+          },
+          "com.mineways.AiAnimActivity": {
+            "title": "AI 动画助手",
+            "tutorial": "../local/model/ai-animation.html"
+          },
+          "com.mineways.mocap.MocapActivity": {
+            "title": "动作捕捉",
+            "tutorial": "../local/model/mocap.html"
+          },
+          "com.mineways.blender.BlenderActivity": {
+            "title": "Blender 渲染",
+            "tutorial": "../local/model/blender-render.html"
+          },
+          "com.mineways.SnowstormActivity": {
+            "title": "雪景粒子",
+            "tutorial": "../local/model/snowstorm.html"
+          },
+          "com.mineways.PhotoCraftActivity": {
+            "title": "PhotoCraft",
+            "tutorial": "../local/media/photocraft.html"
+          },
+          "com.mineways.PhotoCraftGameActivity": {
+            "title": "PhotoCraft",
+            "tutorial": "../local/media/photocraft.html"
+          },
+          "com.mineways.GifActivity": {
+            "title": "GIF 工具",
+            "tutorial": "../local/media/gif-workbench.html"
+          },
+          "com.mineways.music.MusicActivity": {
+            "title": "音乐播放器",
+            "tutorial": "../local/media/music-player.html"
+          },
+          "com.mineways.music.LocalPlayerActivity": {
+            "title": "本地播放器",
+            "tutorial": "../local/media/local-player.html"
+          },
+          "com.mineways.OpenCutActivity": {
+            "title": "视频剪辑",
+            "tutorial": "../local/media/opencut.html"
+          },
+          "com.mineways.BrandScrubActivity": {
+            "title": "剪辑标识清除",
+            "tutorial": "../local/media/brand-scrub.html"
+          },
+          "com.mineways.ColorCodeActivity": {
+            "title": "颜色代码",
+            "tutorial": "../local/media/color-code.html"
+          },
+          "com.mineways.PhraseToolboxActivity": {
+            "title": "串词工具箱",
+            "tutorial": "../local/media/phrase-toolbox.html"
+          },
+          "com.mineways.uniextract.UniversalExtractActivity": {
+            "title": "通用资源提取",
+            "tutorial": "../local/model/universal-extract.html"
+          },
+          "com.mineways.ysm.YsmActivity": {
+            "title": "YSM 解密",
+            "tutorial": "../local/model/ysm-decrypt.html"
+          },
+          "com.mineways.LandscapeEnhanceActivity": {
+            "title": "风景增强",
+            "tutorial": "../local/media/landscape-enhance.html"
+          },
+          "com.mineways.magicloader.MagicLoaderActivity": {
+            "title": "基岩版启动器",
+            "tutorial": "../local/system/magicloader.html"
+          },
+          "com.mineways.MiniGameActivity": {
+            "title": "游戏库",
+            "tutorial": "../local/play/mini-game.html"
+          },
+          "com.mineways.komi.KomiStoreActivity": {
+            "title": "开源商店",
+            "tutorial": "../local/play/komi-store.html"
+          },
+          "com.mineways.komi.KomiDetailActivity": {
+            "title": "开源商店",
+            "tutorial": "../local/play/komi-store.html"
+          },
+          "com.mineways.plaza.PlazaActivity": {
+            "title": "资源广场",
+            "tutorial": "../local/play/plaza.html"
+          },
+          "com.mineways.plaza.PlazaLegacyActivity": {
+            "title": "资源广场",
+            "tutorial": "../local/play/plaza.html"
+          },
+          "com.mineways.CloudTrainActivity": {
+            "title": "云间列车",
+            "tutorial": "../local/play/cloud-train.html"
+          },
+          "com.mineways.RhineLabActivity": {
+            "title": "莱茵生命终端",
+            "tutorial": "../local/play/rhine-lab.html"
+          },
+          "com.mineways.GjgjxActivity": {
+            "title": "搞机工具箱",
+            "tutorial": "../local/system/gjgjx.html"
+          },
+          "com.mineways.prism.PrismActivity": {
+            "title": "棱镜玩机",
+            "tutorial": "../local/system/prism.html"
+          },
+          "com.mineways.prism.PrismScreenTestActivity": {
+            "title": "棱镜玩机",
+            "tutorial": "../local/system/prism.html"
+          },
+          "com.mineways.logan.LogAnalyzerActivity": {
+            "title": "日志诊断",
+            "tutorial": "../local/system/log-diagnosis.html"
+          },
+          "com.mineways.guardlink.GuardLinkActivity": {
+            "title": "安全守护",
+            "tutorial": "../local/system/security-guard.html"
+          },
+          "com.mineways.guardlink.GuardConfirmActivity": {
+            "title": "安全守护",
+            "tutorial": "../local/system/security-guard.html"
+          },
+          "com.mineways.vault.VaultActivity": {
+            "title": "文件保险箱",
+            "tutorial": "../local/system/vault.html"
+          },
+          "com.mineways.SparseFileActivity": {
+            "title": "稀疏文件制作器",
+            "tutorial": "../local/system/sparse-file.html"
+          },
+          "com.mineways.astrbot.AstrBotActivity": {
+            "title": "AstrBot 机器人",
+            "tutorial": "../local/system/astrbot.html"
+          },
+          "com.mineways.jobs.JobCenterActivity": {
+            "title": "任务中心",
+            "tutorial": "../local/about/job-center.html"
+          },
+          "com.mineways.InboxActivity": {
+            "title": "消息中心",
+            "tutorial": "../local/about/inbox.html"
+          },
+          "com.mineways.storage.StorageCenterActivity": {
+            "title": "存储中心",
+            "tutorial": "../local/about/storage-center.html"
+          },
+          "com.mineways.ui.skin.SkinActivity": {
+            "title": "界面与主题",
+            "tutorial": "../advanced/ui-theme.html"
+          },
+          "com.mineways.plugin.PluginCenterActivity": {
+            "title": "插件中心",
+            "tutorial": "../plugin/overview.html"
+          },
+          "com.mineways.plugin.PluginHostActivity": {
+            "title": "插件中心",
+            "tutorial": "../plugin/overview.html"
+          },
+          "com.mineways.FourDGenActivity": {
+            "title": "真实世界生成",
+            "tutorial": "../local/world/real-world.html"
+          },
+          "com.mineways.PanoActivity": {
+            "title": "3D 预览",
+            "tutorial": "../local/model/3d-preview.html"
+          },
+          "com.mineways.StoryWallActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "com.mineways.ShareActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "com.mineways.ReportActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "com.mineways.WebToolActivity": {
+            "title": "在线工具",
+            "tutorial": "../online/index.html"
+          },
+          "com.mineways.OpenWithActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "com.mineways.SocialRedirectActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "com.mineways.SocialWebActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "com.mineways.OAuthWebActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "com.mineways.CloudGateActivity": {
+            "title": "工具箱首页",
+            "tutorial": "what-is.html"
+          },
+          "com.mineways.UpdateGateActivity": {
+            "title": "安装与更新",
+            "tutorial": "install.html"
+          },
+          "com.mineways.magicloader.GameBootActivity": {
+            "title": "基岩版启动器",
+            "tutorial": "../local/system/magicloader.html"
+          },
+          "com.mineimator.app.MainActivity": {
+            "title": "Mine-imator 动画",
+            "tutorial": "../local/model/mineimator.html"
+          }
+        },
+        "transparent": true,
+        "timeout": 8000
+      }
+    ]
+  }
+}

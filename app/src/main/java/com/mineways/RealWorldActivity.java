@@ -54,8 +54,8 @@ public class RealWorldActivity extends Activity {
     private static final int BG = 0xFF15171A;
     private static final int CARD = 0xFF1E2126;
     private static final int FIELD = 0xFF262A31;
-    private static final int TEXT = 0xFFECECEC;
-    private static final int DIM = 0xFF9AA0A6;
+    private int TEXT = 0xFFECECEC;
+    private int DIM = 0xFF9AA0A6;
     private static final int ACCENT = 0xFFD9603A;
 
     /** 免费 Overpass 镜像（实测可达的排前面）。 */
@@ -77,6 +77,8 @@ public class RealWorldActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         setContentView(buildUi());
     }
 

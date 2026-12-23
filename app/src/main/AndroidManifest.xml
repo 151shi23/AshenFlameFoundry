@@ -14,8 +14,6 @@
         android:required="false" />
     <!-- Blockbench 在线网页版加载需要网络 -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- 插件定时任务：开机后重排程 -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 「开源商店」下载开源应用 APK 后直接调起系统安装器（仍需用户在系统里允许安装未知应用） -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 动捕实时采集（MediaPipe Pose） -->
@@ -130,20 +128,27 @@
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
-        <!-- 启动闸门（唯一入口）：云控走**本仓库 AshenFlameFoundry 的 Release 正文**，
-             按关键词规则（强更/更新/日志/最低/停止/安卓/忽略/离线/倒计时/标题/说明/按钮/链接…）决定强更 / 提示 / 放行 -->
+        <!-- 工具箱主界面（启动入口）：先进主界面，再在后台静默检查更新 -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MinewaysMobile.Toolbox"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|uiMode" />
+
+        <!-- 更新详情页：后台检出新版本后，由主界面顶栏蓝色「更新」按钮拉起 -->
         <activity
             android:name=".UpdateGateActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode" />
 
-        <!-- 桌面图标：闸门本身不挂 LAUNCHER，改由两个别名提供，运行时二选一。
+        <!-- 桌面图标：主界面本身不挂 LAUNCHER，改由两个别名提供，运行时二选一。
              常规图标 / 2027 新年图标（12-31 00:00 ~ 01-07 自动换，见 IconSwitch）。
-             两个都指向 .UpdateGateActivity，所以换了图标点进去还是同一个入口。 -->
+             两个都指向 .MainActivity，启动直接进工具箱主界面，不再在启动页卡更新检查。 -->
         <activity-alias
             android:name=".IconDefault"
-            android:targetActivity=".UpdateGateActivity"
+            android:targetActivity=".MainActivity"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -157,7 +162,7 @@
 
         <activity-alias
             android:name=".IconNewYear"
-            android:targetActivity=".UpdateGateActivity"
+            android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_2027"
@@ -355,21 +360,6 @@
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
 
-        <!-- 本地播放器：KGM/KGMA/VPR 与普通音频统一播，无损、不落盘。
-             不导出 —— 外部文件统一走 OpenWithActivity 的 VIEW 入口，避免多个 exported 页抢路由。 -->
-        <activity
-            android:name=".music.LocalPlayerActivity"
-            android:exported="false"
-            android:theme="@style/Theme.MinewaysMobile"
-            android:configChanges="orientation|screenSize|uiMode|keyboardHidden"
-            android:windowSoftInputMode="adjustResize" />
-
-        <!-- 本地播放器的后台播放服务：前台通知 + MediaSession（耳机线控 / 蓝牙按键）。 -->
-        <service
-            android:name=".music.LocalPlayerService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
-
         <service
             android:name=".music.MusicService"
             android:exported="false"
@@ -435,14 +425,6 @@
             android:screenOrientation="sensorLandscape"
             android:theme="@style/Theme.MinewaysMobile.WebTool"
             android:configChanges="orientation|screenSize|uiMode|keyboard|keyboardHidden" />
-
-        <!-- 工具箱主界面：底部导航 全部 / 免费功能 / 付费功能 / 限制功能 / 关于（纯 UI 外壳） -->
-        <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:theme="@style/Theme.MinewaysMobile.Toolbox"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|uiMode" />
 
         <!-- 一级页面个性化：主题令牌编辑，保存后回首页 onResume 重建一次 -->
         <activity
@@ -871,11 +853,48 @@
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
 
+        <!-- 通用插件协议路由（软件适配插件基础设施）：aff://<插件id>/<action>?参数
+             宿主只按插件 id 路由、按清单声明校验，判定逻辑全在插件 JS，不再为单个插件改原生。 -->
+        <activity
+            android:name="com.mineways.plugin.PluginLinkActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|uiMode|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aff" />
+            </intent-filter>
+            <!-- 兼容旧探测插件 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="affprobe" />
+            </intent-filter>
+        </activity>
+
+        <!-- 旧版探测页（保留兼容，新插件统一走 PluginLinkActivity） -->
+        <activity
+            android:name="com.mineways.plugin.PluginProbeActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
+
         <!-- 插件中心：导入 zip、启停、卸载、云端下架记录；入口由 LocalFeatures plugin_center 声明、云控 plugin_center_on 控制 -->
         <activity
             android:name="com.mineways.plugin.PluginCenterActivity"
             android:exported="false"
             android:label="插件中心"
+            android:theme="@style/Theme.MinewaysMobile"
+            android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
+
+        <!-- 插件设置页：由插件中心点插件卡片进入；渲染该插件声明的 contributes.settings 设置项 -->
+        <activity
+            android:name="com.mineways.plugin.PluginSettingsActivity"
+            android:exported="false"
+            android:label="插件设置"
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
 

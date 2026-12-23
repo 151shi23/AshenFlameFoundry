@@ -160,10 +160,17 @@ public class UpdateGateActivity extends Activity {
 
     // ---------------------------------------------------------------- 状态
 
+    public static final String EXTRA_MANUAL = "manual_update";
+
+    /** 后台静默检查缓存的最近一次更新结论，点顶栏「更新」时秒开，不必再等网络。 */
+    private static volatile Decision sBgDecision;
+    private static volatile boolean sBgChecking;
+
     private SharedPreferences prefs;
     private String currentVersion;
     private int currentApi;
     private int currentMajor;
+    private boolean manualMode;
 
     private Policy cachedPolicy;      // 上次成功拉取时的策略（离线用）
     private long cacheAt;             // 上次成功拉取时间
@@ -213,21 +220,304 @@ public class UpdateGateActivity extends Activity {
             com.mineways.newyear.IconSwitch.apply(this);
             com.mineways.newyear.IconSwitch.ensureAlarm(this);
         } catch (Throwable ignored) {}
+        manualMode = getIntent() != null && getIntent().getBooleanExtra(EXTRA_MANUAL, false);
         prefs = getSharedPreferences(CACHE_PREFS, MODE_PRIVATE);
         currentVersion = versionName();
         currentApi = Build.VERSION.SDK_INT;
         currentMajor = androidMajorOf(currentApi, Build.VERSION.RELEASE);
-        // 先归零：这次没算完就退出，也别把上一次的旧状态留给公告 / 功能目录
-        UpdateState.save(this, "none", "");
         loadCache();
         buildUi();
-        check(0);
+        Decision cached = manualMode ? sBgDecision : null;
+        if (cached != null && cached.target != null) {
+            decision = cached;
+            render(decision);
+        } else {
+            // 先归零：这次没算完就退出，也别把上一次的旧状态留给公告 / 功能目录
+            UpdateState.save(this, "none", "");
+            check(0);
+        }
+    }
+
+    /** 从主界面顶栏「更新」按钮拉起原版更新页（保留全部提示、日志与下载逻辑）。 */
+    public static void openManual(Context ctx) {
+        if (ctx == null) {
+            return;
+        }
+        Intent i = new Intent(ctx, UpdateGateActivity.class);
+        i.putExtra(EXTRA_MANUAL, true);
+        if (!(ctx instanceof Activity)) {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+        ctx.startActivity(i);
+    }
+
+    /**
+     * 后台静默检查更新：在主界面启动后异步拉取策略，绝不阻塞启动；
+     * 发现可用更新后更新 {@link com.mineways.ui.MwUpdateBus}，由顶栏显示蓝色「更新」按钮。
+     */
+    public static void checkInBackground(Context ctx) {
+        if (ctx == null || sBgChecking) {
+            return;
+        }
+        final Context app = ctx.getApplicationContext();
+        sBgChecking = true;
+        new Thread(() -> {
+            try {
+                SharedPreferences sp = app.getSharedPreferences(CACHE_PREFS, MODE_PRIVATE);
+                String curVer = versionNameOf(app);
+                int curApi = Build.VERSION.SDK_INT;
+                int curMajor = androidMajorOf(curApi, Build.VERSION.RELEASE);
+
+                Policy cachedPol = null;
+                long cachedAt = sp.getLong(KEY_CACHE_AT, 0L);
+                String cachedJson = sp.getString(KEY_CACHE_JSON, null);
+                int bgTimeoutMs = 8000;
+                if (cachedJson != null) {
+                    try {
+                        JSONArray arr = new JSONArray(cachedJson);
+                        if (arr.length() > 0) {
+                            cachedPol = parsePolicy(newestRel(arr), 0, 0);
+                            cachedPol.rawReleases = cachedJson;
+                            if (cachedPol.timeout > 0) {
+                                bgTimeoutMs = Math.min(cachedPol.timeout, 10) * 1000;
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+
+                CloudSwitches cs = readCloudSwitchesStatic();
+                Map<String, String> vars = buildCondVarsStatic(app);
+                int bucket = bucketOf(app, vars);
+
+                String json = fetchPolicyStatic(cachedPol, bgTimeoutMs);
+                boolean empty = (json == null) || json.trim().isEmpty() || "[]".equals(json.trim());
+                Decision d = null;
+                if (!empty) {
+                    try {
+                        sp.edit().putString(KEY_CACHE_JSON, json)
+                                .putLong(KEY_CACHE_AT, System.currentTimeMillis()).apply();
+                    } catch (Throwable ignored) {
+                    }
+                    List<Rel> rels = parseReleases(json);
+                    d = decide(rels, curVer, curApi, curMajor, bucket, vars);
+                    applyCloudStatic(app, cs, curVer, d);
+                } else if (cachedPol != null) {
+                    long ageDays = cachedAt <= 0 ? Long.MAX_VALUE : (System.currentTimeMillis() - cachedAt) / 86400000L;
+                    int allowed = cachedPol.cacheDays > 0 ? cachedPol.cacheDays : DEFAULT_CACHE_DAYS;
+                    if (ageDays <= allowed) {
+                        List<Rel> rels = parseReleases(cachedPol.rawReleases);
+                        d = decide(rels, curVer, curApi, curMajor, bucket, vars);
+                        d.offline = true;
+                        d.cachedAt = cachedAt;
+                        applyCloudStatic(app, cs, curVer, d);
+                    }
+                }
+                publishUpdateState(d);
+            } catch (Throwable ignored) {
+            } finally {
+                sBgChecking = false;
+            }
+        }, "update-bg-check").start();
+    }
+
+    private static void publishUpdateState(Decision d) {
+        final boolean has = (d != null && d.target != null);
+        final String tag = has && d.target.tag != null ? d.target.tag : "";
+        sBgDecision = has ? d : null;
+        try {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                com.mineways.ui.MwUpdateBus.available.setValue(has);
+                com.mineways.ui.MwUpdateBus.targetTag.setValue(tag);
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static String versionNameOf(Context ctx) {
+        try {
+            return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
+        } catch (Throwable t) {
+            return "0";
+        }
+    }
+
+    private static final class CloudSwitches {
+        boolean off;
+        boolean forceOff;
+        boolean quiet;
+        String block = "";
+        String hold = "";
+        String holdTo = "";
+        String holdUrl = "";
+        String holdNotice = "";
+    }
+
+    private static CloudSwitches readCloudSwitchesStatic() {
+        CloudSwitches cs = new CloudSwitches();
+        try {
+            com.mineways.cloud.FeatureGate g = com.mineways.cloud.CloudCatalog.gate();
+            cs.off = com.mineways.cloud.CloudFlags.bool(g, "update_off", false);
+            cs.forceOff = com.mineways.cloud.CloudFlags.bool(g, "update_force_off", false);
+            cs.quiet = com.mineways.cloud.CloudFlags.bool(g, "update_quiet", false);
+            cs.block = com.mineways.cloud.CloudFlags.str(g, "update_block", "");
+            cs.hold = com.mineways.cloud.CloudFlags.str(g, "update_hold", "");
+            cs.holdTo = com.mineways.cloud.CloudFlags.str(g, "update_hold_to", "");
+            cs.holdUrl = com.mineways.cloud.CloudFlags.str(g, "update_hold_url", "");
+            cs.holdNotice = com.mineways.cloud.CloudFlags.str(g, "update_hold_notice", "");
+        } catch (Throwable ignored) {
+        }
+        return cs;
+    }
+
+    private static Map<String, String> buildCondVarsStatic(Context ctx) {
+        try {
+            Map<String, String> v = new HashMap<>(AnnouncementCenter.vars(ctx));
+            v.putAll(com.mineways.cloud.CloudCatalog.gate().condVars(v));
+            return v;
+        } catch (Throwable t) {
+            return Collections.emptyMap();
+        }
+    }
+
+    private static int bucketOf(Context ctx, Map<String, String> vars) {
+        try {
+            String r = vars == null ? null : vars.get("roll");
+            if (r != null) {
+                int b = Integer.parseInt(r.trim());
+                if (b >= 0 && b <= 99) {
+                    return b;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return rolloutBucket(ctx);
+    }
+
+    private static void applyCloudStatic(Context ctx, CloudSwitches cs, String curVer, Decision d) {
+        if (d == null) {
+            return;
+        }
+        if (cs.off) {
+            d.forced = false;
+            d.target = null;
+            d.rule = joinRule(d.rule, "云控 update_off");
+            UpdateState.save(ctx, UpdateState.OFF, "");
+            return;
+        }
+        String cur = normVer(curVer);
+        boolean held = false;
+        if (cur.length() > 0) {
+            for (String s : splitList(cs.hold)) {
+                if (normVer(s).equals(cur)) {
+                    held = true;
+                    break;
+                }
+            }
+        }
+        if (held) {
+            Rel to = new Rel();
+            String t = cs.holdTo == null ? "" : cs.holdTo.trim();
+            to.tag = t.length() == 0 ? "旧版本" : t;
+            to.ver = code(t);
+            to.page = (cs.holdUrl == null || cs.holdUrl.length() == 0) ? PAGE : cs.holdUrl.trim();
+            d.forced = true;
+            d.target = to;
+            d.title = "该版本已停止使用";
+            String notice = cs.holdNotice == null ? "" : cs.holdNotice.trim();
+            d.desc = notice.length() == 0
+                    ? "当前版本存在问题，已暂停使用。请下载上一版本覆盖安装，数据不会丢失。"
+                    : notice;
+            d.button = "前往下载";
+            d.urgent = true;
+            d.countdown = 0;
+            d.link = to.page;
+            d.backupLink = null;
+            d.code = null;
+            d.rule = joinRule(d.rule, "云控 update_hold " + curVer);
+            UpdateState.save(ctx, UpdateState.HOLD, to.tag);
+            return;
+        }
+        if (d.target != null) {
+            int tv = d.target.ver > 0 ? d.target.ver : code(d.target.tag);
+            if (tv > 0) {
+                for (String s : splitList(cs.block)) {
+                    if (code(s) == tv) {
+                        d.rule = joinRule(d.rule, "云控 update_block " + d.target.tag);
+                        d.forced = false;
+                        d.target = null;
+                        break;
+                    }
+                }
+            }
+        }
+        if (cs.quiet) {
+            UpdateState.save(ctx, UpdateState.QUIET, d.target == null ? "" : d.target.tag);
+            d.forced = false;
+            d.target = null;
+            return;
+        }
+        if (cs.forceOff && d.forced) {
+            d.forced = false;
+            d.rule = joinRule(d.rule, "云控 update_force_off");
+        }
+        UpdateState.save(ctx,
+                d.forced ? UpdateState.FORCE
+                        : (d.target != null ? UpdateState.NOTIFY : UpdateState.NONE),
+                d.target == null ? "" : d.target.tag);
+    }
+
+    private static String fetchPolicyStatic(Policy cachedPol, int timeoutMs) {
+        List<String> urls = new ArrayList<>();
+        urls.add(API);
+        if (cachedPol != null && cachedPol.mirrors != null) {
+            urls.addAll(cachedPol.mirrors);
+        }
+        for (String f : FALLBACK_SOURCES) {
+            if (!urls.contains(f)) {
+                urls.add(f);
+            }
+        }
+        for (String u : urls) {
+            try {
+                String body = httpGetStatic(u, timeoutMs);
+                String normal = normalize(body);
+                if (normal != null && !normal.trim().isEmpty() && !"[]".equals(normal.trim())) {
+                    return normal;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static String httpGetStatic(String url, int timeoutMs) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(timeoutMs);
+        conn.setReadTimeout(timeoutMs);
+        conn.setRequestProperty("Accept", "application/vnd.github+json, application/json");
+        conn.setRequestProperty("User-Agent", "MinewaysMobile-UpdateGate");
+        int code = conn.getResponseCode();
+        if (code != 200) {
+            conn.disconnect();
+            throw new Exception("HTTP " + code);
+        }
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+        } finally {
+            conn.disconnect();
+        }
+        return sb.toString();
     }
 
     @Override
     public void onBackPressed() {
-        // 强制更新时禁止返回键绕过；非强制时等同于"继续使用"
-        if (decision != null && decision.forced) {
+        // 强制更新时禁止返回键绕过；从主界面手动点「更新」进入时允许返回主界面
+        if (!manualMode && decision != null && decision.forced) {
             return;
         }
         pass();
@@ -441,7 +731,9 @@ public class UpdateGateActivity extends Activity {
         if (watchdog != null) {
             watchdog.removeCallbacksAndMessages(null);
         }
-        startActivity(new Intent(this, MainActivity.class));
+        if (!manualMode) {
+            startActivity(new Intent(this, MainActivity.class));
+        }
         finish();
     }
 
@@ -729,6 +1021,7 @@ public class UpdateGateActivity extends Activity {
         List<Rel> rels = parseReleases(json);
         decision = decide(rels, currentVersion, currentApi, currentMajor, bucketNow(), condVars);
         applyCloud(decision);
+        publishUpdateState(decision);
         render(decision);
     }
 
@@ -746,6 +1039,7 @@ public class UpdateGateActivity extends Activity {
             decision.offline = true;
             decision.cachedAt = cacheAt;
             applyCloud(decision);
+            publishUpdateState(decision);
             render(decision);
             return;
         }
@@ -951,13 +1245,17 @@ public class UpdateGateActivity extends Activity {
             out.append(line).append("\n");
             int end = out.length();
             // 链接 [文字](url)
+            int delta = 0;
             Matcher m = Pattern.compile("\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)").matcher(out.subSequence(start, end).toString());
             while (m.find()) {
-                int s = start + m.start();
-                int e = start + m.end();
-                out.replace(s, e, m.group(1));
-                out.setSpan(new URLSpan(m.group(2)), s, s + m.group(1).length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                end = out.length();
+                int s = start + m.start() - delta;
+                int e = start + m.end() - delta;
+                String label = m.group(1);
+                if (s >= start && e <= out.length() && s <= e) {
+                    out.replace(s, e, label);
+                    out.setSpan(new URLSpan(m.group(2)), s, s + label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    delta += (e - s) - label.length();
+                }
             }
             // 行内链接（裸 URL）
             Matcher u = RE_ANY_LINK.matcher(out.subSequence(start, out.length()).toString());
@@ -969,20 +1267,30 @@ public class UpdateGateActivity extends Activity {
                 }
             }
             // 粗体 **x**
+            delta = 0;
             Matcher b = Pattern.compile("\\*\\*([^*]+)\\*\\*").matcher(out.subSequence(start, out.length()).toString());
             while (b.find()) {
-                int s = start + b.start();
-                int e = start + b.end();
-                out.replace(s, e, b.group(1));
-                out.setSpan(new StyleSpan(Typeface.BOLD), s, s + b.group(1).length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                int s = start + b.start() - delta;
+                int e = start + b.end() - delta;
+                String inner = b.group(1);
+                if (s >= start && e <= out.length() && s <= e) {
+                    out.replace(s, e, inner);
+                    out.setSpan(new StyleSpan(Typeface.BOLD), s, s + inner.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    delta += (e - s) - inner.length();
+                }
             }
             // 行内代码 `x`
+            delta = 0;
             Matcher c = Pattern.compile("`([^`]+)`").matcher(out.subSequence(start, out.length()).toString());
             while (c.find()) {
-                int s = start + c.start();
-                int e = start + c.end();
-                out.replace(s, e, c.group(1));
-                out.setSpan(new TypefaceSpan("monospace"), s, s + c.group(1).length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                int s = start + c.start() - delta;
+                int e = start + c.end() - delta;
+                String inner = c.group(1);
+                if (s >= start && e <= out.length() && s <= e) {
+                    out.replace(s, e, inner);
+                    out.setSpan(new TypefaceSpan("monospace"), s, s + inner.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    delta += (e - s) - inner.length();
+                }
             }
             if (raw.trim().startsWith("#")) {
                 out.setSpan(new RelativeSizeSpan(1.18f), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

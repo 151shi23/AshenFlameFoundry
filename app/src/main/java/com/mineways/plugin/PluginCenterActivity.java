@@ -62,7 +62,8 @@ public class PluginCenterActivity extends Activity {
         root.addView(MwViews.header(this, "扩展", "插件中心", null));
 
         TextView desc = MwViews.body(this,
-                "导入第三方 zip 包，给工具箱加网页功能、站点合集、主题与内容包。插件由你自行选择安装，请只装可信来源的包。",
+                "导入第三方 zip 包，给工具箱加网页功能、站点合集、主题与内容包。插件由你自行选择安装，请只装可信来源的包。"
+                        + "\n插件可声明页面接管（contributes.pages）、声明式组件（contributes.slots）与安装/崩溃/权限钩子；停用或卸载后立即回落原生界面。",
                 MwViews.TEXT_2, 12.5f);
         desc.setPadding(MwViews.dp(this, 16), 0, MwViews.dp(this, 16), MwViews.dp(this, 8));
         root.addView(desc);
@@ -157,6 +158,8 @@ public class PluginCenterActivity extends Activity {
                 public void onClick(View v) {
                     if (active) {
                         PluginThemes.select(PluginCenterActivity.this, null);
+                        // 取消主题包：同时撤掉它的节庆覆盖，并把界面刷新一遍（首页 onResume 会重建）
+                        PluginThemes.applyFestival(PluginCenterActivity.this, null);
                         refresh();
                         return;
                     }
@@ -170,6 +173,8 @@ public class PluginCenterActivity extends Activity {
                                 public void run() {
                                     if (isFinishing()) return;
                                     PluginThemes.select(PluginCenterActivity.this, th);
+                                    // 主题包自带 festival：一并接管节庆配色/强度
+                                    PluginThemes.applyFestival(PluginCenterActivity.this, th);
                                     refresh();
                                 }
                             });
@@ -182,14 +187,29 @@ public class PluginCenterActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             rlp.bottomMargin = MwViews.dp(this, 8);
             themeBox.addView(row, rlp);
+            // 主题包自带新春节庆覆盖（"festival": {…}）时给一行提示：选它 = 同时接管节日配色
+            org.json.JSONObject fest = PluginThemes.readFestival(this, th);
+            if (fest != null) {
+                TextView f = MwViews.body(this, "  含新春节庆覆盖："
+                        + (fest.has("style") ? fest.optString("style") : "crimson")
+                        + (fest.has("intensity") ? " · 强度 " + fest.optInt("intensity", 100) : "")
+                        + "（选中后生效，取消即恢复）", MwViews.TEXT_3, 11f);
+                LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                flp.bottomMargin = MwViews.dp(this, 10);
+                themeBox.addView(f, flp);
+            }
         }
     }
 
     private void refresh() {
         PluginManager mgr = PluginManager.get(this);
         List<PluginPackage> all = mgr.all();
+        int ovCount = 0;
+        try { ovCount = com.mineways.plugin.PluginPages.rules(this).size(); } catch (Throwable ignored) {}
         statusLine.setText("已安装 " + all.size() + " / " + PluginManager.MAX_PLUGINS
-                + " 个插件" + (PluginManager.systemOn() ? "" : " · 插件系统已被云端关闭"));
+                + " 个插件" + (ovCount > 0 ? " · 页面接管 " + ovCount + " 条" : "")
+                + (PluginManager.systemOn() ? "" : " · 插件系统已被云端关闭"));
         listBox.removeAllViews();
         refreshThemes();
         if (all.isEmpty()) {
@@ -215,10 +235,26 @@ public class PluginCenterActivity extends Activity {
         }
     }
 
+    /** 进入插件设置页（设置项由插件自己声明，见 PluginSettingsActivity）。 */
+    private void openSettings(PluginPackage p) {
+        try {
+            startActivity(PluginSettingsActivity.intent(this, p.id));
+        } catch (Throwable t) {
+            FeedbackKit.toast(this, "打不开插件设置：" + t.getMessage());
+        }
+    }
+
     private View pluginCard(final PluginPackage p) {
         PluginManager mgr = PluginManager.get(this);
         LinearLayout card = MwViews.card(this, 6);
         card.setPadding(MwViews.dp(this, 16), MwViews.dp(this, 14), MwViews.dp(this, 16), MwViews.dp(this, 14));
+        // 整张卡片可点：进入该插件的设置页（设置项由插件自己声明）
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openSettings(p);
+            }
+        });
 
         String title = p.name + "  v" + p.version;
         TextView tvTitle = MwViews.body(this, title, MwViews.TEXT, 15f);
@@ -239,6 +275,13 @@ public class PluginCenterActivity extends Activity {
         } else {
             sub.append("\n状态：已启用");
         }
+        int setCount = 0;
+        try { setCount = PluginSettings.itemsFor(this, p.id).size(); } catch (Throwable ignored) {}
+        if (setCount > 0) {
+            sub.append("\n自定义设置：").append(setCount).append(" 项（点卡片进入设置）");
+        } else {
+            sub.append("\n自定义设置：暂无（点卡片查看）");
+        }
         TextView tvSub = MwViews.body(this, sub.toString(), MwViews.TEXT_2, 12.5f);
         tvSub.setPadding(0, MwViews.dp(this, 6), 0, MwViews.dp(this, 8));
         card.addView(tvSub);
@@ -246,6 +289,13 @@ public class PluginCenterActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         final boolean on = p.enabled && !p.autoDisabled;
+        TextView settingsBtn = MwViews.pillButton(this, "设置", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openSettings(p);
+            }
+        });
+        row.addView(settingsBtn);
         TextView toggle = MwViews.pillButton(this, on ? "停用" : "启用", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -253,8 +303,12 @@ public class PluginCenterActivity extends Activity {
                 refresh();
             }
         });
-        row.addView(toggle);
-        TextView del = MwViews.pillButton(this, "卸载", false, new View.OnClickListener() {
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.leftMargin = MwViews.dp(this, 10);
+        row.addView(toggle, tlp);
+        TextView del = MwViews.pillButton(this, p.builtin ? "内置" : "卸载", false,
+                p.builtin ? null : new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 FeedbackKit.confirm(PluginCenterActivity.this, "卸载插件",

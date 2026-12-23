@@ -6,6 +6,8 @@ import android.graphics.RectF
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -101,6 +104,8 @@ fun GlassBottomBar(
     titles: List<String>,
     iconRes: List<Int>,
     selectedIndex: Int,
+    /** 插件/主题包用 SVG / 图片覆盖后的图标位图；与 iconRes 等长，null 表示用 iconRes。 */
+    iconBitmap: List<android.graphics.Bitmap?> = emptyList(),
     backdrop: Backdrop,
     accentColor: Color,
     dimColor: Color,
@@ -125,6 +130,13 @@ fun GlassBottomBar(
      * 掺比固定 18% —— 再高就不是"色调"而是"染色"，会和背景照片打架。
      */
     tintColor: Color = Color.Transparent,
+    /**
+     * 扁平全宽底栏（主题 nav.bar style=flat）：整条贴底、纯色底 + 顶部发丝线，
+     * 不画玻璃胶囊与滑块。给 WeUI / 微信这类「白底 tabbar」主题用，与插件页无缝衔接。
+     */
+    flat: Boolean = false,
+    flatBg: Color = Color.White,
+    flatHairline: Boolean = true,
 ) {
     val tabsCount = titles.size
     if (tabsCount == 0 || iconRes.size != tabsCount) {
@@ -150,6 +162,53 @@ fun GlassBottomBar(
     val animationScope = rememberCoroutineScope()
     val currentOnSelect by rememberUpdatedState(onSelect)
     var tabWidth by remember { mutableFloatStateOf(0f) }
+
+    // 扁平全宽底栏：整条贴底、纯色底 + 顶部发丝线，不画玻璃胶囊 / 滑块 / 拖拽。
+    if (flat) {
+        Box(modifier.fillMaxWidth().background(flatBg)) {
+            Row(
+                Modifier.fillMaxWidth().height(barHeight),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                titles.forEachIndexed { index, title ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { currentOnSelect(index) }
+                    ) {
+                        TabItem(
+                            title = title,
+                            iconRes = iconRes[index],
+                            iconBitmap = if (index < iconBitmap.size) iconBitmap[index] else null,
+                            selected = index == selectedIndex,
+                            accentColor = accentColor,
+                            dimColor = effectiveDim,
+                            labelMode = labelMode,
+                            iconSize = iconSize,
+                            labelSize = labelSize
+                        )
+                    }
+                }
+            }
+            if (flatHairline) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(
+                            if (isDark) Color.White.copy(alpha = 0.08f)
+                            else Color.Black.copy(alpha = 0.08f)
+                        )
+                )
+            }
+        }
+        return
+    }
 
     // ② 背板玻璃、③ 滑块玻璃分别采样：屏幕内容 + 栏自身的图标文字层
     val tabsBackdrop = rememberLayerBackdrop()
@@ -218,6 +277,7 @@ fun GlassBottomBar(
                 TabItem(
                     title = title,
                     iconRes = iconRes[index],
+                    iconBitmap = if (index < iconBitmap.size) iconBitmap[index] else null,
                     selected = index == selectedIndex,
                     accentColor = accentColor,
                     dimColor = effectiveDim,
@@ -431,6 +491,7 @@ fun GlassBottomBar(
 private fun TabItem(
     title: String,
     iconRes: Int,
+    iconBitmap: android.graphics.Bitmap? = null,
     selected: Boolean,
     accentColor: Color,
     dimColor: Color,
@@ -445,12 +506,21 @@ private fun TabItem(
         verticalArrangement = Arrangement.Center
     ) {
         if (labelMode != 2) {
-            Image(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(color),
-                modifier = Modifier.size(iconSize)
-            )
+            if (iconBitmap != null && !iconBitmap.isRecycled) {
+                Image(
+                    bitmap = iconBitmap.asImageBitmap(),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(color),
+                    modifier = Modifier.size(iconSize)
+                )
+            } else {
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(color),
+                    modifier = Modifier.size(iconSize)
+                )
+            }
             if (labelMode != 1) {
                 Spacer(Modifier.height(4.dp))
             }

@@ -38,6 +38,14 @@ object MwSharedView {
     private val HOME_BG: Int = 0xFF05070C.toInt()
 
     private var sourceView: View? = null
+    /**
+     * 首页所有卡片共用的一枚转场代理 View（挂在 DecorView 上，平时 alpha=0）。
+     *
+     * <p>以前每行/每格/故事横幅各自用 AndroidView 挂一个 ImageView 代理：50 多个原生 View 常驻
+     * Compose 树里，滚动时每帧都要参与测量/布局与 onGloballyPositioned 回调，是首页滑动卡顿的主因。
+     * 现在列表里不再内嵌任何原生 View —— 点击时按坐标把这一枚代理挪到卡片位置即可，视觉不变。
+     */
+    private var proxyView: WeakReference<android.widget.ImageView>? = null
     @Volatile
     private var sourceActivity: WeakReference<Activity>? = null
     private var sourceGen = 0
@@ -206,6 +214,78 @@ object MwSharedView {
         }
     }
 
+    /**
+     * 点击瞬间把共用代理挪到卡片位置并设为本次共享源。
+     *
+     * <p>只摆位置 + 登记源，不做任何截图：真正的卡片截图由 [start] 里的 PixelCopy 异步抓，
+     * 点击路径上没有软件绘制整棵视图树的同步开销（以前 prepareBitmap 的 decor.draw 就是点击延迟的来源）。
+     *
+     * @param windowRect 卡片在窗口坐标系里的矩形（LayoutCoordinates.positionInWindow + size）
+     * @return true 表示代理已就位
+     */
+    @JvmStatic
+    fun armSource(act: Activity, windowRect: Rect): Boolean {
+        if (act.isFinishing || act.isDestroyed) {
+            return false
+        }
+        return try {
+            val decor = act.window?.decorView as? android.view.ViewGroup ?: return false
+            val loc = IntArray(2)
+            decor.getLocationInWindow(loc)
+            val w = windowRect.width().coerceAtLeast(1)
+            val h = windowRect.height().coerceAtLeast(1)
+            var iv = proxyView?.get()
+            if (iv == null || iv.parent !== decor) {
+                try {
+                    (iv?.parent as? android.view.ViewGroup)?.removeView(iv)
+                } catch (t: Throwable) {
+                }
+                iv = android.widget.ImageView(act).apply {
+                    scaleType = android.widget.ImageView.ScaleType.FIT_XY
+                    alpha = 0f
+                    isClickable = false
+                    isFocusable = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    transitionName = TRANSITION_NAME
+                }
+                decor.addView(iv, android.widget.FrameLayout.LayoutParams(w, h))
+                proxyView = WeakReference(iv)
+            }
+            val left = windowRect.left - loc[0]
+            val top = windowRect.top - loc[1]
+            val lp = iv.layoutParams as? android.widget.FrameLayout.LayoutParams
+            if (lp != null) {
+                lp.width = w
+                lp.height = h
+                lp.leftMargin = left
+                lp.topMargin = top
+                iv.layoutParams = lp
+            }
+            // 关键：同步 measure/layout 到本次卡片的位置与尺寸，不等下一帧。
+            // 点击后同一帧里 start() 要读 view 的 width/height 与 getLocationInWindow：
+            // 新加进 DecorView 或刚改过 margins 的 View 此刻还是旧值/0，会被判成「不可用代理」，
+            // 掉进系统共享元素/缩放兜底（源 View 透明且 0 尺寸）→ 动画卡死、用户点了像没反应。
+            try {
+                iv.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                iv.layout(left, top, left + w, top + h)
+            } catch (t: Throwable) {
+            }
+            iv.x = 0f
+            iv.y = 0f
+            iv.alpha = 0f
+            iv.scaleX = 1f
+            iv.scaleY = 1f
+            iv.translationX = 0f
+            iv.translationY = 0f
+            setSourceView(iv, null)
+            true
+        } catch (t: Throwable) {
+            log("armSource 失败: " + t.javaClass.simpleName)
+            false
+        }
+    }
+
     /** 设备是否声明支持；顺便拿到协议版本。 */
     @JvmStatic
     fun protocolVersion(): Int {
@@ -289,26 +369,35 @@ object MwSharedView {
         // 0) 手动一镜到底：目标页用卡片截图自己放大/缩回，不依赖系统 ActivityOptions。
         //    截图必须走 PixelCopy：首页有 AGSL 液态玻璃，软件 Canvas 画不了 RuntimeShader，
         //    decor.draw(bitmap) 会直接抛异常 —— 这正是以前一直静默退化成「缩放展开」的根因。
-        if (usable) {
-            val loc = IntArray(2)
-            sv!!.getLocationInWindow(loc)
-            val r = Rect(loc[0], loc[1], loc[0] + sv.width, loc[1] + sv.height)
-            if (!r.isEmpty) {
-                log("start: 手动路径 rect=" + r)
-                if (hasVisibleSource(sv)) {
-                    launchManual(activity, intent, r)
-                    return true
-                }
-                if (captureAndLaunch(activity, intent, sv, r)) {
-                    return true
-                }
-                log("start: PixelCopy 无法发起，继续后备路径")
-            } else {
-                log("start: 卡片矩形为空，跳过手动路径")
-            }
-        } else {
+        //
+        // 以前这里失败后会继续落到「原生共享元素 / 金标 Kit / 缩放展开」三条备选：
+        // 源 View 是透明且可能 0 尺寸的代理，系统转场会一直等一张画不出来的源图/尺寸，
+        // 表现就是点了没反应或卡半秒黑屏。现在不走那些路径：拿不到截图就直接返回 false，
+        // 由调用方用普通 startActivity 打开 —— 宁可没转场，也绝不把「打开功能」弄没。
+        if (!usable) {
             log("start: 源 view 不可用 usable=" + usable)
+            resetSourceView()
+            return false
         }
+        val loc = IntArray(2)
+        sv!!.getLocationInWindow(loc)
+        val r = Rect(loc[0], loc[1], loc[0] + sv.width, loc[1] + sv.height)
+        if (r.isEmpty) {
+            log("start: 卡片矩形为空")
+            resetSourceView()
+            return false
+        }
+        log("start: 手动路径 rect=" + r)
+        if (hasVisibleSource(sv)) {
+            launchManual(activity, intent, r)
+            return true
+        }
+        if (captureAndLaunch(activity, intent, sv, r)) {
+            return true
+        }
+        log("start: PixelCopy 无法发起，退回普通跳转")
+        resetSourceView()
+        return false
 
         // 1) 原生共享元素：源=卡片截图代理，目标=目标页 content 根。
         //    B 站客户端走的就是这条（反编译里只有 makeSceneTransitionAnimation，没有金标 Kit）。
@@ -407,8 +496,32 @@ object MwSharedView {
         return try {
             val bmp = Bitmap.createBitmap(r.width(), r.height(), Bitmap.Config.ARGB_8888)
             log("pixelcopy request rect=" + r + " bmp=" + bmp.width + "x" + bmp.height)
+            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            val launched = booleanArrayOf(false)
+            // 兜底：PixelCopy 在个别 ROM / 窗口未就绪时可能迟迟不回调。超时就直接普通跳转，
+            // 绝不让一次点击因为转场截图石沉大海而毫无反应。
+            val fallback = Runnable {
+                if (!launched[0]) {
+                    launched[0] = true
+                    log("pixelcopy timeout -> normal start")
+                    armed = false
+                    resetSourceView()
+                    lastResult = "PixelCopy 超时"
+                    try {
+                        act.startActivity(intent)
+                        act.overridePendingTransition(0, 0)
+                    } catch (t: Throwable) {
+                    }
+                }
+            }
+            handler.postDelayed(fallback, 420L)
             android.view.PixelCopy.request(act.window, r, bmp, { result ->
                 log("pixelcopy result=" + result)
+                if (launched[0]) {
+                    return@request
+                }
+                launched[0] = true
+                handler.removeCallbacks(fallback)
                 if (result == android.view.PixelCopy.SUCCESS) {
                     setSourceView(sv, bmp)
                     launchManual(act, intent, r)
@@ -420,7 +533,7 @@ object MwSharedView {
                     act.startActivity(intent)
                     act.overridePendingTransition(0, 0)
                 }
-            }, android.os.Handler(android.os.Looper.getMainLooper()))
+            }, handler)
             true
         } catch (t: Throwable) {
             lastResult = "PixelCopy 异常 " + t.javaClass.simpleName
@@ -654,6 +767,15 @@ object MwSharedView {
         if (!iv.isAttachedToWindow) {
             return false
         }
+        // 缩略图位图可能已被回收（内存预警 / 新一次截图替换）：放弃反向动画直接 finish，
+        // 否则 ViewPropertyAnimator 起动画时会画到 recycled bitmap 直接崩。
+        val dr = iv.drawable
+        if (dr is android.graphics.drawable.BitmapDrawable) {
+            val bm = dr.bitmap
+            if (bm != null && bm.isRecycled) {
+                return false
+            }
+        }
         val host = iv.parent as? android.view.ViewGroup ?: return false
         val rect = android.graphics.Rect(pendingRect)
         if (rect.isEmpty || host.width == 0 || host.height == 0) {
@@ -757,11 +879,13 @@ object MwSharedView {
         val overlay = targetOverlay?.get()
         val root = targetRoot?.get()
         val src = sourceView
+        val proxy = proxyView?.get()
         targetOverlay = null
         targetRoot = null
         targetAct = null
         sourceView = null
         sourceActivity = null
+        proxyView = null
         // 视图操作必须回主线程：预警广播是在独立线程上收到的
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             try {
@@ -774,6 +898,10 @@ object MwSharedView {
             }
             try {
                 src?.let { resetSourceView(it) }
+            } catch (t: Throwable) {
+            }
+            try {
+                (proxy?.parent as? android.view.ViewGroup)?.removeView(proxy)
             } catch (t: Throwable) {
             }
         }

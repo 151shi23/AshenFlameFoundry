@@ -121,14 +121,74 @@ public final class MwViews {
         return onColor(S.accent);
     }
 
-    public static int bg(Context c) { return isDark(c) ? 0xFF07080D : BG_LIGHT; }
-    public static int surface(Context c) { return isDark(c) ? SURFACE : SURFACE_LIGHT; }
-    public static int surfaceHigh(Context c) { return isDark(c) ? SURFACE_HIGH : SURFACE_HIGH_LIGHT; }
-    public static int text(Context c) { return isDark(c) ? TEXT : TEXT_LIGHT; }
-    public static int text2(Context c) { return isDark(c) ? TEXT_2 : TEXT_2_LIGHT; }
-    public static int text3(Context c) { return isDark(c) ? TEXT_3 : TEXT_3_LIGHT; }
-    public static int hairline(Context c) { return isDark(c) ? HAIRLINE : HAIRLINE_LIGHT; }
-    public static int accent(Context c) { return isDark(c) ? ACCENT : ACCENT_LIGHT; }
+    /** 当前生效主题缓存（250ms TTL，避免每次取色都重读 SharedPreferences）。 */
+    private static volatile long thAt = 0L;
+    private static volatile com.mineways.ui.skin.MwTheme thCache = null;
+
+    private static com.mineways.ui.skin.MwTheme themeOf(Context c) {
+        if (c == null) return null;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (thCache != null && now - thAt < 250L) return thCache;
+        com.mineways.ui.skin.MwTheme t;
+        try {
+            t = com.mineways.ui.skin.MwSkin.load(c);
+        } catch (Throwable e) {
+            t = null;
+        }
+        thCache = t;
+        thAt = now;
+        return t;
+    }
+
+    public static int bg(Context c) {
+        boolean dark = isDark(c);
+        if (com.mineways.newyear.FestivalTheme.active()) {
+            return com.mineways.newyear.FestivalTheme.bg(dark);
+        }
+        com.mineways.ui.skin.MwTheme t = themeOf(c);
+        return t != null ? t.getBg() : (dark ? 0xFF07080D : BG_LIGHT);
+    }
+    public static int surface(Context c) {
+        com.mineways.ui.skin.MwTheme t = themeOf(c);
+        if (t != null) {
+            int s = t.getSurface();
+            return (s >>> 24) == 0 ? surfaceFallback(c) : s;
+        }
+        return surfaceFallback(c);
+    }
+    private static int surfaceFallback(Context c) { return isDark(c) ? SURFACE : SURFACE_LIGHT; }
+    public static int surfaceHigh(Context c) {
+        com.mineways.ui.skin.MwTheme t = themeOf(c);
+        if (t != null) {
+            int s = t.getSurface();
+            int a = s >>> 24;
+            if (a < 0x18) return Color.argb(0x22, Color.red(s), Color.green(s), Color.blue(s));
+            return s;
+        }
+        return isDark(c) ? SURFACE_HIGH : SURFACE_HIGH_LIGHT;
+    }
+    public static int text(Context c) {
+        com.mineways.ui.skin.MwTheme t = themeOf(c);
+        return t != null ? t.getTextPrimary() : (isDark(c) ? TEXT : TEXT_LIGHT);
+    }
+    public static int text2(Context c) {
+        com.mineways.ui.skin.MwTheme t = themeOf(c);
+        return t != null ? t.getTextSecondary() : (isDark(c) ? TEXT_2 : TEXT_2_LIGHT);
+    }
+    public static int text3(Context c) {
+        com.mineways.ui.skin.MwTheme t = themeOf(c);
+        return t != null ? t.getTextTertiary() : (isDark(c) ? TEXT_3 : TEXT_3_LIGHT);
+    }
+    public static int hairline(Context c) {
+        com.mineways.ui.skin.MwTheme t = themeOf(c);
+        return t != null ? t.getHairline() : (isDark(c) ? HAIRLINE : HAIRLINE_LIGHT);
+    }
+    public static int accent(Context c) { return style(c).accent; }
+    /** 主题强调色第二色（渐变用）。 */
+    public static int accent2(Context c) {
+        com.mineways.ui.skin.MwTheme t = themeOf(c);
+        return t != null ? t.getAccent2() : style(c).accent;
+    }
     public static int onAccent(Context c) {
         int acc = style(c).accent;
         return onColor(acc);
@@ -180,12 +240,13 @@ public final class MwViews {
         if (accentRaw != null && accentRaw.trim().length() > 0) {
             S.accent = parseColor(accentRaw, dark ? ACCENT : ACCENT_LIGHT);
         } else if (com.mineways.newyear.FestivalTheme.active()) {
-            S.accent = com.mineways.newyear.FestivalTheme.accent();
+            S.accent = com.mineways.newyear.FestivalTheme.accent(dark);
         } else {
             S.accent = com.mineways.ui.skin.MwSkin.accent(ctx);
         }
         MwFlow.setTint(com.mineways.newyear.FestivalTheme.flowTint());
-        S.radiusDp = com.mineways.cloud.CloudFlags.num(gate, "ui_radius", 16, 0, 32);
+        com.mineways.ui.skin.MwTheme th = themeOf(ctx);
+        S.radiusDp = com.mineways.cloud.CloudFlags.num(gate, "ui_radius", th != null ? th.getRadius() : 16, 0, 32);
         S.glass = com.mineways.GlassPolicy.glassOn(ctx,
                 com.mineways.cloud.CloudFlags.bool(gate, "ui_glass", true));
         S.motion = com.mineways.cloud.CloudFlags.bool(gate, "ui_motion", true)
@@ -600,8 +661,14 @@ public final class MwViews {
         gd.setCornerRadius(dp(c, fix(radiusDp)));
         if (gradient) {
             gd.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-            int to = st.dark ? GRAD_TO : GRAD_TO_LIGHT;
-            gd.setColors(new int[]{st.accent, blend(st.accent, to, 0.55f)});
+            if (com.mineways.newyear.FestivalTheme.active()) {
+                // 朱砂态：朱砂 → 鎏金（金只占末端，才能是"点缀"而不是红金渐变）
+                int gilt = com.mineways.newyear.FestivalTheme.gilt(st.dark);
+                gd.setColors(new int[]{st.accent, blend(st.accent, gilt, 0.38f)});
+            } else {
+                int to = st.dark ? GRAD_TO : GRAD_TO_LIGHT;
+                gd.setColors(new int[]{st.accent, blend(st.accent, to, 0.55f)});
+            }
         } else {
             gd.setColor(st.accent);
         }
@@ -692,7 +759,7 @@ public final class MwViews {
         return t;
     }
 
-    /** 把调用方传入的传统深色常量（TEXT / TEXT_2 / TEXT_3 / 语义色）映射到当前深浅色。 */
+    /** 把调用方传入的传统深色常量（TEXT / TEXT_2 / TEXT_3 / 泛白中性色 / 语义色）映射到当前深浅色。 */
     public static int resolveTextColor(Context c, int color) {
         if (isDark(c)) {
             return color;
@@ -708,6 +775,23 @@ public final class MwViews {
         }
         if (isSemantic(color)) {
             return adaptSemantic(c, color);
+        }
+        // 兜底：任意浅灰/半透明白等深色模式中性字色，在浅色模式下映射为对应层级深墨色
+        int a = color >>> 24;
+        if (a >= 0x30) {
+            int r = Color.red(color), g = Color.green(color), b = Color.blue(color);
+            int mx = Math.max(r, Math.max(g, b));
+            int mn = Math.min(r, Math.min(g, b));
+            int lum = (r * 299 + g * 587 + b * 114) / 1000;
+            if (mx - mn <= 38 && lum >= 165) {
+                if (a >= 0xD0) {
+                    return TEXT_LIGHT;
+                }
+                if (a >= 0x70) {
+                    return TEXT_2_LIGHT;
+                }
+                return TEXT_3_LIGHT;
+            }
         }
         return color;
     }
@@ -1053,6 +1137,9 @@ public final class MwViews {
                 View decor = w.getDecorView();
                 if (decor != null) {
                     MwDefaultFonts.applyTree(decor);
+                    if (!st.dark && decor instanceof ViewGroup) {
+                        adaptDialogTexts((ViewGroup) decor, c);
+                    }
                 }
             }
             if (d instanceof android.app.AlertDialog) {
@@ -1067,6 +1154,28 @@ public final class MwViews {
                 styleDialogBtn(ad.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL), st, false);
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static void adaptDialogTexts(ViewGroup group, Context c) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View v = group.getChildAt(i);
+            if (v instanceof Button) {
+                continue;
+            }
+            if (v instanceof TextView) {
+                TextView tv = (TextView) v;
+                if (solidFill(tv) == 0) {
+                    int cur = tv.getCurrentTextColor();
+                    int mapped = resolveTextColor(c, cur);
+                    if (mapped != cur) {
+                        tv.setTextColor(mapped);
+                    }
+                }
+            }
+            if (v instanceof ViewGroup) {
+                adaptDialogTexts((ViewGroup) v, c);
+            }
         }
     }
 

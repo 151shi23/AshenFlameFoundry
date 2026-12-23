@@ -72,7 +72,8 @@ import java.util.Locale;
 public class LandscapeEnhanceActivity extends AppCompatActivity {
 
     private static final int BG = 0xFF0F1013, PANEL = 0xFF15171A, PANEL2 = 0xFF1C1F24,
-            TEXT = 0xFFEDEDED, DIM = 0xFF8A9099, DIM2 = 0xFF5C6268, ACCENT = 0xFFD9603A;
+            DIM2 = 0xFF5C6268, ACCENT = 0xFFD9603A;
+    private int TEXT = 0xFFEDEDED, DIM = 0xFF8A9099;
 
     private static final String ALBUM = "风景增强";
 
@@ -156,6 +157,8 @@ public class LandscapeEnhanceActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        TEXT = com.mineways.ui.MwViews.text(this);
+        DIM = com.mineways.ui.MwViews.text2(this);
         setContentView(build());
         android.net.Uri open = com.mineways.open.OpenInbox.take(this);
         if (open != null) {

@@ -114,6 +114,13 @@ public final class PluginUi {
             if (!any) {
                 PluginOverlay.removeFrom(a);
             }
+            // 弹层（Dialog / PopupWindow）有独立 Window，不在 Activity 的 decorView 树里：
+            // 立刻扫一次 + 延迟扫一次（刚弹出的对话框可能还没 attach）
+            applyToAllDialogs(a);
+            try {
+                decor.postDelayed(() -> applyToAllDialogs(a), 300);
+            } catch (Throwable ignored) {
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -177,28 +184,16 @@ public final class PluginUi {
         if (c == null || original == null || original.isEmpty()) {
             return original;
         }
-        try {
-            if (!PluginManager.systemOn()) {
-                return original;
-            }
-            for (JSONObject r : rules(c)) {
-                JSONObject find = r.optJSONObject("find");
-                JSONObject set = r.optJSONObject("set");
-                if (find == null || set == null) {
-                    continue;
-                }
-                String from = find.optString("text", "");
-                if (from.isEmpty() || !original.equals(from)) {
-                    continue;
-                }
-                String to = set.optString("text", "");
-                if (!to.isEmpty()) {
-                    return to;
-                }
-            }
-        } catch (Throwable ignored) {
+        // 统一走 MwStrings：exact / contains / regex、scope.page、{0}/{n} 占位、冲突报告
+        return MwStrings.t(c, null, null, original);
+    }
+
+    /** 指定页面的文案覆盖（Compose 页 / View 页共用同一语义）。 */
+    public static String text(Context c, String page, String original) {
+        if (c == null || original == null || original.isEmpty()) {
+            return original;
         }
-        return original;
+        return MwStrings.t(c, page, null, original);
     }
 
     /** 取单个字符串属性（Compose 页用）。 */
@@ -243,6 +238,11 @@ public final class PluginUi {
             if (!PluginManager.systemOn()) {
                 return null;
             }
+            // SVG / 包内图片 / 外部 URL / 主题包 icons：统一由 PluginIcons 解析并落成 PNG 路径
+            String png = PluginIcons.pngPathFor(c, title);
+            if (png != null && !png.isEmpty()) {
+                return png;
+            }
             PluginManager mgr = PluginManager.get(c);
             for (PluginPackage p : mgr.enabledList()) {
                 if (p == null || p.manifest == null || p.manifest.contributes == null) {
@@ -279,6 +279,13 @@ public final class PluginUi {
             if (!PluginManager.systemOn()) {
                 return null;
             }
+            // 先走 PluginIcons（SVG / 包内图片 / 外部 URL / 主题包 icons）
+            android.graphics.Bitmap pb = PluginIcons.bitmapFor(c, title);
+            if (pb != null) {
+                Drawable d = new BitmapDrawable(c.getResources(), pb);
+                IconCache.put(title, d);
+                return d;
+            }
             PluginManager mgr = PluginManager.get(c);
             for (PluginPackage p : mgr.enabledList()) {
                 if (p == null || p.manifest == null || p.manifest.contributes == null) {
@@ -302,6 +309,364 @@ public final class PluginUi {
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    // ---------------------------------------------------------------- 组件样式钩子（Compose / 弹层）
+
+    /**
+     * 可被样式钩子控制的组件槽位（文档与调试面板用）。
+     *
+     * <p>主题包 JSON 或插件 manifest 的 {@code styles} 里按槽位写覆盖参数：</p>
+     * <pre>
+     * "styles": {
+     *   "home.card":   { "radius": 22, "fill": "#FFFFFF", "alpha": 86, "border": 1, "gap": 10,
+     *                    "rowHeight": 58, "showArrow": false, "showSub": true, "showDividers": false },
+     *   "home.topbar": { "height": 52, "titleSize": 18, "align": "center", "actions": "both" },
+     *   "home.search": { "height": 44, "style": "round", "hint": "搜索", "showIcon": true },
+     *   "nav.bar":     { "height": 64, "iconSize": 22, "labelSize": 100, "labels": "labels" },
+     *   "dialog":      { "radius": 20, "bg": "#FFFFFF", "alpha": 96, "width": 320 },
+     *   "button":      { "radius": 16, "height": 44, "textSize": 14 },
+     *   "sectionBar":  { "style": "dot" },
+     *   "empty":       { "title": "什么都没有" },
+     *   "badge":       { "scale": 100 }
+     * }
+     * </pre>
+     * <p>每个槽位还支持受控子键：{@code remove: true}（隐藏该组件）、{@code replace: {…}}（换文案/标题）、
+     * {@code add: [{ "text": "徽标" }]}（在组件固定位置追加一个文本徽标）。</p>
+     */
+    public static final String[] STYLE_SLOTS = {
+            "home.card", "home.topbar", "home.search", "nav.bar", "dialog",
+            "button", "sectionBar", "empty", "badge"
+    };
+
+    private static volatile String styleKey = "";
+    private static volatile Map<String, JSONObject> styleCache;
+
+    /**
+     * 合并后的组件样式表：先按插件顺序合并各插件 {@code contributes.styles}，
+     * 再叠加当前主题包 JSON 的 {@code styles}（主题优先；light/dark 子对象里的 styles 也合并）。
+     * 停用插件或云控关闭后立即失效（缓存键含启用状态）。
+     */
+    public static synchronized Map<String, JSONObject> styles(Context c) {
+        Map<String, JSONObject> empty = new java.util.LinkedHashMap<>();
+        if (c == null) return empty;
+        try {
+            if (!PluginManager.systemOn()) {
+                styleKey = "";
+                styleCache = null;
+                return empty;
+            }
+            String sig = styleSignature(c);
+            if (sig.equals(styleKey) && styleCache != null) return styleCache;
+            Map<String, JSONObject> out = new java.util.LinkedHashMap<>();
+            PluginManager mgr = PluginManager.get(c);
+            for (PluginPackage p : mgr.enabledList()) {
+                if (p == null || p.manifest == null || p.manifest.contributes == null) continue;
+                mergeStyles(out, p.manifest.contributes.optJSONObject("styles"));
+            }
+            JSONObject cur = PluginThemes.currentJson(c);
+            if (cur != null) {
+                mergeStyles(out, cur.optJSONObject("styles"));
+                try {
+                    boolean dark = !com.mineways.ui.skin.MwSkin.isLightRaw(c);
+                    JSONObject sub = cur.optJSONObject(dark ? "dark" : "light");
+                    if (sub != null) mergeStyles(out, sub.optJSONObject("styles"));
+                } catch (Throwable ignored) {
+                }
+            }
+            styleKey = sig;
+            styleCache = out;
+            return out;
+        } catch (Throwable t) {
+            return empty;
+        }
+    }
+
+    /**
+     * 是否有已启用插件要求隐藏宿主背景水印（Stage 5：manifest {@code hideWatermark: true} 或
+     * {@code contributes.hideWatermark: true}）。停用插件 / 云控关闭插件系统后立即失效。
+     */
+    public static boolean hideWatermark(Context c) {
+        if (c == null) return false;
+        try {
+            if (!PluginManager.systemOn()) return false;
+            for (PluginPackage p : PluginManager.get(c).enabledList()) {
+                if (p != null && p.manifest != null && p.manifest.hideWatermark) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** 清样式缓存（主题切换 / 插件启停 / 调试面板刷新）。 */
+    public static void invalidateStyles() {
+        styleKey = "";
+        styleCache = null;
+    }
+
+    private static String styleSignature(Context c) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            PluginManager mgr = PluginManager.get(c);
+            for (PluginPackage p : mgr.enabledList()) {
+                if (p == null || p.manifest == null) continue;
+                sb.append(p.id).append('@').append(p.manifest.version).append(';');
+            }
+            String sel = c.getSharedPreferences("aff_plugins", Context.MODE_PRIVATE)
+                    .getString("theme_selected", "");
+            sb.append('|').append(sel == null ? "" : sel);
+            if (sel != null && !sel.isEmpty()) {
+                String[] parts = sel.split("\\|", 2);
+                if (parts.length == 2) {
+                    PluginPackage p = mgr.find(parts[0]);
+                    if (p != null) {
+                        File f = new File(mgr.pluginDir(p), PluginManifest.cleanRel(parts[1]));
+                        sb.append('@').append(f.lastModified()).append(':').append(f.length());
+                    }
+                }
+            }
+            sb.append('|').append(com.mineways.ui.skin.MwSkin.isLightRaw(c) ? "l" : "d");
+        } catch (Throwable ignored) {
+        }
+        return sb.toString();
+    }
+
+    private static void mergeStyles(Map<String, JSONObject> out, JSONObject src) {
+        if (src == null) return;
+        try {
+            java.util.Iterator<String> it = src.keys();
+            while (it.hasNext()) {
+                String slot = it.next();
+                JSONObject val = src.optJSONObject(slot);
+                if (val == null) continue;
+                JSONObject base = out.get(slot);
+                JSONObject merged = new JSONObject();
+                if (base != null) {
+                    java.util.Iterator<String> bi = base.keys();
+                    while (bi.hasNext()) {
+                        String k = bi.next();
+                        merged.put(k, base.opt(k));
+                    }
+                }
+                java.util.Iterator<String> vi = val.keys();
+                while (vi.hasNext()) {
+                    String k = vi.next();
+                    Object v = val.opt(k);
+                    if (v != null) merged.put(k, v);
+                }
+                out.put(slot, merged);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 取某槽位的样式对象（没有返回 null；返回的是缓存对象，调用方只读）。 */
+    public static JSONObject style(Context c, String slot) {
+        if (slot == null || slot.isEmpty()) return null;
+        Map<String, JSONObject> all = styles(c);
+        JSONObject o = all.get(slot);
+        if (o == null) return null;
+        // remove=true 视为整槽位隐藏，调用方用 styleBool(...,"remove",false) 判断
+        return o;
+    }
+
+    /** 某槽位样式表的不可变快照（Compose CompositionLocal 用）。 */
+    public static Map<String, JSONObject> composeStyles(Context c) {
+        return new java.util.LinkedHashMap<>(styles(c));
+    }
+
+    public static int styleInt(Context c, String slot, String key, int def) {
+        JSONObject o = style(c, slot);
+        if (o == null || !o.has(key)) return def;
+        try {
+            double d = o.optDouble(key, Double.NaN);
+            if (Double.isNaN(d)) {
+                String s = o.optString(key, "").trim();
+                if (s.isEmpty()) return def;
+                d = Double.parseDouble(s);
+            }
+            return (int) Math.round(d);
+        } catch (Throwable t) {
+            return def;
+        }
+    }
+
+    public static float styleFloat(Context c, String slot, String key, float def) {
+        JSONObject o = style(c, slot);
+        if (o == null || !o.has(key)) return def;
+        try {
+            return (float) o.optDouble(key, def);
+        } catch (Throwable t) {
+            return def;
+        }
+    }
+
+    public static boolean styleBool(Context c, String slot, String key, boolean def) {
+        JSONObject o = style(c, slot);
+        if (o == null || !o.has(key)) return def;
+        Object v = o.opt(key);
+        if (v instanceof Boolean) return (Boolean) v;
+        if (v instanceof Number) return ((Number) v).intValue() != 0;
+        String s = String.valueOf(v).trim().toLowerCase(java.util.Locale.ROOT);
+        return !("0".equals(s) || "false".equals(s) || "off".equals(s) || "no".equals(s));
+    }
+
+    public static String styleStr(Context c, String slot, String key, String def) {
+        JSONObject o = style(c, slot);
+        if (o == null || !o.has(key)) return def;
+        String v = o.optString(key, "");
+        return v.isEmpty() ? def : v;
+    }
+
+    /** 颜色：支持 #RRGGBB / #AARRGGBB；解析失败返回 def。 */
+    public static int styleColor(Context c, String slot, String key, int def) {
+        JSONObject o = style(c, slot);
+        if (o == null || !o.has(key)) return def;
+        try {
+            String v = o.optString(key, "").trim();
+            if (v.startsWith("#") && (v.length() == 7 || v.length() == 9)) {
+                return Color.parseColor(v);
+            }
+        } catch (Throwable ignored) {
+        }
+        return def;
+    }
+
+    /** add 子键的文本列表（受控：只取 text 字段）。 */
+    public static List<String> styleTexts(Context c, String slot) {
+        List<String> out = new ArrayList<>();
+        JSONObject o = style(c, slot);
+        if (o == null) return out;
+        try {
+            Object add = o.opt("add");
+            if (add instanceof JSONObject) {
+                String t = ((JSONObject) add).optString("text", "").trim();
+                if (!t.isEmpty()) out.add(t);
+            } else if (add instanceof JSONArray) {
+                JSONArray arr = (JSONArray) add;
+                for (int i = 0; i < arr.length() && out.size() < 3; i++) {
+                    Object it = arr.opt(i);
+                    if (it instanceof JSONObject) {
+                        String t = ((JSONObject) it).optString("text", "").trim();
+                        if (!t.isEmpty()) out.add(t);
+                    } else if (it != null) {
+                        String t = String.valueOf(it).trim();
+                        if (!t.isEmpty()) out.add(t);
+                    }
+                }
+            } else if (add != null) {
+                String t = String.valueOf(add).trim();
+                if (!t.isEmpty()) out.add(t);
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    /** replace 子键的文本（受控：只认 text / title）。 */
+    public static String styleReplaceText(Context c, String slot, String key, String def) {
+        JSONObject o = style(c, slot);
+        if (o == null) return def;
+        try {
+            JSONObject rep = o.optJSONObject("replace");
+            if (rep == null) return def;
+            String v = rep.optString(key, "");
+            if (v.isEmpty()) v = rep.optString("text", "");
+            return v.isEmpty() ? def : v;
+        } catch (Throwable ignored) {
+            return def;
+        }
+    }
+
+    // ---------------------------------------------------------------- 弹层覆盖（Dialog / Popup / Window）
+
+    /**
+     * 对任意 Window（Dialog、PopupWindow、自定义浮层）套用 ui 规则。
+     *
+     * @param w        目标 Window
+     * @param page     Activity 简单类名或别名；null = 只按 dialog / * 规则匹配
+     * @param isDialog 是否按弹层规则（page="dialog"）匹配
+     */
+    public static void applyToWindow(android.view.Window w, String page, boolean isDialog) {
+        if (w == null) return;
+        try {
+            if (!PluginManager.systemOn()) return;
+            View decor = w.getDecorView();
+            if (decor == null) return;
+            Context c = decor.getContext();
+            String cls = page == null ? "" : aliasToClass(page);
+            for (JSONObject r : rules(c)) {
+                if (!pageMatch(r.optString("page", ""), cls, c, isDialog)) continue;
+                applyFind(decor, r);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 对一个 Dialog 套用 ui 规则（page 同时匹配宿主 Activity 类名与 "dialog"）。 */
+    public static void applyToDialog(android.app.Dialog d) {
+        if (d == null) return;
+        try {
+            android.view.Window w = d.getWindow();
+            if (w == null) return;
+            String host = "";
+            Context ctx = w.getContext();
+            while (ctx instanceof android.content.ContextWrapper && !(ctx instanceof Activity)) {
+                ctx = ((android.content.ContextWrapper) ctx).getBaseContext();
+            }
+            if (ctx instanceof Activity) {
+                host = ctx.getClass().getSimpleName();
+            }
+            applyToWindow(w, host, true);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * 对所有正在显示的弹层套用 ui 规则。
+     *
+     * <p>AlertDialog / Dialog 有独立的 Window，不在 Activity 的 decorView 树里，
+     * {@link #applyToActivity(Activity)} 遍历不到；项目里 100+ 处弹窗各建各的，
+     * 不可能逐处改。这里通过 WindowManagerGlobal 的根视图表找到非 Activity 根视图
+     * （Dialog / PopupWindow 的 DecorView），统一套用同一套规则。反射失败时静默跳过，
+     * 不影响任何业务；需要精确控制时仍可显式调用 {@link #applyToDialog(android.app.Dialog)}。</p>
+     */
+    public static void applyToAllDialogs(Context c) {
+        if (c == null) return;
+        try {
+            if (!PluginManager.systemOn()) return;
+            Class<?> wmg = Class.forName("android.view.WindowManagerGlobal");
+            Object inst = wmg.getMethod("getInstance").invoke(null);
+            java.lang.reflect.Field f = wmg.getDeclaredField("mViews");
+            f.setAccessible(true);
+            Object raw = f.get(inst);
+            if (!(raw instanceof java.util.List)) return;
+            java.util.List<?> views;
+            synchronized (raw) {
+                views = new ArrayList<>((java.util.List<?>) raw);
+            }
+            for (Object o : views) {
+                if (!(o instanceof View)) continue;
+                View root = (View) o;
+                if (root.getContext() instanceof Activity) continue; // Activity 自己的 decorView 已由 applyToActivity 处理
+                if (!root.isAttachedToWindow()) continue;
+                // 弹层宿主 Activity 的类名（Dialog 的 context 是包着 Activity 的 ContextThemeWrapper）
+                String host = "";
+                try {
+                    Context rc = root.getContext();
+                    while (rc instanceof android.content.ContextWrapper && !(rc instanceof Activity)) {
+                        rc = ((android.content.ContextWrapper) rc).getBaseContext();
+                    }
+                    if (rc instanceof Activity) host = rc.getClass().getSimpleName();
+                } catch (Throwable ignored) {
+                }
+                for (JSONObject r : rules(c)) {
+                    if (!pageMatch(r.optString("page", ""), host, c, true)) continue;
+                    applyFind(root, r);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     // ---------------------------------------------------------------- 规则收集
@@ -336,8 +701,15 @@ public final class PluginUi {
     // ---------------------------------------------------------------- 匹配与应用
 
     private static boolean pageMatch(String rulePage, String cls, Context c) {
+        return pageMatch(rulePage, cls, c, false);
+    }
+
+    private static boolean pageMatch(String rulePage, String cls, Context c, boolean isDialog) {
         if (TextUtils.isEmpty(rulePage) || "*".equals(rulePage)) {
             return true;
+        }
+        if ("dialog".equalsIgnoreCase(rulePage)) {
+            return isDialog;
         }
         if (rulePage.equalsIgnoreCase(cls)) {
             return true;
@@ -357,6 +729,14 @@ public final class PluginUi {
         walk(root, find, set, icon, rule, 0);
     }
 
+    /** 从匹配控件向上找最近的可改序父容器（跳过 ScrollView 这类单子容器）。 */
+    private static ViewGroup movableParent(View v) {
+        if (v == null) return null;
+        android.view.ViewParent p = v.getParent();
+        if (p instanceof ViewGroup) return (ViewGroup) p;
+        return null;
+    }
+
     private static void walk(View v, JSONObject find, JSONObject set, String icon,
                              JSONObject rule, int depth) {
         if (depth > 60) {
@@ -374,6 +754,43 @@ public final class PluginUi {
                 }
             }
             applyAddRule(v, rule.opt("add"), rule.optString("__plugin"));
+            // remove：把命中的控件从父容器摘掉
+            if (rule.optBoolean("remove", false)) {
+                try {
+                    ViewGroup p = movableParent(v);
+                    if (p != null) p.removeView(v);
+                } catch (Throwable ignored) {
+                }
+                return;
+            }
+            // replace：用新控件替换命中的控件（字段同 add）
+            JSONObject rep = rule.optJSONObject("replace");
+            if (rep != null) {
+                try {
+                    ViewGroup p = movableParent(v);
+                    if (p != null) {
+                        int idx = p.indexOfChild(v);
+                        TextView nv = buildInserted(v.getContext(), rep, rule.optString("__plugin"));
+                        if (nv != null) {
+                            ViewGroup.LayoutParams lp = v.getLayoutParams();
+                            p.removeViewAt(idx);
+                            p.addView(nv, idx, lp != null ? lp : new ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+                return;
+            }
+            // move：up / down / first / last / before:<text> / after:<text>
+            String mv = rule.optString("move", "").trim();
+            if (!mv.isEmpty()) {
+                try {
+                    ViewGroup p = movableParent(v);
+                    if (p != null) moveView(p, v, mv);
+                } catch (Throwable ignored) {
+                }
+            }
         }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
@@ -398,7 +815,19 @@ public final class PluginUi {
             if (!text.isEmpty()) {
                 if (v instanceof TextView) {
                     CharSequence cs = ((TextView) v).getText();
-                    return cs != null && cs.toString().contains(text);
+                    if (cs == null) return false;
+                    String s = cs.toString();
+                    // 与 MwStrings 统一：exact / contains / regex
+                    String match = find.optString("match", "exact").toLowerCase(java.util.Locale.ROOT);
+                    if ("contains".equals(match)) return s.contains(text);
+                    if ("regex".equals(match)) {
+                        try {
+                            return java.util.regex.Pattern.compile(text).matcher(s).find();
+                        } catch (Throwable t) {
+                            return false;
+                        }
+                    }
+                    return s.equals(text);
                 }
                 return false;
             }
@@ -489,6 +918,76 @@ public final class PluginUi {
             } else {
                 parent.addView(tv);
             }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 构造一个可插入的新控件（add / replace 共用）。 */
+    private static TextView buildInserted(Context c, JSONObject add, String pluginId) {
+        try {
+            String tag = "aff_add:" + (pluginId == null ? "" : pluginId) + ":"
+                    + Integer.toHexString(add.toString().hashCode());
+            TextView tv = new TextView(c);
+            tv.setTag(tag);
+            tv.setText(add.optString("text", "插件"));
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, (float) add.optDouble("textSize", 13));
+            tv.setTextColor(Color.parseColor(add.optString("textColor", "#2F6BFF")));
+            if (add.optBoolean("bold", false)) {
+                tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
+            }
+            int p = (int) dp(c, add.optDouble("padding", 10));
+            tv.setPadding(p, p, p, p);
+            if (add.has("bgColor") || add.has("corner")) {
+                GradientDrawable gd = new GradientDrawable();
+                gd.setCornerRadius(dp(c, add.optDouble("corner", 0)));
+                gd.setColor(add.has("bgColor")
+                        ? Color.parseColor(add.optString("bgColor"))
+                        : Color.parseColor("#142F6BFF"));
+                tv.setBackground(gd);
+            }
+            if (add.has("click")) {
+                bindClick(tv, add.optString("click", ""));
+            }
+            return tv;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** 在同级容器里移动控件：up / down / first / last / before:<text> / after:<text>。 */
+    private static void moveView(ViewGroup p, View v, String how) {
+        try {
+            int n = p.getChildCount();
+            int cur = p.indexOfChild(v);
+            if (cur < 0 || n <= 1) return;
+            String h = how.toLowerCase(java.util.Locale.ROOT);
+            int target = cur;
+            if ("up".equals(h)) target = Math.max(0, cur - 1);
+            else if ("down".equals(h)) target = Math.min(n - 1, cur + 1);
+            else if ("first".equals(h) || "top".equals(h)) target = 0;
+            else if ("last".equals(h) || "bottom".equals(h)) target = n - 1;
+            else if (h.startsWith("before:") || h.startsWith("after:")) {
+                boolean after = h.startsWith("after:");
+                String needle = how.substring(h.indexOf(':') + 1);
+                int found = -1;
+                for (int i = 0; i < n; i++) {
+                    View c = p.getChildAt(i);
+                    if (c == v) continue;
+                    if (c instanceof TextView && ((TextView) c).getText() != null
+                            && ((TextView) c).getText().toString().contains(needle)) {
+                        found = i;
+                        break;
+                    }
+                }
+                if (found < 0) return;
+                target = after ? Math.min(n - 1, found + (cur < found ? 0 : 1)) : Math.max(0, found - (cur < found ? 1 : 0));
+                if (cur < found) target = after ? found : found - 1;
+                else target = after ? found + 1 : found;
+            }
+            if (target == cur) return;
+            p.removeViewAt(cur);
+            int insertAt = Math.max(0, Math.min(p.getChildCount(), target));
+            p.addView(v, insertAt);
         } catch (Throwable ignored) {
         }
     }
@@ -620,7 +1119,9 @@ public final class PluginUi {
     private static Drawable drawableForPlugin(Context c, String pluginId, String rel) {
         try {
             PluginPackage pkg = PluginManager.get(c).find(pluginId);
-            Bitmap bmp = bitmap(c, pkg, rel);
+            // SVG / 图片 / URL 统一走 PluginIcons（按强调色着色），位图兜底老路径
+            Bitmap bmp = PluginIcons.loadSpec(c, PluginManager.get(c), pkg, rel);
+            if (bmp == null) bmp = bitmap(c, pkg, rel);
             return bmp == null ? null : new BitmapDrawable(c.getResources(), bmp);
         } catch (Throwable ignored) {
             return null;
