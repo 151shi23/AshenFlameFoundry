@@ -48,7 +48,7 @@ public final class PluginBridge {
     private static final long MAX_TRANSFER = 64L * 1024 * 1024;
     private static final int NOTIFY_DAILY_LIMIT = 2000;
 
-    private final Activity act;
+    final Activity act;
     private final PluginPackage pkg;
     private final PluginManifest m;
     private final String prefsName;
@@ -92,51 +92,13 @@ public final class PluginBridge {
         }
     }
 
-    /** 资源目录后台加载状态：插件页替换原生资源页后没人再触发 PlazaCatalog.load，由桥补这一下。 */
-    private volatile boolean plazaLoading = false;
-    private volatile long plazaRetryAt = 0L;
-
-    /**
-     * 资源目录无缓存（或刚失败）时后台拉一次网络目录；返回 true 表示正在加载 / 稍后会就绪。
-     * 不阻塞 JS 桥线程：页面拿到 loading=true 后轮询 hostPlazaItems 即可。
-     */
-    private boolean ensurePlazaAsync() {
-        try {
-            if (!com.mineways.plaza.PlazaFlags.on()) return false;
-            com.mineways.plaza.PlazaCatalog.Snapshot snap = com.mineways.plaza.PlazaCatalog.loadCached(act);
-            if (snap != null && snap.items != null && !snap.items.isEmpty()) return false;
-            long now = android.os.SystemClock.elapsedRealtime();
-            synchronized (this) {
-                if (plazaLoading) return true;
-                if (now < plazaRetryAt) return true;
-                plazaLoading = true;
-            }
-            new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        com.mineways.plaza.PlazaCatalog.load(act, true);
-                    } catch (Throwable ignored) {
-                    } finally {
-                        plazaLoading = false;
-                        plazaRetryAt = android.os.SystemClock.elapsedRealtime() + 2500L;
-                        clearHostCache();
-                    }
-                }
-            }, "aff-plaza-bridge").start();
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    private String cacheGet(String key) {
+    String cacheGet(String key) {
         synchronized (hostCache) {
             return hostCache.get(key);
         }
     }
 
-    private void cachePut(String key, String value) {
+    void cachePut(String key, String value) {
         if (key == null || value == null) return;
         synchronized (hostCache) {
             hostCache.put(key, value);
@@ -264,7 +226,7 @@ public final class PluginBridge {
         return m.has(perm);
     }
 
-    private static String err(String code) {
+    static String err(String code) {
         return "{\"ok\":false,\"code\":\"" + code + "\"}";
     }
 
@@ -1283,7 +1245,7 @@ public final class PluginBridge {
         }
     }
 
-    private static String ns(String s) {
+    static String ns(String s) {
         return s == null ? "" : s;
     }
 
@@ -1599,307 +1561,33 @@ public final class PluginBridge {
 
     /** 资源广场目录摘要：总数 / 本周精选 / 投稿地址（目录走缓存优先，过期才联网）。 */
     @JavascriptInterface
-    public String hostPlaza() {
-        try {
-            boolean loading = ensurePlazaAsync();
-            if (!loading) {
-                String hit = cacheGet("plaza");
-                if (hit != null) return hit;
-            }
-            JSONObject o = new JSONObject();
-            o.put("ok", true);
-            o.put("loading", loading);
-            boolean enabled = false;
-            try {
-                enabled = com.mineways.plaza.PlazaFlags.on();
-            } catch (Throwable ignored) {
-            }
-            o.put("enabled", enabled);
-            String submit = "";
-            try {
-                submit = ns(com.mineways.plaza.PlazaFlags.submitUrl());
-            } catch (Throwable ignored) {
-            }
-            o.put("submitUrl", submit);
-            int count = 0;
-            String featuredTitle = "";
-            JSONArray featured = new JSONArray();
-            try {
-                // 只读磁盘缓存：以前这里 load(act,false) 在缓存过期时会直接在桥线程里联网
-                // （连接 15s + 读取 25s），把 WebView 的 JS 线程卡死；资源页自己打开原生广场时会刷新目录。
-                com.mineways.plaza.PlazaCatalog.Snapshot snap =
-                        com.mineways.plaza.PlazaCatalog.loadCached(act);
-                if (snap != null) {
-                    count = snap.items == null ? 0 : snap.items.size();
-                    if (snap.featured != null && snap.featured.ids != null) {
-                        featuredTitle = ns(snap.featured.title);
-                        for (int i = 0; i < snap.featured.ids.size() && featured.length() < 6; i++) {
-                            com.mineways.plaza.PlazaItem it = snap.byId.get(snap.featured.ids.get(i));
-                            if (it == null) continue;
-                            JSONObject jo = new JSONObject();
-                            jo.put("id", ns(it.id));
-                            jo.put("title", ns(it.title));
-                            jo.put("summary", ns(it.summary));
-                            jo.put("author", ns(it.author));
-                            jo.put("cover", ns(it.previewCover));
-                            jo.put("typeLabel", ns(it.typeLabel()));
-                            jo.put("sizeText", ns(it.sizeText()));
-                            featured.put(jo);
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {
-            }
-            o.put("count", count);
-            o.put("featuredTitle", featuredTitle);
-            o.put("featured", featured);
-            String out = o.toString();
-            if (!loading) cachePut("plaza", out);
-            return out;
-        } catch (Throwable t) {
-            return err("ERROR");
-        }
-    }
+    public String hostPlaza() { return plaza().hostPlaza(); }
 
-    private com.mineways.plaza.PlazaCatalog.Snapshot plazaSnap() {
-        try {
-            return com.mineways.plaza.PlazaCatalog.loadCached(act);
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private JSONObject plazaItemJson(com.mineways.plaza.PlazaItem it, boolean detail) throws org.json.JSONException {
-        JSONObject o = new JSONObject();
-        o.put("id", ns(it.id));
-        o.put("title", ns(it.title));
-        o.put("summary", ns(it.summary));
-        o.put("author", ns(it.author));
-        o.put("cover", ns(it.previewCover));
-        o.put("typeLabel", ns(it.typeLabel()));
-        o.put("sizeText", ns(it.sizeText()));
-        o.put("version", ns(it.version));
-        o.put("category", ns(it.category));
-        o.put("official", it.isOfficial());
-        boolean isPlugin = false;
-        try {
-            isPlugin = com.mineways.plaza.PlazaPluginInstall.isPlugin(it);
-        } catch (Throwable ignored) {
-        }
-        o.put("plugin", isPlugin);
-        boolean installed = false;
-        if (isPlugin) {
-            try {
-                com.mineways.plugin.PluginManager mgr = com.mineways.plugin.PluginManager.get(act);
-                if (mgr.find(it.id) != null) {
-                    installed = true;
-                } else {
-                    for (com.mineways.plugin.PluginPackage p : mgr.all()) {
-                        if (p == null) continue;
-                        if (it.title != null && !it.title.isEmpty() && it.title.equals(p.name)) {
-                            installed = true;
-                            break;
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-        o.put("installed", installed);
-        if (detail) {
-            o.put("license", ns(it.licenseLabel()));
-            o.put("updatedAt", ns(it.updatedAt));
-            o.put("tags", new JSONArray(it.tags));
-            o.put("gallery", new JSONArray(it.gallery));
-            o.put("downloadUrl", ns(it.downloadUrl()));
-            o.put("favorite", com.mineways.plaza.PlazaFavorites.isFavorite(act, it.id));
-            o.put("downloaded", com.mineways.plaza.PlazaDownloader.downloaded(act, it) != null);
-        }
-        return o;
-    }
-
-    /** 资源广场分类（供插件页顶部 tab）。 */
     @JavascriptInterface
-    public String hostPlazaCats() {
-        try {
-            boolean loading = ensurePlazaAsync();
-            JSONArray out = new JSONArray();
-            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
-            if (snap != null && snap.search != null && snap.search.categories != null) {
-                for (com.mineways.plaza.PlazaCategory c : snap.search.categories) {
-                    if (!c.isBig()) continue;
-                    JSONObject o = new JSONObject();
-                    o.put("id", ns(c.id));
-                    o.put("label", ns(c.label));
-                    o.put("type", ns(c.type));
-                    out.put(o);
-                }
-            }
-            JSONObject r = new JSONObject();
-            r.put("ok", true);
-            r.put("items", out);
-            r.put("loading", loading);
-            return r.toString();
-        } catch (Throwable t) {
-            return err("ERROR");
-        }
-    }
+    public String hostPlazaCats() { return plaza().hostPlazaCats(); }
 
-    /** 资源广场列表：query 搜索，category 分类，page 从 0 起，每页 30 条。 */
     @JavascriptInterface
     public String hostPlazaItems(String query, String category, int page) {
-        try {
-            boolean loading = ensurePlazaAsync();
-            JSONObject r = new JSONObject();
-            r.put("ok", true);
-            JSONArray out = new JSONArray();
-            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
-            if (snap == null || snap.items == null) {
-                r.put("items", out);
-                r.put("hasMore", false);
-                r.put("loading", loading);
-                return r.toString();
-            }
-            String q = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
-            String cat = category == null ? "" : category.trim();
-            if ("all".equals(cat)) cat = "";
-            List<com.mineways.plaza.PlazaItem> matched = new ArrayList<>();
-            for (com.mineways.plaza.PlazaItem it : snap.items) {
-                if (!cat.isEmpty() && !cat.equals(it.category) && !it.categoryIds.contains(cat)) continue;
-                if (!q.isEmpty()) {
-                    String hay = (it.title + " " + it.summary + " " + it.author + " "
-                            + join(it.tags, " ")).toLowerCase(java.util.Locale.ROOT);
-                    if (hay.indexOf(q) < 0) continue;
-                }
-                matched.add(it);
-            }
-            int from = Math.max(0, page) * 30;
-            for (int i = from; i < matched.size() && i < from + 30; i++) {
-                out.put(plazaItemJson(matched.get(i), false));
-            }
-            r.put("items", out);
-            r.put("hasMore", from + 30 < matched.size());
-            r.put("total", matched.size());
-            r.put("loading", loading);
-            return r.toString();
-        } catch (Throwable t) {
-            return err("ERROR");
-        }
+        return plaza().hostPlazaItems(query, category, page);
     }
 
-    private static String join(List<String> list, String sep) {
-        if (list == null || list.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder();
-        for (String s : list) {
-            if (sb.length() > 0) sb.append(sep);
-            sb.append(s == null ? "" : s);
-        }
-        return sb.toString();
-    }
-
-    /** 资源详情。 */
     @JavascriptInterface
-    public String hostPlazaItem(String id) {
-        try {
-            boolean loading = ensurePlazaAsync();
-            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
-            com.mineways.plaza.PlazaItem it = snap == null || id == null ? null : snap.byId.get(id.trim());
-            if (it == null) {
-                return "{\"ok\":false,\"code\":\"NOT_FOUND\",\"loading\":" + loading + "}";
-            }
-            JSONObject r = plazaItemJson(it, true);
-            r.put("ok", true);
-            r.put("loading", loading);
-            return r.toString();
-        } catch (Throwable t) {
-            return err("ERROR");
-        }
-    }
+    public String hostPlazaItem(String id) { return plaza().hostPlazaItem(id); }
 
-    /** 收藏切换。 */
     @JavascriptInterface
-    public String hostPlazaFav(String id) {
-        try {
-            boolean on = com.mineways.plaza.PlazaFavorites.toggle(act, id);
-            JSONObject r = new JSONObject();
-            r.put("ok", true);
-            r.put("favorite", on);
-            return r.toString();
-        } catch (Throwable t) {
-            return err("ERROR");
-        }
-    }
+    public String hostPlazaFav(String id) { return plaza().hostPlazaFav(id); }
 
-    /** 下载资源（后台线程，立即返回 {"ok":true,"queued":true}）。 */
     @JavascriptInterface
-    public String hostPlazaDownload(final String id) {
-        try {
-            if (id == null || id.trim().isEmpty()) return err("BAD_ID");
-            final com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
-            final com.mineways.plaza.PlazaItem it = snap == null ? null : snap.byId.get(id.trim());
-            if (it == null) return err("NOT_FOUND");
-            new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        java.io.File f = com.mineways.plaza.PlazaDownloader.download(act, it, null, null);
-                        if (com.mineways.plaza.PlazaPluginInstall.isPlugin(it)) {
-                            com.mineways.plaza.PlazaPluginInstall.afterDownload(act, it, f);
-                        } else {
-                            act.runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    toast("已下载 " + it.title);
-                                }
-                            });
-                        }
-                    } catch (Throwable t) {
-                        final String msg = String.valueOf(t.getMessage());
-                        act.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                toast("下载失败：" + msg);
-                            }
-                        });
-                    }
-                }
-            }, "aff-plaza-dl").start();
-            JSONObject r = new JSONObject();
-            r.put("ok", true);
-            r.put("queued", true);
-            return r.toString();
-        } catch (Throwable t) {
-            return err("ERROR");
-        }
-    }
+    public String hostPlazaDownload(final String id) { return plaza().hostPlazaDownload(id); }
 
-    /** 打开已下载资源。 */
     @JavascriptInterface
-    public String hostPlazaOpen(String id) {
-        try {
-            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
-            com.mineways.plaza.PlazaItem it = snap == null || id == null ? null : snap.byId.get(id.trim());
-            if (it == null) return err("NOT_FOUND");
-            java.io.File f = com.mineways.plaza.PlazaDownloader.downloaded(act, it);
-            if (f == null || !f.isFile()) return err("NOT_DOWNLOADED");
-            if (com.mineways.plaza.PlazaPluginInstall.openOrInstall(act, it, f)) {
-                JSONObject r = new JSONObject();
-                r.put("ok", true);
-                r.put("installing", true);
-                return r.toString();
-            }
-            Uri u = androidx.core.content.FileProvider.getUriForFile(
-                    act, act.getPackageName() + ".fileprovider", f);
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(u, "application/zip");
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            act.startActivity(i);
-            JSONObject r = new JSONObject();
-            r.put("ok", true);
-            return r.toString();
-        } catch (Throwable t) {
-            return err("ERROR");
-        }
+    public String hostPlazaOpen(String id) { return plaza().hostPlazaOpen(id); }
+
+    private PluginBridgePlaza plazaHolder;
+
+    private PluginBridgePlaza plaza() {
+        if (plazaHolder == null) plazaHolder = new PluginBridgePlaza(this);
+        return plazaHolder;
     }
 
     // ---------------------------------------------------------------- 页面接管：任务 / 消息 / 插件 / 存储（Stage 6）
