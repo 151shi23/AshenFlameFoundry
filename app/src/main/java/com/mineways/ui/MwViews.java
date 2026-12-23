@@ -248,7 +248,8 @@ public final class MwViews {
         com.mineways.ui.skin.MwTheme th = themeOf(ctx);
         S.radiusDp = com.mineways.cloud.CloudFlags.num(gate, "ui_radius", th != null ? th.getRadius() : 16, 0, 32);
         S.glass = com.mineways.GlassPolicy.glassOn(ctx,
-                com.mineways.cloud.CloudFlags.bool(gate, "ui_glass", true));
+                com.mineways.cloud.CloudFlags.bool(gate, "ui_glass", true))
+                && (th == null || th.getGlass());
         S.motion = com.mineways.cloud.CloudFlags.bool(gate, "ui_motion", true)
                 && !com.mineways.GlassPolicy.dropMotion();
         S.flow = com.mineways.cloud.CloudFlags.bool(gate, "ui_flow", true)
@@ -263,6 +264,11 @@ public final class MwViews {
     public static Drawable pageBackground(Context c) {
         Style st = style(c);
         if (!st.flow) {
+            return new android.graphics.drawable.ColorDrawable(bg(c));
+        }
+        com.mineways.ui.skin.MwTheme th = themeOf(c);
+        if (th != null && !th.getGlass()) {
+            // 主题显式关闭玻璃（如微信主题）：纯色底，不叠流光，贴近 WeUI 扁平背景
             return new android.graphics.drawable.ColorDrawable(bg(c));
         }
         return new FlowLightDrawable(c, st);
