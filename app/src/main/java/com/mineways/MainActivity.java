@@ -4112,7 +4112,16 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
      * 两条路都是同一个入口、同一份身份数据，只是画法和回退路径不同。
      */
     private void openLoginPanel() {
-        if (spec().getLegacyHome()) {
+        // 插件整页接管（如微信主题替换关于页）时，原生关于页的 Compose 树不存在，
+        // MwLoginSheet 没有挂载点 —— 只设 MwLoginBus.open 会毫无反应。这种场景直接弹
+        // 不依赖 Compose 的 LoginDialog（已适配 MwViews 主题色），保证登录入口始终可用。
+        boolean pluginPage = false;
+        try {
+            pluginPage = pluginOwnsNavBar()
+                    || (navPlan != null && navPlan.replaced != null && !navPlan.replaced.isEmpty());
+        } catch (Throwable ignored) {
+        }
+        if (spec().getLegacyHome() || pluginPage) {
             LoginDialog.show(this, () -> {
                 mwFx();
                 recreate();
