@@ -1195,6 +1195,63 @@ public final class MwViews {
         MwDefaultFonts.apply(b, primary ? 700 : 600, false);
     }
 
+    /**
+     * 可折叠分组卡：标题行（标题 + 展开/收起箭头）+ 内容容器。
+     * 用于把次要设置/长篇说明默认收起，页面只露主操作，点标题再展开。
+     */
+    public static LinearLayout collapsible(Context c, String title, View content, boolean open) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(surfaceBg(c, 14));
+        int pad = dp(c, 14);
+        box.setPadding(pad, 0, pad, 0);
+        final View body = content;
+        final TextView head = new TextView(c);
+        head.setText(title);
+        head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        MwDefaultFonts.apply(head, 600, false);
+        head.setTextColor(text(c));
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(0, dp(c, 14), 0, dp(c, 14));
+        final TextView arrow = new TextView(c);
+        arrow.setText(open ? "收起" : "展开");
+        arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        arrow.setTextColor(text2(c));
+        arrow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(head, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(arrow);
+        box.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (body != null) {
+            body.setVisibility(open ? View.VISIBLE : View.GONE);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.bottomMargin = dp(c, 14);
+            box.addView(body, blp);
+        }
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (body == null) return;
+                boolean show = body.getVisibility() != View.VISIBLE;
+                body.setVisibility(show ? View.VISIBLE : View.GONE);
+                arrow.setText(show ? "收起" : "展开");
+            }
+        });
+        return box;
+    }
+
+    /** 实底圆角卡片背景（微信主题下 surface=白 / 圆角 8）。 */
+    public static android.graphics.drawable.Drawable surfaceBg(Context c, int radiusDp) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(surface(c));
+        gd.setCornerRadius(dp(c, radiusDp));
+        return gd;
+    }
+
     // ── 小工具 ────────────────────────────────────────────────────────────
 
     public static int dp(View v, int dps) {

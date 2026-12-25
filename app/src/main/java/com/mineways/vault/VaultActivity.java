@@ -110,32 +110,35 @@ public class VaultActivity extends Activity {
 
     private View buildUi() {
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         scroll.setBackground(MwViews.pageBackground(this));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(MwViews.dp(this, 18), MwViews.dp(this, 10),
-                MwViews.dp(this, 18), MwViews.dp(this, 36));
+        root.setPadding(0, 0, 0, MwViews.dp(this, 36));
         scroll.addView(root, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         root.addView(MwViews.header(this, "工具箱", "文件保险箱", "口令 + 密钥双因子 · 全离线"));
 
-        // 模式
+        // 模式：加密 / 解密
         LinearLayout mode = new LinearLayout(this);
         mode.setOrientation(LinearLayout.HORIZONTAL);
-        mode.setPadding(0, MwViews.dp(this, 6), 0, 0);
+        mode.setPadding(MwViews.dp(this, 18), MwViews.dp(this, 4), MwViews.dp(this, 18), 0);
         tabEncrypt = MwViews.pillButton(this, "加密", true, v -> setMode(true));
         tabDecrypt = MwViews.pillButton(this, "解密", false, v -> setMode(false));
-        mode.addView(tabEncrypt);
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mlp.leftMargin = MwViews.dp(this, 8);
-        tabDecrypt.setLayoutParams(mlp);
-        mode.addView(tabDecrypt);
+        LinearLayout.LayoutParams mlp1 = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        mode.addView(tabEncrypt, mlp1);
+        LinearLayout.LayoutParams mlp2 = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        mlp2.leftMargin = MwViews.dp(this, 8);
+        mode.addView(tabDecrypt, mlp2);
         root.addView(mode);
 
-        // 凭据
-        LinearLayout credCard = MwViews.card(this, 14);
+        // 主卡：口令 + 文件 + 执行
+        LinearLayout credCard = MwViews.card(this, 12);
+        root.addView(pad(credCard));
+
         credCard.addView(MwViews.section(this, "口令"));
         edPass = MwViews.input(this, "至少 8 位，建议一句话");
         edPass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -152,63 +155,10 @@ public class VaultActivity extends Activity {
         pass2Box.addView(edPass2);
         credCard.addView(pass2Box);
 
-        credCard.addView(MwViews.section(this, "密钥"));
-        tvKey = MwViews.body(this, "", MwViews.TEXT_2, 12f);
-        tvKey.setTextIsSelectable(true);
-        credCard.addView(tvKey);
-
-        LinearLayout keyRow = new LinearLayout(this);
-        keyRow.setOrientation(LinearLayout.HORIZONTAL);
-        keyRow.setPadding(0, MwViews.dp(this, 8), 0, 0);
-        keyRow.addView(MwViews.pillButton(this, "生成新密钥", false, v -> resetKey()));
-        TextView imp = MwViews.pillButton(this, "导入", false, v -> pickKeyFile());
-        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        klp.leftMargin = MwViews.dp(this, 8);
-        imp.setLayoutParams(klp);
-        keyRow.addView(imp);
-        TextView exp = MwViews.pillButton(this, "导出", false, v -> exportKey());
-        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        elp.leftMargin = MwViews.dp(this, 8);
-        exp.setLayoutParams(elp);
-        keyRow.addView(exp);
-        credCard.addView(keyRow);
-
-        TextView keyTip = MwViews.body(this,
-                "密钥只保存在本机。丢了密钥，只有口令也打不开；换手机时先用「导出」把密钥带走。",
-                MwViews.TEXT_3, 11f);
-        keyTip.setPadding(0, MwViews.dp(this, 8), 0, 0);
-        credCard.addView(keyTip);
-        root.addView(credCard);
-
-        // 强度
-        kdfCard = MwViews.card(this, 12);
-        kdfCard.addView(MwViews.section(this, "强度"));
-        LinearLayout kdfRow = new LinearLayout(this);
-        kdfRow.setOrientation(LinearLayout.HORIZONTAL);
-        tvKdfStd = MwViews.pillButton(this, "标准", true, v -> setKdf(false));
-        tvKdfHigh = MwViews.pillButton(this, "强力（更慢）", false, v -> setKdf(true));
-        kdfRow.addView(tvKdfStd);
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.leftMargin = MwViews.dp(this, 8);
-        tvKdfHigh.setLayoutParams(hlp);
-        kdfRow.addView(tvKdfHigh);
-        kdfCard.addView(kdfRow);
-        TextView kdfTip = MwViews.body(this,
-                "标准：Argon2id 32 MiB × 3\n强力：Argon2id 256 MiB × 6，抗暴力更强，老机可能卡几十秒",
-                MwViews.TEXT_3, 11f);
-        kdfTip.setPadding(0, MwViews.dp(this, 8), 0, 0);
-        kdfCard.addView(kdfTip);
-        root.addView(kdfCard);
-
-        // 文件
-        LinearLayout fileCard = MwViews.card(this, 12);
-        fileCard.addView(MwViews.section(this, "文件"));
+        credCard.addView(MwViews.section(this, "文件"));
         tvFiles = MwViews.body(this, "未选择", MwViews.TEXT_2, 12f);
         tvFiles.setTextIsSelectable(true);
-        fileCard.addView(tvFiles);
+        credCard.addView(tvFiles);
         LinearLayout fileRow = new LinearLayout(this);
         fileRow.setOrientation(LinearLayout.HORIZONTAL);
         fileRow.setPadding(0, MwViews.dp(this, 8), 0, 0);
@@ -219,13 +169,13 @@ public class VaultActivity extends Activity {
         clp.leftMargin = MwViews.dp(this, 8);
         clear.setLayoutParams(clp);
         fileRow.addView(clear);
-        fileCard.addView(fileRow);
-        root.addView(fileCard);
+        credCard.addView(fileRow);
 
-        // 执行
-        LinearLayout runCard = MwViews.card(this, 12);
         btnStart = MwViews.pillButton(this, "开始加密", true, v -> startRun());
-        runCard.addView(btnStart);
+        LinearLayout.LayoutParams bslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bslp.topMargin = MwViews.dp(this, 14);
+        credCard.addView(btnStart, bslp);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
         bar.setProgress(0);
@@ -233,22 +183,81 @@ public class VaultActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, MwViews.dp(this, 6));
         blp.topMargin = MwViews.dp(this, 12);
         bar.setLayoutParams(blp);
-        runCard.addView(bar);
+        credCard.addView(bar);
         tvState = MwViews.body(this, "", MwViews.TEXT_2, 12f);
         tvState.setPadding(0, MwViews.dp(this, 8), 0, 0);
-        runCard.addView(tvState);
-        root.addView(runCard);
+        credCard.addView(tvState);
+
+        // 强度（加密时显示）
+        kdfCard = new LinearLayout(this);
+        kdfCard.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout kdfRow = new LinearLayout(this);
+        kdfRow.setOrientation(LinearLayout.HORIZONTAL);
+        tvKdfStd = MwViews.pillButton(this, "标准", true, v -> setKdf(false));
+        tvKdfHigh = MwViews.pillButton(this, "强力（更慢）", false, v -> setKdf(true));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        kdfRow.addView(tvKdfStd, hlp);
+        LinearLayout.LayoutParams hlp2 = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        hlp2.leftMargin = MwViews.dp(this, 8);
+        kdfRow.addView(tvKdfHigh, hlp2);
+        kdfCard.addView(kdfRow);
+        TextView kdfTip = MwViews.body(this,
+                "标准：Argon2id 32 MiB × 3 · 强力：256 MiB × 6（抗暴力更强，老机可能卡几十秒）",
+                MwViews.TEXT_3, 11f);
+        kdfTip.setPadding(0, MwViews.dp(this, 8), 0, 0);
+        kdfCard.addView(kdfTip);
+        root.addView(pad(MwViews.collapsible(this, "加密强度（默认标准，够用）", kdfCard, false)));
+
+        // 密钥管理（折叠，默认收起）
+        LinearLayout keyBox = new LinearLayout(this);
+        keyBox.setOrientation(LinearLayout.VERTICAL);
+        tvKey = MwViews.body(this, "", MwViews.TEXT_2, 12f);
+        tvKey.setTextIsSelectable(true);
+        keyBox.addView(tvKey);
+        LinearLayout keyRow = new LinearLayout(this);
+        keyRow.setOrientation(LinearLayout.HORIZONTAL);
+        keyRow.setPadding(0, MwViews.dp(this, 8), 0, 0);
+        keyRow.addView(MwViews.pillButton(this, "生成新密钥", false, v -> resetKey()));
+        TextView imp = MwViews.pillButton(this, "导入", false, v -> pickKeyFile());
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        klp.leftMargin = MwViews.dp(this, 8);
+        imp.setLayoutParams(klp);
+        keyRow.addView(imp);
+        TextView exp = MwViews.pillButton(this, "导出", false, v -> exportKey());
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        elp.leftMargin = MwViews.dp(this, 8);
+        exp.setLayoutParams(elp);
+        keyRow.addView(exp);
+        keyBox.addView(keyRow);
+        TextView keyTip = MwViews.body(this,
+                "密钥只保存在本机。丢了密钥，只有口令也打不开；换手机时先用「导出」把密钥带走。",
+                MwViews.TEXT_3, 11f);
+        keyTip.setPadding(0, MwViews.dp(this, 8), 0, 0);
+        keyBox.addView(keyTip);
+        root.addView(pad(MwViews.collapsible(this, "密钥管理（生成 / 导入 / 导出）", keyBox, false)));
 
         resultBox = new LinearLayout(this);
         resultBox.setOrientation(LinearLayout.VERTICAL);
         root.addView(resultBox);
 
         TextView path = MwViews.body(this, "", MwViews.TEXT_3, 11f);
-        path.setPadding(0, MwViews.dp(this, 14), 0, 0);
+        path.setPadding(MwViews.dp(this, 18), MwViews.dp(this, 14), MwViews.dp(this, 18), 0);
         tvPath = path;
         root.addView(path);
 
         return scroll;
+    }
+
+    private View pad(View v) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(MwViews.dp(this, 18), 0, MwViews.dp(this, 18), 0);
+        box.addView(v);
+        return box;
     }
 
     private void setMode(boolean enc) {
@@ -268,7 +277,14 @@ public class VaultActivity extends Activity {
                 : MwViews.outline(this, 100, MwViews.HAIRLINE));
         tabDecrypt.setTextColor(!encrypt ? MwViews.onAccent(this) : MwViews.text2(this));
         pass2Box.setVisibility(encrypt ? View.VISIBLE : View.GONE);
-        kdfCard.setVisibility(encrypt ? View.VISIBLE : View.GONE);
+        if (kdfCard != null) {
+            View kp = (View) kdfCard.getParent();
+            if (kp != null) {
+                kp.setVisibility(encrypt ? View.VISIBLE : View.GONE);
+            } else {
+                kdfCard.setVisibility(encrypt ? View.VISIBLE : View.GONE);
+            }
+        }
         btnStart.setText(encrypt ? "开始加密" : "开始解密");
         if (tvPath != null) {
             tvPath.setText("产物目录：下载/" + OUT_DIR + (encrypt ? "/" : "/解密/"));

@@ -116,85 +116,85 @@ public class SparseFileActivity extends Activity {
         scroll.addView(root, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        root.addView(MwViews.header(this, "本机工具", "稀疏文件制作器", null));
-        root.addView(pad(MwViews.body(this,
-                "填文件名与大小，生成一个「声明大小 = 输入值、磁盘占用 0 字节」的稀疏文件。"
-                        + "不写任何数据，只改文件头的长度字段。",
-                MwViews.TEXT_2, 12.5f)));
+        root.addView(MwViews.header(this, "本机工具", "稀疏文件制作器",
+                "填大小，生成「声明大小 = 输入值、磁盘占用 0 字节」的稀疏文件。不写数据，只改文件头长度。"));
 
-        // ---- 参数卡
-        root.addView(MwViews.section(this, "文件参数"));
-        final LinearLayout form = MwViews.card(this, 2);
+        // ---- 主卡：文件名 + 大小 + 生成
+        final LinearLayout form = MwViews.card(this, 0);
         root.addView(pad(form));
 
-        etName = MwViews.input(this, "文件名（不含后缀）");
+        LinearLayout nameRow = new LinearLayout(this);
+        nameRow.setOrientation(LinearLayout.HORIZONTAL);
+        etName = MwViews.input(this, "文件名");
         etName.setSingleLine(true);
         etName.setInputType(InputType.TYPE_CLASS_TEXT);
         etName.setText("占位");
-        form.addView(etName, fieldLp(0));
-
-        etExt = MwViews.input(this, "后缀名（可留空）");
+        LinearLayout.LayoutParams n1 = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f);
+        nameRow.addView(etName, n1);
+        etExt = MwViews.input(this, "后缀");
         etExt.setSingleLine(true);
         etExt.setInputType(InputType.TYPE_CLASS_TEXT);
         etExt.setText("bin");
-        form.addView(etExt, fieldLp(10));
+        LinearLayout.LayoutParams n2 = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        n2.leftMargin = MwViews.dp(this, 8);
+        nameRow.addView(etExt, n2);
+        form.addView(nameRow, fieldLp(0));
 
-        // 单位
-        final LinearLayout units = new LinearLayout(this);
+        LinearLayout sizeRow = new LinearLayout(this);
+        sizeRow.setOrientation(LinearLayout.HORIZONTAL);
+        sizeRow.setGravity(Gravity.CENTER_VERTICAL);
+        etSize = MwViews.input(this, "大小");
+        etSize.setSingleLine(true);
+        etSize.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etSize.setText("1");
+        etSize.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) { refreshPreview(); }
+        });
+        LinearLayout.LayoutParams s1 = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        sizeRow.addView(etSize, s1);
+        LinearLayout units = new LinearLayout(this);
         units.setOrientation(LinearLayout.HORIZONTAL);
         units.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ulp.leftMargin = MwViews.dp(this, 8);
+        units.setLayoutParams(ulp);
         for (int i = 0; i < UNIT_NAMES.length; i++) {
             final int idx = i;
             final TextView chip = MwViews.chip(this, UNIT_NAMES[i], MwViews.TEXT_2);
             chip.setSingleLine(true);
             chip.setGravity(Gravity.CENTER);
+            chip.setPadding(MwViews.dp(this, 9), MwViews.dp(this, 6),
+                    MwViews.dp(this, 9), MwViews.dp(this, 6));
             chip.setOnClickListener(v -> {
                 unitIndex = idx;
                 paintChips();
                 refreshPreview();
             });
             unitChips[i] = chip;
-            final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i > 0) {
-                lp.leftMargin = MwViews.dp(this, 6);
-            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) lp.leftMargin = MwViews.dp(this, 5);
             units.addView(chip, lp);
         }
-        form.addView(units, fieldLp(12));
-
-        etSize = MwViews.input(this, "大小");
-        etSize.setSingleLine(true);
-        etSize.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etSize.setText("1");
-        etSize.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                refreshPreview();
-            }
-        });
-        form.addView(etSize, fieldLp(10));
+        sizeRow.addView(units);
+        form.addView(sizeRow, fieldLp(10));
 
         tvPreview = MwViews.body(this, "", MwViews.TEXT_3, 11.5f);
         tvPreview.setPadding(MwViews.dp(this, 4), MwViews.dp(this, 8), 0, 0);
         form.addView(tvPreview);
 
         btnCreate = MwViews.pillButton(this, "生成稀疏文件", true, v -> create());
-        form.addView(btnCreate, fieldLp(14));
+        form.addView(btnCreate, fieldLp(12));
 
-        // ---- 位置
-        root.addView(MwViews.section(this, "保存位置"));
-        final LinearLayout where = MwViews.card(this, 2);
-        root.addView(pad(where));
-
+        // ---- 保存位置：默认收起
+        final LinearLayout where = new LinearLayout(this);
+        where.setOrientation(LinearLayout.VERTICAL);
         final LinearLayout targets = new LinearLayout(this);
         targets.setOrientation(LinearLayout.HORIZONTAL);
         for (int i = 0; i < 2; i++) {
@@ -202,6 +202,8 @@ public class SparseFileActivity extends Activity {
             final TextView chip = MwViews.chip(this,
                     i == 0 ? "下载目录（可见）" : "应用目录", MwViews.TEXT_2);
             chip.setGravity(Gravity.CENTER);
+            chip.setPadding(MwViews.dp(this, 10), MwViews.dp(this, 8),
+                    MwViews.dp(this, 10), MwViews.dp(this, 8));
             chip.setOnClickListener(v -> {
                 targetIndex = idx;
                 paintChips();
@@ -209,20 +211,19 @@ public class SparseFileActivity extends Activity {
             targetChips[i] = chip;
             final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i > 0) {
-                lp.leftMargin = MwViews.dp(this, 6);
-            }
+            if (i > 0) lp.leftMargin = MwViews.dp(this, 6);
             targets.addView(chip, lp);
         }
         where.addView(targets);
-
         where.addView(MwViews.body(this,
                 Build.VERSION.SDK_INT >= 29
-                        ? "下载目录：内部存储/Download/" + DOWNLOAD_SUB + "/（文件管理器可见）\n"
-                        + "应用目录：Android/data/" + getPackageName() + "/files/" + SUBDIR + "/"
+                        ? "下载目录：内部存储/Download/" + DOWNLOAD_SUB + "/\n应用目录：Android/data/" + getPackageName() + "/files/" + SUBDIR + "/"
                         : "当前系统低于 Android 10，只能写应用专属目录：\nAndroid/data/"
                         + getPackageName() + "/files/" + SUBDIR + "/",
                 MwViews.TEXT_3, 11.5f), fieldLp(10));
+        root.addView(MwViews.collapsible(this, "保存位置", where, false),
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // ---- 结果卡
         resultCard = MwViews.card(this, 14);
@@ -251,15 +252,18 @@ public class SparseFileActivity extends Activity {
         actions.addView(btnDelete, l2);
         resultCard.addView(actions, fieldLp(12));
 
-        // ---- 说明
-        final LinearLayout tips = MwViews.card(this, 14);
-        tips.addView(MwViews.body(this,
+        // ---- 说明：默认收起
+        final LinearLayout tipsBody = new LinearLayout(this);
+        tipsBody.setOrientation(LinearLayout.VERTICAL);
+        tipsBody.addView(MwViews.body(this,
                 "· 实际占用看的是磁盘块（st_blocks），不是文件头里写的长度。\n"
                         + "· 别往里面写数据：写一个字节就会真占一个块，稀疏立刻消失。\n"
                         + "· 外置 SD 卡多是 exFAT/FAT32，不支持稀疏，会真的占满磁盘，本页会照实标出。\n"
                         + "· 分享给别人后，对方一旦保存/复制，就会按声明大小展开成真实文件。",
                 MwViews.TEXT_2, 12f));
-        root.addView(pad(tips));
+        root.addView(MwViews.collapsible(this, "说明", tipsBody, false),
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         paintChips();
         return scroll;

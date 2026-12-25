@@ -85,8 +85,8 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
     private ScrollView scroll;
     private LinearLayout host;
     private LinearLayout tabRow;
-    private LinearLayout navTree;
-    private GuardSheet.Drawer nav;
+    private LinearLayout cardRow;
+    private String activeCard = "";
     private TextView tvStatus;
     private TextView tvSub;
     /** 「信号现场」那一行：触摸/窗口事件计数每秒就地更新，不重建整张卡。 */
@@ -192,9 +192,6 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
 
     @Override
     public void onBackPressed() {
-        if (nav != null && nav.onBackPressed()) {
-            return;
-        }
         super.onBackPressed();
     }
 
@@ -209,66 +206,43 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
         scroll.setBackground(MwViews.pageBackground(this));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(MwViews.dp(this, 18), MwViews.dp(this, 10),
-                MwViews.dp(this, 18), MwViews.dp(this, 36));
+        col.setPadding(0, 0, 0, MwViews.dp(this, 36));
         scroll.addView(col, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        col.addView(MwViews.header(this, "工具箱", "安全守护", null));
+        col.addView(MwViews.header(this, "工具箱", "安全守护",
+                "先看「现在」这一屏；检测 / 处置 / 溯源 用标签切换，每段一次只看一张卡"));
 
-        col.addView(drawerButton());
+        LinearLayout tabWrap = new LinearLayout(this);
+        tabWrap.setOrientation(LinearLayout.VERTICAL);
+        tabWrap.setPadding(MwViews.dp(this, 18), 0, MwViews.dp(this, 18), 0);
         tabRow = new LinearLayout(this);
         tabRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams trl = new LinearLayout.LayoutParams(
+        tabWrap.addView(tabRow);
+        cardRow = new LinearLayout(this);
+        cardRow.setOrientation(LinearLayout.HORIZONTAL);
+        android.widget.HorizontalScrollView cardScroll = new android.widget.HorizontalScrollView(this);
+        cardScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout.LayoutParams cslp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        trl.topMargin = MwViews.dp(this, 10);
-        col.addView(tabRow, trl);
+        cslp.topMargin = MwViews.dp(this, 8);
+        cardScroll.addView(cardRow);
+        tabWrap.addView(cardScroll, cslp);
+        col.addView(tabWrap);
         buildTabRow();
 
         host = new LinearLayout(this);
         host.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.topMargin = MwViews.dp(this, 4);
+        hlp.topMargin = MwViews.dp(this, 10);
+        hlp.leftMargin = MwViews.dp(this, 18);
+        hlp.rightMargin = MwViews.dp(this, 18);
         col.addView(host, hlp);
 
-        View scrim = GuardSheet.scrim(this);
-        root.addView(scrim, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        int navSpan = (int) (getResources().getDisplayMetrics().heightPixels * 0.7f);
-        LinearLayout panel = GuardSheet.panel(this, 22);
-        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, navSpan);
-        nlp.gravity = Gravity.TOP;
-        panel.addView(GuardSheet.head(this, "目录", null));
-        View grab = GuardSheet.handle(this, "收起");
-        panel.addView(grab, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        ScrollView navScroll = new ScrollView(this);
-        navTree = new LinearLayout(this);
-        navTree.setOrientation(LinearLayout.VERTICAL);
-        navScroll.addView(navTree, new ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        panel.addView(navScroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        root.addView(panel, nlp);
-        nav = new GuardSheet.Drawer(this, true, panel, grab, scrim, navSpan);
         return root;
-    }
-
-    /** 抽屉入口做成一颗看得见的按钮 —— 上一版只有一根 4dp 小横杠，等于没有入口。 */
-    private View drawerButton() {
-        LinearLayout card = MwViews.card(this, 10);
-        card.addView(GuardSheet.pillWide(this, "☰ 目录", false, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                nav.open();
-            }
-        }));
-        return card;
     }
 
     private void buildTabRow() {
@@ -307,39 +281,6 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
         }
     }
 
-    // ------------------------------------------------------------------ 导航树（抽屉）
-
-    private void buildNavTree() {
-        navTree.removeAllViews();
-        for (String[] s : SECTIONS) {
-            final String sid = s[0];
-            boolean open = sid.equals(section);
-            navTree.addView(GuardSheet.navGroup(this, s[1], null, open,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            section = sid;
-                            selectSection(sid, null);
-                            nav.close();
-                        }
-                    }));
-            if (!open) {
-                continue;
-            }
-            for (String card : cardsOf(sid)) {
-                String[] kv = card.split("\\|", 2);
-                final String cid = kv[0];
-                navTree.addView(GuardSheet.navLeaf(this, kv[1], false, new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        selectSection(sid, cid);
-                        nav.close();
-                    }
-                }));
-            }
-        }
-    }
-
     private static String[] cardsOf(String sid) {
         for (String[] c : CARDS) {
             if (c[0].equals(sid)) {
@@ -361,45 +302,83 @@ public class GuardLinkActivity extends Activity implements GuardRuntime.UiSink {
         return cid;
     }
 
-    /** 换段 = 重建那一段的卡片；cardId 非空则滚到那张卡。 */
+    /** 换段：只显示当前选中的那张卡，其余卡在卡片标签里切。 */
     private void selectSection(String sid, String cardId) {
         section = sid;
         host.removeAllViews();
         cards.clear();
-        for (String card : cardsOf(sid)) {
+        String[] cs = cardsOf(sid);
+        String first = cs.length > 0 ? cs[0].split("\\|", 2)[0] : "";
+        activeCard = (cardId != null && cardId.length() > 0) ? cardId : first;
+        for (String card : cs) {
             String cid = card.split("\\|", 2)[0];
             LinearLayout box = MwViews.card(this, 12);
             box.addView(GuardSheet.head(this, cardTitle(sid, cid), null));
+            box.setVisibility(cid.equals(activeCard) ? View.VISIBLE : View.GONE);
             host.addView(box);
             cards.put(sid + "/" + cid, box);
         }
         applyTabs();
-        buildNavTree();
+        applyCardChips();
         renderSection(sid);
         renderStatus();
-        if (cardId != null) {
-            scrollToCard(sid + "/" + cardId);
-        } else {
-            scroll.smoothScrollTo(0, 0);
-        }
-    }
-
-    private void scrollToCard(final String key) {
-        final View target = cards.get(key);
-        if (target == null) {
-            return;
-        }
         scroll.post(new Runnable() {
             @Override
             public void run() {
-                int top = 0;
-                View p = target;
-                while (p != null && p != scroll) {
-                    top += p.getTop();
-                    p = (View) p.getParent();
+                scroll.smoothScrollTo(0, 0);
+            }
+        });
+    }
+
+    /** 卡片标签：一段里的多张卡只显示一张，点标签切换。 */
+    private void applyCardChips() {
+        if (cardRow == null) {
+            return;
+        }
+        cardRow.removeAllViews();
+        for (String card : cardsOf(section)) {
+            final String[] kv = card.split("\\|", 2);
+            final String cid = kv[0];
+            boolean on = cid.equals(activeCard);
+            TextView t = new TextView(this);
+            t.setText(kv.length > 1 ? kv[1] : cid);
+            t.setTextSize(13f);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(MwViews.dp(this, 14), MwViews.dp(this, 8),
+                    MwViews.dp(this, 14), MwViews.dp(this, 8));
+            t.setTextColor(on ? MwViews.onAccent(this) : MwViews.text2(this));
+            t.setBackground(on ? MwViews.accentFill(this, 8, true)
+                    : MwViews.outline(this, 8, MwViews.hairline(this)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (cardRow.getChildCount() > 0) {
+                lp.leftMargin = MwViews.dp(this, 6);
+            }
+            t.setLayoutParams(lp);
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectCard(cid);
                 }
-                scroll.smoothScrollTo(0, Math.max(0,
-                        top - MwViews.dp(GuardLinkActivity.this, 10)));
+            });
+            cardRow.addView(t);
+        }
+    }
+
+    private void selectCard(String cid) {
+        activeCard = cid;
+        for (String card : cardsOf(section)) {
+            String cid2 = card.split("\\|", 2)[0];
+            View box = cards.get(section + "/" + cid2);
+            if (box != null) {
+                box.setVisibility(cid2.equals(activeCard) ? View.VISIBLE : View.GONE);
+            }
+        }
+        applyCardChips();
+        scroll.post(new Runnable() {
+            @Override
+            public void run() {
+                scroll.smoothScrollTo(0, 0);
             }
         });
     }

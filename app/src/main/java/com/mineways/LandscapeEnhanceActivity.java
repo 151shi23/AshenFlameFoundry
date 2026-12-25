@@ -71,8 +71,8 @@ import java.util.Locale;
  */
 public class LandscapeEnhanceActivity extends AppCompatActivity {
 
-    private static final int BG = 0xFF0F1013, PANEL = 0xFF15171A, PANEL2 = 0xFF1C1F24,
-            DIM2 = 0xFF5C6268, ACCENT = 0xFFD9603A;
+    // 主题令牌（运行时从当前主题取，微信主题下自动是 #EDEDED 底 / 白卡 / 微信绿）
+    private int BG, PANEL, PANEL2, DIM2, ACCENT, LINE;
     private int TEXT = 0xFFEDEDED, DIM = 0xFF8A9099;
 
     private static final String ALBUM = "风景增强";
@@ -157,6 +157,12 @@ public class LandscapeEnhanceActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        BG = com.mineways.ui.MwViews.bg(this);
+        PANEL = com.mineways.ui.MwViews.surface(this);
+        PANEL2 = com.mineways.ui.MwViews.surfaceHigh(this);
+        DIM2 = com.mineways.ui.MwViews.text3(this);
+        ACCENT = com.mineways.ui.MwViews.accent(this);
+        LINE = com.mineways.ui.MwViews.hairline(this);
         TEXT = com.mineways.ui.MwViews.text(this);
         DIM = com.mineways.ui.MwViews.text2(this);
         setContentView(build());
@@ -179,13 +185,15 @@ public class LandscapeEnhanceActivity extends AppCompatActivity {
 
     private View build() {
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(BG);
+        sv.setFillViewport(true);
+        sv.setBackground(com.mineways.ui.MwViews.pageBackground(this));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(16), dp(20), dp(16), dp(28));
+        col.setPadding(0, 0, 0, dp(28));
         sv.addView(col);
 
-        col.addView(title("风景增强"));
+        col.addView(com.mineways.ui.MwViews.header(this, "本机工具", "风景增强",
+                "多尺度感知 + 逐块修改计划：白平衡 / 去雾 / 提亮 / 局部对比 / OKLab 提饱和 / 锐化，全程本机计算"));
         col.addView(body(DIM, 12.5f, 8, "对标大疆 Osmo Pocket 直出观感：先做多尺度感知与逐块修改计划，再按场景自适应地"
                 + "走白平衡、去雾、提亮、局部对比、OKLab 提饱和、清晰度与锐化。全程本机计算，不联网、不上传。"));
 
@@ -362,8 +370,10 @@ public class LandscapeEnhanceActivity extends AppCompatActivity {
         Button b = new Button(this);
         b.setText(text);
         b.setAllCaps(false);
-        b.setTextColor(secondary ? DIM : Color.WHITE);
-        b.setBackground(round(secondary ? PANEL2 : ACCENT, 12));
+        b.setTextColor(secondary ? DIM : com.mineways.ui.MwViews.onAccent(this));
+        b.setBackground(secondary
+                ? outlineCard(PANEL, LINE, 12)
+                : round(ACCENT, 12));
         b.setStateListAnimator(null);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(46), 1f);
         lp.leftMargin = dp(4);
@@ -378,7 +388,7 @@ public class LandscapeEnhanceActivity extends AppCompatActivity {
         ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         s.setAdapter(ad);
         s.setSelection(def);
-        s.setBackground(round(PANEL2, 10));
+        s.setBackground(outlineCard(PANEL, LINE, 10));
         s.setLayoutParams(matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT, 8));
         return s;
     }
@@ -387,6 +397,12 @@ public class LandscapeEnhanceActivity extends AppCompatActivity {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(dp(radiusDp));
+        return d;
+    }
+
+    private GradientDrawable outlineCard(int fill, int stroke, int radiusDp) {
+        GradientDrawable d = round(fill, radiusDp);
+        d.setStroke(1, stroke);
         return d;
     }
 
