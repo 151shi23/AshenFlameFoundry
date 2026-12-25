@@ -208,6 +208,16 @@ public final class PluginBridge {
             }
             return;
         }
+        if (requestCode == PluginBridgeGuard.REQ_GUARD_AUDIT) {
+            guard().onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        if (requestCode == PluginBridgeVault.REQ_VAULT_FILES
+                || requestCode == PluginBridgeVault.REQ_VAULT_KEY_IN
+                || requestCode == PluginBridgeVault.REQ_VAULT_KEY_OUT) {
+            vault().onActivityResult(requestCode, resultCode, data);
+            return;
+        }
         if (requestCode != REQ_PICK) return;
         if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
             pickUri = data.getData();
@@ -1577,6 +1587,100 @@ public final class PluginBridge {
 
     @JavascriptInterface
     public String hostPlazaOpen(String id) { return plaza().hostPlazaOpen(id); }
+
+    // ---------------------------------------------------------------- 本机工具页接管桥（安全守护 / 稀疏文件 / 文件保险箱）
+
+    @JavascriptInterface
+    public String hostGuard() { return guard().state().toString(); }
+
+    @JavascriptInterface
+    public String hostGuardAct(String action, String arg) { return guard().act(action, arg).toString(); }
+
+    @JavascriptInterface
+    public String hostGuardAuditPick() {
+        guard().pickAudit();
+        return "{\"ok\":true}";
+    }
+
+    @JavascriptInterface
+    public String hostSparse() { return sparse().state().toString(); }
+
+    @JavascriptInterface
+    public String hostSparseCreate(String name, String ext, String size, int unit, int target) {
+        return sparse().create(name, ext, size, unit, target).toString();
+    }
+
+    @JavascriptInterface
+    public String hostSparseCopy() { return sparse().copy().toString(); }
+
+    @JavascriptInterface
+    public String hostSparseShare() { return sparse().share().toString(); }
+
+    @JavascriptInterface
+    public String hostSparseDelete() { return sparse().delete().toString(); }
+
+    @JavascriptInterface
+    public String hostVault() { return vault().state().toString(); }
+
+    @JavascriptInterface
+    public String hostVaultPickFiles() {
+        vault().pickFiles();
+        return "{\"ok\":true}";
+    }
+
+    @JavascriptInterface
+    public String hostVaultClearFiles() {
+        vault().clearFiles();
+        return "{\"ok\":true}";
+    }
+
+    @JavascriptInterface
+    public String hostVaultStrength(boolean strong) {
+        vault().setStrength(strong);
+        return "{\"ok\":true}";
+    }
+
+    @JavascriptInterface
+    public String hostVaultKey(String op, String text) { return vault().keyOp(op, text).toString(); }
+
+    @JavascriptInterface
+    public String hostVaultKeyImportFile() {
+        vault().pickKeyImport();
+        return "{\"ok\":true}";
+    }
+
+    @JavascriptInterface
+    public String hostVaultKeyExportFile() {
+        vault().pickKeyExport();
+        return "{\"ok\":true}";
+    }
+
+    @JavascriptInterface
+    public String hostVaultStart(String mode, String pass1, String pass2) {
+        return vault().start(mode, pass1, pass2).toString();
+    }
+
+    @JavascriptInterface
+    public String hostVaultShare(int index) { return vault().share(index).toString(); }
+
+    private PluginBridgeGuard guardHolder;
+    private PluginBridgeSparse sparseHolder;
+    private PluginBridgeVault vaultHolder;
+
+    private PluginBridgeGuard guard() {
+        if (guardHolder == null) guardHolder = new PluginBridgeGuard(this);
+        return guardHolder;
+    }
+
+    private PluginBridgeSparse sparse() {
+        if (sparseHolder == null) sparseHolder = new PluginBridgeSparse(this);
+        return sparseHolder;
+    }
+
+    private PluginBridgeVault vault() {
+        if (vaultHolder == null) vaultHolder = new PluginBridgeVault(this);
+        return vaultHolder;
+    }
 
     private PluginBridgePlaza plazaHolder;
 

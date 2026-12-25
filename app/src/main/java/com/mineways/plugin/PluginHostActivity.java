@@ -87,6 +87,15 @@ public class PluginHostActivity extends Activity {
                 || low.equals("com.mineways.ui.skin.skinactivity")) {
             // 微信主题整页接管「界面与主题」后，WeUI 主题页用它打开原生高级编辑器
             cls = "com.mineways.ui.skin.SkinActivity";
+        } else if (low.equals("guard") || low.equals("guardlink")
+                || low.equals("com.mineways.guardlink.guardlinkactivity")) {
+            cls = "com.mineways.guardlink.GuardLinkActivity";
+        } else if (low.equals("sparse") || low.equals("sparsefile")
+                || low.equals("com.mineways.sparsefileactivity")) {
+            cls = "com.mineways.SparseFileActivity";
+        } else if (low.equals("vault") || low.equals("vaultactivity")
+                || low.equals("com.mineways.vault.vaultactivity")) {
+            cls = "com.mineways.vault.VaultActivity";
         } else {
             return false;
         }

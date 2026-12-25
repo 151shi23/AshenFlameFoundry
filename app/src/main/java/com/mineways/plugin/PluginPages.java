@@ -45,7 +45,7 @@ public final class PluginPages {
     private static final String[] PROTECTED = {
             "UpdateGateActivity", "CloudGateActivity", "LegalActivity", "LegalConsentActivity",
             "LoginActivity", "PluginHostActivity", "PluginSettingsActivity",
-            "PluginLinkActivity", "PluginProbeActivity", "GuardLinkActivity", "GuardConfirmActivity",
+            "PluginLinkActivity", "PluginProbeActivity", "GuardConfirmActivity",
             "MagicLoader", "GameActivity", "MainActivity",
     };
 
@@ -75,6 +75,12 @@ public final class PluginPages {
             {"storagecenter", "StorageCenterActivity"},
             {"storage-center", "StorageCenterActivity"},
             {"storage_center", "StorageCenterActivity"},
+            {"guard", "GuardLinkActivity"},
+            {"guardlink", "GuardLinkActivity"},
+            {"guard_link", "GuardLinkActivity"},
+            {"sparse", "SparseFileActivity"},
+            {"sparsefile", "SparseFileActivity"},
+            {"vault", "VaultActivity"},
     };
 
     /** 把一个目标名（全类名 / 简单类名 / 别名）归一化成小写的简单类名。 */
