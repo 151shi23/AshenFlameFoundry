@@ -115,6 +115,9 @@ public class PackConvertActivity extends Activity {
         DIM = com.mineways.ui.MwViews.text2(this);
         toBedrock = "java2bedrock".equals(getIntent().getStringExtra("dir"));
         setContentView(buildRoot());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "材质包转换", "在 Java 与基岩版材质包之间转换");
         applyDirection();
         probeKernel();
         useAiDir();

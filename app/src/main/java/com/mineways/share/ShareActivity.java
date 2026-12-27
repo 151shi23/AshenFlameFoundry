@@ -89,6 +89,9 @@ public class ShareActivity extends Activity {
         int pad = dp(14);
         root.setPadding(pad, dp(10), pad, 0);
         setContentView(root);
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.FORM,
+                "设置分享", "导出、导入与历史记录");
 
         // 顶栏
         LinearLayout bar = new LinearLayout(this);

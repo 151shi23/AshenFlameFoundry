@@ -1,13 +1,18 @@
 package com.mineways.mocap;
 
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -19,6 +24,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.RadioButton;
@@ -29,6 +35,7 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.camera.view.PreviewView;
 import androidx.core.content.FileProvider;
@@ -63,11 +70,19 @@ public class MocapActivity extends AppCompatActivity {
     private static final int REQ_CSV = 12;
     private static final int REQ_JSON = 13;
     private static final int REQ_PREVIEW = 14;
+    private static final int REQ_VIDEO = 15;
+    private static final int REQ_RIG = 16;
+    private static final int REQ_ADD = 17;
+    private static final int REQ_BBMODEL = 18;
     /** 生成选项持久化（SharedPreferences，重启后保留）。 */
     private static final String PREFS = "mocap_ui";
     private static final String K_JUMP = "opt_jump", K_FINGER = "opt_finger", K_ULTRA = "opt_ultra";
     /** Blockbench 动画字段选项（见 AnimSpec）：平滑 / 覆盖前序 / 保持末帧。 */
     private static final String K_SMOOTH = "opt_smooth", K_OVERRIDE = "opt_override", K_HOLD = "opt_hold";
+    /** 增强选项持久化：躯干主动 / 脚部 / 三节指骨 / 表情 / 倒计时 / 前摄 / 分辨率 / 模型档位。 */
+    private static final String K_TORSO = "opt_torso", K_FEET = "opt_feet", K_FINGER3 = "opt_finger3";
+    private static final String K_EXPR = "opt_expr", K_COUNTDOWN = "opt_countdown";
+    private static final String K_CAM = "cam_front", K_RES = "cam_res", K_MODEL = "cam_model";
     /** RDP 抽帧容差：0.5° = 原包验证过的保真上限（E5：max 0.493°）。 */
     private static final double TOL_DEG = 0.5;
 
@@ -95,6 +110,50 @@ public class MocapActivity extends AppCompatActivity {
     private Spinner modeSpin;
     private TextView modeHint;
     private RadioGroup sensorLimbs;
+
+    // ---- 网页子传感器（多设备）：其它手机/手表浏览器打开网页接入，绑不同肢体并行采集 ----
+    private SensorWebServer webServer;
+    private LinearLayout webBox;
+    private LinearLayout webNodesBox;
+    private LinearLayout webShareBox;
+    private TextView webStatus;
+    private TextView webResult;
+    private TextView webEmpty;
+    private ImageView webQr;
+    private Button webStartBtn;
+    private Button webCollectBtn;
+    private boolean webCollecting;
+    private boolean webGenerating;
+    private boolean webAutoStarted;
+    /** 设备接入后的 3 秒开始倒计时（主机与子设备同步显示，避免静默开始校准导致用户没准备好）。 */
+    private boolean webCountdownRunning;
+    private long webCountdownStart;
+    private int webCountdownLeft;
+    private String webUrl;
+    private String webNodeSig = "";
+    private final java.util.Map<String, WebNodeRow> webRows = new java.util.LinkedHashMap<>();
+    private final Runnable webTick = new Runnable() {
+        @Override
+        public void run() {
+            if (webServer == null || isFinishing() || isDestroyed()) return;
+            refreshWebUi();
+        }
+    };
+
+    /** 节点行缓存：节点集合不变时只更新文字，不重建按钮（重建会让正在点的按钮丢失点击）。 */
+    private static final class WebNodeRow {
+        final WebSensorNode node;
+        final TextView head;
+        final Button boneBtn;
+        final Button revBtn;
+
+        WebNodeRow(WebSensorNode node, TextView head, Button boneBtn, Button revBtn) {
+            this.node = node;
+            this.head = head;
+            this.boneBtn = boneBtn;
+            this.revBtn = revBtn;
+        }
+    }
 
     private PoseCaptureBridge bridge;
     private PreviewView preview;
@@ -127,6 +186,32 @@ public class MocapActivity extends AppCompatActivity {
     /** 生成后那颗「编辑这个动画」按钮，同样只保留一个。 */
     private View genEditBtn;
 
+    // ---- 采集增强：前后摄 / 分辨率 / 模型档位 / 倒计时 / 暂停 / 时长上限 / 实时读数 / 回放 ----
+    private boolean cameraFront = true;
+    private int resW = 960, resH = 720;
+    private String modelPref = "";
+    private boolean countdownOn = true;
+    private int countdownSec = 3;
+    private boolean pausedUi = false;
+    private boolean autoGenDone = false;
+    private int tickGen = 0;
+    private static final long MAX_RECORD_MS = 120000L;
+    private CheckBox cbCountdown;
+    private TextView liveStatus;
+    private Button pauseBtn, playbackBtn;
+
+    // ---- 生成增强：躯干主动 / 脚部 / 三节指骨 / 表情 / 自定义骨架 / 身高比例 ----
+    private CheckBox cbTorso, cbFeet, cbFingers3, cbExpression;
+    private EditText heightScaleField;
+    private RigConfig customRig;
+    private TextView rigInfo;
+
+    // ---- 编辑器增强：撤销重做 / 关键帧 / 复制粘贴 / 叠加 / 裁剪 / 根位移 ----
+    private final UndoStack undoStack = new UndoStack(40);
+    private List<KeyframeDecimator.Sample> copiedBone;
+    private String copiedBoneName;
+    private EditText addWeightField;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -134,6 +219,9 @@ public class MocapActivity extends AppCompatActivity {
         ScrollView sc = new ScrollView(this);
         sc.addView(root);
         setContentView(sc);
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "动作捕捉", "采集动作、编辑时间轴并导出动画");
         Uri open = com.mineways.open.OpenInbox.take(this);
         if (open != null) {
             acceptIncoming(open);
@@ -171,10 +259,22 @@ public class MocapActivity extends AppCompatActivity {
     // ------------------------------------------------------------------ 首页
 
     private LinearLayout buildHome() {
+        cameraFront = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(K_CAM, true);
+        String res = getSharedPreferences(PREFS, MODE_PRIVATE).getString(K_RES, "960x720");
+        try {
+            String[] wh = res.split("x");
+            resW = Integer.parseInt(wh[0]);
+            resH = Integer.parseInt(wh[1]);
+        } catch (Throwable ignored) {
+            resW = 960;
+            resH = 720;
+        }
+        modelPref = getSharedPreferences(PREFS, MODE_PRIVATE).getString(K_MODEL, "");
         LinearLayout box = column();
-        box.addView(title("动作捕捉"));
-        box.addView(note("把手机画面里的人，直接变成 Blockbench / 基岩版动画。\n"
-                + "全身入画、距离 1.5~2.5 米、光线均匀，效果最好。"));
+        box.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "动作捕捉", "把手机画面里的人，直接变成 Blockbench / 基岩版动画。"));
+        box.addView(note("全身入画、距离 1.5~2.5 米、光线均匀，效果最好。"));
 
         // 1. 主入口：只留三件事，其余收进折叠区。
         LinearLayout liveCard = panel();
@@ -187,10 +287,13 @@ public class MocapActivity extends AppCompatActivity {
 
         LinearLayout fileCard = panel();
         fileCard.addView(title("已有文件"));
-        fileCard.addView(note("CSV 解算，或直接编辑/预览 .animation.json"));
+        fileCard.addView(note("CSV / 视频离线解算，或直接编辑/预览 .animation.json"));
         Button csv = button("从 CSV 生成");
         csv.setOnClickListener(v -> pickCsv());
         fileCard.addView(csv);
+        Button video = button("从视频文件导入（离线逐帧识别）");
+        video.setOnClickListener(v -> pickVideo());
+        fileCard.addView(video);
         LinearLayout fileRow = new LinearLayout(this);
         fileRow.setOrientation(LinearLayout.HORIZONTAL);
         Button edit = button("编辑动画");
@@ -277,6 +380,69 @@ public class MocapActivity extends AppCompatActivity {
         sensorCard.addView(sensorBox);
         box.addView(sensorCard);
 
+        // 2b. 网页子传感器（多设备）：保留上面的单设备链路，这里新增浏览器节点聚合
+        LinearLayout webCard = panel();
+        webCard.addView(title("网页子传感器（多设备）"));
+        webCard.addView(note("其它手机 / 手表连同一 WiFi 或主机热点，浏览器打开网页即可接入，每台设备绑一根肢体。"
+                + "设备接入后自动校准并开始采集，做完动作点「停止并生成动画」。"));
+        webBox = new LinearLayout(this);
+        webBox.setOrientation(LinearLayout.VERTICAL);
+        webBox.setVisibility(View.GONE);
+        webStartBtn = button("开启网页采集");
+        webStartBtn.setOnClickListener(v -> {
+            if (webServer == null) startWebServer();
+            else stopWebServer();
+        });
+        webBox.addView(webStartBtn);
+        webQr = new ImageView(this);
+        webQr.setVisibility(View.GONE);
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(dp(200), dp(200));
+        qlp.gravity = Gravity.CENTER_HORIZONTAL;
+        qlp.topMargin = dp(8);
+        webBox.addView(webQr, qlp);
+        // 无法扫码的设备：复制地址 / 复制「手动接入地址 + 配对码」
+        LinearLayout copyRow = new LinearLayout(this);
+        copyRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button copyUrl = button("复制地址");
+        copyUrl.setOnClickListener(v -> copyText("mocap-web", webUrl == null ? "" : webUrl, "已复制网页地址"));
+        Button copyManual = button("复制手动接入");
+        copyManual.setOnClickListener(v -> {
+            if (webServer != null) {
+                copyText("mocap-web", webServer.manualUrl() + "  配对码 " + webServer.token(),
+                        "已复制手动接入信息（地址 + 配对码）");
+            }
+        });
+        copyRow.addView(copyUrl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        copyRow.addView(copyManual, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        webBox.addView(copyRow);
+        webStatus = note("未开启");
+        webBox.addView(webStatus);
+        webEmpty = note("还没有设备接入：子设备浏览器打开上面地址（或扫二维码，首次证书警告点「高级 → 继续前往」），"
+                + "输入配对码即可。设备上线后 3 秒倒计时自动校准（保持静止 2 秒），之后做动作，点「停止并生成动画」。");
+        webBox.addView(webEmpty);
+        webNodesBox = new LinearLayout(this);
+        webNodesBox.setOrientation(LinearLayout.VERTICAL);
+        webBox.addView(webNodesBox);
+        webResult = note("");
+        webBox.addView(webResult);
+        webShareBox = new LinearLayout(this);
+        webShareBox.setOrientation(LinearLayout.VERTICAL);
+        webBox.addView(webShareBox);
+        webCollectBtn = button("开始采集（自动校准）");
+        webCollectBtn.setEnabled(false);
+        webCollectBtn.setOnClickListener(v -> toggleWebCollect());
+        webBox.addView(webCollectBtn);
+        Button webToggle = button("展开网页子传感器");
+        webToggle.setOnClickListener(v -> {
+            boolean show = webBox.getVisibility() != View.VISIBLE;
+            webBox.setVisibility(show ? View.VISIBLE : View.GONE);
+            webToggle.setText(show ? "收起网页子传感器" : "展开网页子传感器");
+            if (show && webServer == null) startWebServer();
+        });
+        webCard.addView(webToggle);
+        webCard.addView(webBox);
+        box.addView(webCard);
+
         // 3. 生成设置：默认收起。
         LinearLayout settingsCard = panel();
         settingsCard.addView(title("生成设置"));
@@ -303,6 +469,34 @@ public class MocapActivity extends AppCompatActivity {
         settingsBox.addView(cbOverride);
         settingsBox.addView(cbHold);
         settingsBox.addView(cbBvh);
+
+        // 增强选项：躯干主动 / 脚部 / 三节指骨 / 表情 / 身高比例 / 自定义骨架
+        cbTorso = check("躯干旋转 + 根位移全轴（body 主动）", pref(K_TORSO, true));
+        cbFeet = check("脚部 / 脚趾 + 滑步抑制", pref(K_FEET, true));
+        cbFingers3 = check("手指三节（每指 3 骨，替代单节）", pref(K_FINGER3, true));
+        cbExpression = check("程序化表情（眨眼 / 嘴型）", pref(K_EXPR, false));
+        cbTorso.setOnCheckedChangeListener((b, on) -> savePref(K_TORSO, on));
+        cbFeet.setOnCheckedChangeListener((b, on) -> savePref(K_FEET, on));
+        cbFingers3.setOnCheckedChangeListener((b, on) -> savePref(K_FINGER3, on));
+        cbExpression.setOnCheckedChangeListener((b, on) -> savePref(K_EXPR, on));
+        settingsBox.addView(cbTorso);
+        settingsBox.addView(cbFeet);
+        settingsBox.addView(cbFingers3);
+        settingsBox.addView(cbExpression);
+
+        heightScaleField = numField("身高比例标定（0.5~2.0，1=标准人模）", "1.0");
+        settingsBox.addView(heightScaleField);
+        Button importRig = button("导入自定义骨架 JSON");
+        importRig.setOnClickListener(v -> pickRig());
+        settingsBox.addView(importRig);
+        Button resetRig = button("恢复默认骨架");
+        resetRig.setOnClickListener(v -> {
+            customRig = null;
+            if (rigInfo != null) rigInfo.setText("骨架：默认（原版人模）");
+        });
+        settingsBox.addView(resetRig);
+        rigInfo = note("骨架：默认（原版人模）");
+        settingsBox.addView(rigInfo);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -357,6 +551,414 @@ public class MocapActivity extends AppCompatActivity {
         lp.bottomMargin = dp(10);
         p.setLayoutParams(lp);
         return p;
+    }
+
+    // ------------------------------------------------------------------ 网页子传感器（多设备）
+
+    private void startWebServer() {
+        if (webServer != null) return;
+        try {
+            SensorWebServer srv = new SensorWebServer(this, () -> {
+                if (isFinishing() || isDestroyed()) return;
+                ui.post(this::refreshWebUi);
+            });
+            srv.start();
+            webServer = srv;
+            webCollecting = false;
+            webGenerating = false;
+            webAutoStarted = false;
+            webCountdownRunning = false;
+            webCountdownLeft = 0;
+            webNodeSig = "";
+            webRows.clear();
+            webUrl = srv.url();
+            showWebQr(webUrl);
+            if (webStartBtn != null) webStartBtn.setText("关闭网页采集");
+            if (webResult != null) webResult.setText("");
+            if (webShareBox != null) webShareBox.removeAllViews();
+            refreshWebUi();
+        } catch (Throwable e) {
+            if (webStatus != null) webStatus.setText("网页采集启动失败：" + e);
+        }
+    }
+
+    private void showWebQr(String url) {
+        if (webQr == null) return;
+        try {
+            Bitmap qr = com.mineways.ui.skin.MwThemeQr.INSTANCE.encode(url, dp(200));
+            if (qr != null) {
+                webQr.setImageBitmap(qr);
+                webQr.setVisibility(View.VISIBLE);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void stopWebServer() {
+        ui.removeCallbacks(webTick);
+        if (webServer != null) {
+            try {
+                webServer.stop();
+            } catch (Throwable ignored) {
+            }
+            webServer = null;
+        }
+        webCollecting = false;
+        webGenerating = false;
+        webAutoStarted = false;
+        webCountdownRunning = false;
+        webCountdownLeft = 0;
+        webNodeSig = "";
+        webRows.clear();
+        webUrl = null;
+        if (webQr != null) {
+            webQr.setImageBitmap(null);
+            webQr.setVisibility(View.GONE);
+        }
+        if (webStartBtn != null) webStartBtn.setText("开启网页采集");
+        if (webNodesBox != null) webNodesBox.removeAllViews();
+        if (webShareBox != null) webShareBox.removeAllViews();
+        if (webStatus != null) webStatus.setText("未开启");
+        if (webEmpty != null) webEmpty.setVisibility(View.GONE);
+        if (webResult != null) webResult.setText("");
+        if (webCollectBtn != null) {
+            webCollectBtn.setText("开始采集（自动校准）");
+            webCollectBtn.setEnabled(false);
+        }
+    }
+
+    /** 定时 / 节点变化时刷新：状态、节点列表（行缓存，不重建按钮）、按钮文案与自动开始逻辑。 */
+    private void refreshWebUi() {
+        SensorWebServer srv = webServer;
+        if (srv == null || isFinishing() || isDestroyed()) return;
+        final WebSensorSession session = srv.session();
+        long now = SystemClock.elapsedRealtime();
+        // 定时兜底：收尾长时间卡在校准态的节点，推进会话阶段
+        session.tick(now);
+
+        // 网络切换（先开服务后连热点 / WiFi）时 IP 会变：URL 与二维码跟着刷新
+        String curUrl = srv.url();
+        if (!curUrl.equals(webUrl)) {
+            webUrl = curUrl;
+            showWebQr(webUrl);
+        }
+
+        WebSensorSession.Phase ph = session.phase();
+        // 阶段与 UI 状态对齐：会话已经回到 IDLE 但界面还以为在采集 → 收尾，避免卡在「采集中」
+        if (webCollecting && ph == WebSensorSession.Phase.IDLE) {
+            webCollecting = false;
+            if (session.totalSamples() > 0 && !webGenerating) {
+                finishWebCollect(srv);
+            }
+        }
+        // 有设备在线且还没有任何本轮数据 → 3 秒倒计时（主机与子设备同步提示）后再自动校准 + 采集；
+        // 只自动一次，失败后由用户点按钮重试，避免静默开始校准导致动作/姿态没准备好。
+        if (!webAutoStarted && !webCollecting && !webGenerating
+                && ph == WebSensorSession.Phase.IDLE
+                && session.totalSamples() == 0 && session.onlineCount(now) > 0) {
+            if (!webCountdownRunning) {
+                webCountdownRunning = true;
+                webCountdownStart = now;
+                webCountdownLeft = 3;
+                if (webResult != null) webResult.setText("");
+                if (webShareBox != null) webShareBox.removeAllViews();
+                srv.broadcastCountdown(3);
+            }
+            long elapsed = now - webCountdownStart;
+            int left = 3 - (int) (elapsed / 1000L);
+            if (left != webCountdownLeft) {
+                webCountdownLeft = left;
+                srv.broadcastCountdown(Math.max(0, left));
+            }
+            if (elapsed >= 3000L) {
+                webCountdownRunning = false;
+                if (session.startCollect(now)) {
+                    webAutoStarted = true;
+                    webCollecting = true;
+                }
+            }
+        } else if (webCountdownRunning && (webCollecting || webGenerating || session.onlineCount(now) == 0)) {
+            webCountdownRunning = false;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("已开启 · 配对码 ").append(srv.token())
+                .append(" · 端口 ").append(srv.port()).append("\n")
+                .append("地址 ").append(curUrl).append("\n")
+                .append("无法扫码：子设备浏览器打开 ").append(srv.manualUrl()).append(" 后输入配对码");
+        if (webGenerating) {
+            sb.append("\n状态：解算中…");
+        } else if (webCountdownRunning) {
+            sb.append("\n状态：").append(Math.max(1, webCountdownLeft))
+                    .append(" 秒后开始校准，请让所有设备保持静止…");
+        } else if (webCollecting) {
+            sb.append("\n状态：");
+            if (ph == WebSensorSession.Phase.CALIBRATING) sb.append("校准中：让所有设备保持静止 2 秒…");
+            else if (ph == WebSensorSession.Phase.RECORDING) sb.append("采集中：可以开始做动作");
+            else sb.append("等待设备发来样本（确认子设备网页已开始采集）");
+            sb.append(" · 已收 ").append(session.totalFrames()).append(" 帧");
+        } else if (session.totalSamples() > 0) {
+            sb.append("\n状态：已停止 · 上一轮 ").append(session.totalSamples())
+                    .append(" 个样本（点「重新采集」清空重来）");
+        } else {
+            sb.append("\n状态：等待设备接入");
+        }
+        webStatus.setText(sb.toString());
+
+        // 节点列表：只在节点集合变化时重建行，其余只更新文字
+        List<WebSensorNode> nodes = session.nodes();
+        StringBuilder sig = new StringBuilder();
+        for (WebSensorNode n : nodes) sig.append(n.id).append(',');
+        if (!sig.toString().equals(webNodeSig)) {
+            webNodeSig = sig.toString();
+            webNodesBox.removeAllViews();
+            webRows.clear();
+            for (final WebSensorNode n : nodes) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.VERTICAL);
+                row.setPadding(0, dp(8), 0, dp(8));
+                TextView head = new TextView(this);
+                head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                head.setTextColor(0xFFFFFFFF);
+                row.addView(head);
+                LinearLayout btns = new LinearLayout(this);
+                btns.setOrientation(LinearLayout.HORIZONTAL);
+                Button bBone = button("肢体");
+                bBone.setOnClickListener(v -> pickWebBone(n));
+                Button bRev = button("倒装");
+                bRev.setOnClickListener(v -> {
+                    if (webServer == null) return;
+                    n.reversed = !n.reversed;
+                    webServer.pushBind(n);
+                    refreshWebUi();
+                });
+                btns.addView(bBone, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                btns.addView(bRev, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                row.addView(btns);
+                webNodesBox.addView(row);
+                webRows.put(n.id, new WebNodeRow(n, head, bBone, bRev));
+            }
+        }
+        if (webEmpty != null) webEmpty.setVisibility(nodes.isEmpty() ? View.VISIBLE : View.GONE);
+        for (WebNodeRow r : webRows.values()) {
+            WebSensorNode n = r.node;
+            String state;
+            if (!n.online(now)) state = n.disconnected ? "已断开（保留 " + n.rv.size() + " 样本）" : "离线";
+            else if (n.calibrating) state = "校准中";
+            else if (n.calibFailed) state = "校准失败（没收到样本）";
+            else if (n.recording) state = "采集中";
+            else state = "已连接";
+            String rtt = n.rttMs >= 0 ? (" · 延迟 " + Math.round(n.rttMs) + "ms") : "";
+            String extra = "";
+            if (n.calibUnstable) extra += " · 校准晃动 " + Math.round(n.calibJitterDeg) + "°";
+            if (n.dupFrames > 0) extra += " · 重复帧 " + n.dupFrames;
+            if (n.badFrames > 0) extra += " · 无效帧 " + n.badFrames;
+            r.head.setText(n.name + "（" + n.id + "） · " + state + " · 帧 " + n.frames + rtt + extra
+                    + "\n" + n.capsText());
+            r.boneBtn.setText("肢体：" + n.bone.label);
+            r.revBtn.setText(n.reversed ? "倒装：是" : "倒装：否");
+        }
+
+        // 主按钮：一个按钮走完「开始 → 停止并生成 → 重新采集」
+        if (webCollectBtn != null) {
+            if (webGenerating) {
+                webCollectBtn.setText("解算中…");
+                webCollectBtn.setEnabled(false);
+            } else if (webCountdownRunning) {
+                webCollectBtn.setText("即将开始校准（倒计时 " + Math.max(1, webCountdownLeft) + " 秒）…");
+                webCollectBtn.setEnabled(false);
+            } else if (webCollecting) {
+                webCollectBtn.setText("停止并生成动画");
+                webCollectBtn.setEnabled(true);
+            } else if (session.totalSamples() > 0) {
+                webCollectBtn.setText("重新采集（清空上一轮）");
+                webCollectBtn.setEnabled(session.onlineCount(now) > 0);
+            } else {
+                webCollectBtn.setText("开始采集（自动校准）");
+                webCollectBtn.setEnabled(session.onlineCount(now) > 0);
+            }
+        }
+        ui.removeCallbacks(webTick);
+        ui.postDelayed(webTick, 600);
+    }
+
+    /** 骨骼选择弹窗：直接点选 4 根肢体之一（占用中的标出占用者）。 */
+    private void pickWebBone(final WebSensorNode self) {
+        final SensorWebServer srv = webServer;
+        if (srv == null) return;
+        final SensorMocap.Limb[] all = {SensorMocap.Limb.RIGHT_ARM, SensorMocap.Limb.LEFT_ARM,
+                SensorMocap.Limb.LEFT_LEG, SensorMocap.Limb.RIGHT_LEG};
+        String[] labels = new String[all.length];
+        for (int i = 0; i < all.length; i++) {
+            String owner = null;
+            for (WebSensorNode x : srv.session().nodes()) {
+                if (!x.id.equals(self.id) && x.bone == all[i]) {
+                    owner = x.name;
+                    break;
+                }
+            }
+            labels[i] = all[i].label
+                    + (all[i] == self.bone ? "（当前）" : (owner != null ? "（" + owner + " 占用）" : ""));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(self.name + " 绑定哪根肢体？")
+                .setItems(labels, (d, which) -> {
+                    if (webServer == null) return;
+                    SensorMocap.Limb want = all[which];
+                    String owner = null;
+                    for (WebSensorNode x : webServer.session().nodes()) {
+                        if (!x.id.equals(self.id) && x.bone == want) { owner = x.name + "（" + x.id + "）"; break; }
+                    }
+                    SensorMocap.Limb got = webServer.session().assignBone(self.id, want);
+                    webServer.pushBind(self);
+                    if (got != want) {
+                        if (got == self.bone) {
+                            toast(want.label + " 已被 " + (owner == null ? "其它节点" : owner)
+                                    + " 占用，四根肢体已满，未修改");
+                        } else {
+                            toast(want.label + " 已被 " + (owner == null ? "其它节点" : owner)
+                                    + " 占用，已改为 " + got.label);
+                        }
+                    }
+                    refreshWebUi();
+                })
+                .show();
+    }
+
+    private void copyText(String label, String text, String okMsg) {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null) {
+                toast("剪贴板不可用");
+                return;
+            }
+            cm.setPrimaryClip(ClipData.newPlainText(label, text));
+            toast(okMsg);
+        } catch (Throwable e) {
+            toast("复制失败：" + e.getMessage());
+        }
+    }
+
+    /** 网页子传感器主按钮：开始 / 停止并生成 / 重新采集。 */
+    private void toggleWebCollect() {
+        final SensorWebServer srv = webServer;
+        if (srv == null || webGenerating) return;
+        WebSensorSession session = srv.session();
+        if (!webCollecting) {
+            webCountdownRunning = false;
+            if (session.startCollect(SystemClock.elapsedRealtime())) {
+                webCollecting = true;
+                webAutoStarted = true;
+                if (webResult != null) webResult.setText("");
+                if (webShareBox != null) webShareBox.removeAllViews();
+                refreshWebUi();
+            } else {
+                toast("还没有在线的子设备：先让子设备浏览器打开网页接入");
+            }
+        } else {
+            webCollecting = false;
+            webCountdownRunning = false;
+            session.stopCollect();   // 停止所有节点记录（保留已采样本，不再追加）
+            refreshWebUi();
+            finishWebCollect(srv);
+        }
+    }
+
+    /** 网页子传感器：逐节点解算 → 按骨合并 → 写 .animation.json（+BVH）→ 自检 → 分享。 */
+    private void finishWebCollect(final SensorWebServer srv) {
+        if (webGenerating) return;
+        webGenerating = true;
+        final CaptureMode mode = captureMode;
+        final boolean ultra = cbUltra == null || cbUltra.isChecked();
+        final String name = TextUtils.isEmpty(animName.getText())
+                ? "webmocap" : animName.getText().toString().trim();
+        final boolean loopOn = loop != null && loop.isChecked();
+        final boolean holdOn = cbHold == null || cbHold.isChecked();
+        final boolean overrideOn = cbOverride == null || cbOverride.isChecked();
+        final boolean smoothOn = cbSmooth == null || cbSmooth.isChecked();
+        final boolean bvhOn = cbBvh != null && cbBvh.isChecked();
+        if (webResult != null) webResult.setText("解算中…");
+        if (webShareBox != null) webShareBox.removeAllViews();
+        refreshWebUi();
+        new Thread(() -> {
+            String msg;
+            File out = null;
+            File bvh = null;
+            try {
+                WebSensorSession.Result r = srv.session().build(mode, ultra ? 0.02 : TOL_DEG, 50);
+                File dir = outDir();
+                String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+                String base = "mocap_web_" + stamp;
+                out = new File(dir, base + ".animation.json");
+
+                AnimationWriter.Settings st = new AnimationWriter.Settings();
+                st.loop = loopOn;
+                st.holdLastFrame = holdOn;
+                st.overridePreviousAnimation = overrideOn;
+                st.smooth = smoothOn;
+                st.decimals = ultra ? 3 : 2;
+                st.rotations = r.curves;
+                st.positions = r.positions;
+                st.scales = r.scales;
+                AnimationWriter.write(out.getAbsolutePath(), name, st, r.durationSec);
+                if (bvhOn) {
+                    bvh = new File(dir, base + ".bvh");
+                    BvhWriter.write(bvh, r.curves, r.positions, r.durationSec);
+                }
+                AnimCheck.Result chk = AnimCheck.check(out.getAbsolutePath(), name);
+                int kf = 0;
+                for (List<KeyframeDecimator.Sample> l : r.curves.values()) kf += l.size();
+                if (r.positions != null) for (List<KeyframeDecimator.Sample> l : r.positions.values()) kf += l.size();
+                if (r.scales != null) for (List<KeyframeDecimator.Sample> l : r.scales.values()) kf += l.size();
+                StringBuilder sb = new StringBuilder();
+                sb.append("完成（网页子传感器 · ").append(mode.title()).append("）\n")
+                        .append("骨骼 ").append(r.curves.size()).append(" 根（").append(r.bonesText())
+                        .append("）· 关键帧 ").append(kf).append(" · 时长 ")
+                        .append(String.format(Locale.US, "%.2f", r.durationSec)).append(" 秒\n");
+                for (WebSensorSession.NodeReport rep : r.reports) {
+                    sb.append(rep.summary()).append("\n");
+                }
+                sb.append(bvh == null ? "" : "Blender BVH：" + bvh.getAbsolutePath() + "\n")
+                        .append(chk.message).append("\n").append(out.getAbsolutePath());
+                if (!chk.ok) sb.insert(0, "⚠ 生成成功但规范自检未通过，别直接用：\n");
+                msg = sb.toString();
+            } catch (Throwable e) {
+                android.util.Log.w(TAG, "web build failed", e);
+                msg = "网页子传感器生成失败：" + e;
+                out = null;
+            }
+            final String fm = msg;
+            final File fo = out;
+            final File fb = bvh;
+            ui.post(() -> {
+                webGenerating = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (webResult != null) webResult.setText(fm);
+                if (webShareBox != null) {
+                    webShareBox.removeAllViews();
+                    if (fo != null) webShareBox.addView(webShareButton(fo, "分享 / 导出动画 JSON", "application/json"));
+                    if (fb != null) webShareBox.addView(webShareButton(fb, "分享 Blender BVH", "text/plain"));
+                }
+                refreshWebUi();
+            });
+        }, "web-sensor-solve").start();
+    }
+
+    private Button webShareButton(final File f, String label, final String mime) {
+        Button share = button(label);
+        share.setOnClickListener(v -> {
+            try {
+                Uri u = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", f);
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType(mime);
+                i.putExtra(Intent.EXTRA_STREAM, u);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(i, "导出 " + f.getName()));
+            } catch (Throwable e) {
+                toast("分享失败：" + e.getMessage());
+            }
+        });
+        return share;
     }
 
     // ------------------------------------------------------------------ 单设备传感器动捕
@@ -517,8 +1119,43 @@ public class MocapActivity extends AppCompatActivity {
         box.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         box.addView(title("实时采集"));
-        box.addView(note("对准全身，人占画面高 60% 以上。先看骨架是否稳定（红线=被遮挡/不可见），"
-                + "再开始录制。"));
+        box.addView(note("对准全身，人占画面高 60% 以上。先看骨架与实时读数，再开始录制。"));
+
+        // 采集选项一行：前后摄 / 分辨率 / 模型档位（改完重启相机生效）
+        LinearLayout camRow = new LinearLayout(this);
+        camRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button camBtn = button(cameraFront ? "镜头：前摄" : "镜头：后摄");
+        camBtn.setOnClickListener(v -> {
+            cameraFront = !cameraFront;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(K_CAM, cameraFront).apply();
+            restartCapture();
+        });
+        Button resBtn = button("分辨率：" + resW + "×" + resH);
+        resBtn.setOnClickListener(v -> {
+            if (resW == 640) { resW = 960; resH = 720; }
+            else if (resW == 960) { resW = 1280; resH = 720; }
+            else { resW = 640; resH = 480; }
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString(K_RES, resW + "x" + resH).apply();
+            restartCapture();
+        });
+        Button modelBtn = button("模型：" + (modelPref.isEmpty() ? "自动" : modelPref));
+        modelBtn.setOnClickListener(v -> {
+            if (modelPref.isEmpty()) modelPref = "heavy";
+            else if ("heavy".equals(modelPref)) modelPref = "full";
+            else if ("full".equals(modelPref)) modelPref = "lite";
+            else modelPref = "";
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(K_MODEL, modelPref).apply();
+            restartCapture();
+        });
+        camRow.addView(camBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        camRow.addView(resBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        camRow.addView(modelBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(camRow);
+
+        cbCountdown = check("倒计时 3 秒后开始录制", pref(K_COUNTDOWN, true));
+        cbCountdown.setOnCheckedChangeListener((b, on) -> savePref(K_COUNTDOWN, on));
+        box.addView(cbCountdown);
 
         FrameLayout stage = new FrameLayout(this);
         preview = new PreviewView(this);
@@ -531,8 +1168,14 @@ public class MocapActivity extends AppCompatActivity {
 
         status = note("相机启动中…");
         box.addView(status);
+        liveStatus = note("");
+        box.addView(liveStatus);
 
         bridge = new PoseCaptureBridge();
+        bridge.setFrontCamera(cameraFront);
+        bridge.setTargetResolution(resW, resH);
+        bridge.setModelPreference(modelPref);
+        bridge.setMaxDurationMs(MAX_RECORD_MS);
         bridge.setHandsEnabled(cbFingers == null || cbFingers.isChecked());
         try {
             bridge.start(this, this, preview);
@@ -542,7 +1185,8 @@ public class MocapActivity extends AppCompatActivity {
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }
             // 相机已经起来；模型在后台加载，状态由 tickStats 常驻刷新（帧计数就是诊断）
-            tickStats();
+            final int gen = ++tickGen;
+            tickStats(gen);
         } catch (Throwable e) {
             // 完整堆栈给到屏幕上：模型/相机失败必须能定位（不再只说一句"失败"）
             status.setText("相机/模型启动失败：\n" + android.util.Log.getStackTraceString(e));
@@ -559,8 +1203,8 @@ public class MocapActivity extends AppCompatActivity {
         recordBtn = button("开始录制");
         recordBtn.setOnClickListener(v -> {
             if (!bridge.isRecording()) {
-                bridge.startRecording();
-                recordBtn.setText("停止并生成动画");
+                if (cbCountdown != null && cbCountdown.isChecked()) startCountdown();
+                else startRecNow();
             } else {
                 recordBtn.setEnabled(false);
                 recordBtn.setText("生成中…");
@@ -569,6 +1213,34 @@ public class MocapActivity extends AppCompatActivity {
             }
         });
         box.addView(recordBtn);
+
+        pauseBtn = button("暂停录制");
+        pauseBtn.setVisibility(View.GONE);
+        pauseBtn.setOnClickListener(v -> {
+            if (bridge == null) return;
+            if (bridge.isPaused()) {
+                bridge.resumeRecording();
+                pauseBtn.setText("暂停录制");
+                pausedUi = false;
+            } else {
+                bridge.pauseRecording();
+                pauseBtn.setText("继续录制");
+                pausedUi = true;
+            }
+        });
+        box.addView(pauseBtn);
+
+        playbackBtn = button("回放本段（重录前检查）");
+        playbackBtn.setOnClickListener(v -> {
+            if (bridge == null) return;
+            List<Pose33> f = bridge.previewFrames();
+            if (f.isEmpty()) {
+                toast("还没有录到帧");
+                return;
+            }
+            showPlaybackDialog(f, bridge.imgWidth(), bridge.imgHeight());
+        });
+        box.addView(playbackBtn);
 
         Button back = button("返回");
         back.setOnClickListener(v -> {
@@ -581,14 +1253,92 @@ public class MocapActivity extends AppCompatActivity {
         setContentView(box);
     }
 
+    private void restartCapture() {
+        stopBridge();
+        showCaptureNow();
+    }
+
+    private void startRecNow() {
+        if (bridge == null || recordBtn == null) return;
+        bridge.startRecording();
+        pausedUi = false;
+        autoGenDone = false;
+        recordBtn.setEnabled(true);
+        recordBtn.setText("停止并生成动画");
+        if (pauseBtn != null) {
+            pauseBtn.setVisibility(View.VISIBLE);
+            pauseBtn.setText("暂停录制");
+        }
+    }
+
+    private void startCountdown() {
+        if (recordBtn == null) return;
+        final int[] left = {countdownSec};
+        recordBtn.setEnabled(false);
+        recordBtn.setText("倒计时 " + left[0] + " 秒…");
+        final Runnable step = new Runnable() {
+            @Override
+            public void run() {
+                if (bridge == null || recordBtn == null) return;
+                left[0]--;
+                if (left[0] > 0) {
+                    recordBtn.setText("倒计时 " + left[0] + " 秒…");
+                    ui.postDelayed(this, 1000);
+                } else {
+                    startRecNow();
+                }
+            }
+        };
+        ui.postDelayed(step, 1000);
+    }
+
+    /** 重录前回放：把刚录到的 Pose33 帧序列按时间戳播放，可暂停/关闭。 */
+    private void showPlaybackDialog(List<Pose33> frames, int w, int h) {
+        if (frames == null || frames.isEmpty()) return;
+        final PosePlaybackView pv = new PosePlaybackView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(pv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(340)));
+        final TextView info = note("");
+        col.addView(info);
+        final AlertDialog[] holder = new AlertDialog[1];
+        final boolean[] playing = {true};
+        final int[] idx = {0};
+        final Runnable tick = new Runnable() {
+            @Override
+            public void run() {
+                if (!playing[0] || holder[0] == null || !holder[0].isShowing()) return;
+                if (idx[0] >= frames.size()) idx[0] = 0;
+                Pose33 p = frames.get(idx[0]);
+                pv.setFrame(p, w, h);
+                info.setText(String.format(Locale.US, "回放 %.2f 秒 · 第 %d/%d 帧",
+                        p.tMs / 1000.0, idx[0] + 1, frames.size()));
+                idx[0]++;
+                ui.postDelayed(this, 33);
+            }
+        };
+        Button pp = button("播放 / 暂停");
+        pp.setOnClickListener(v -> {
+            playing[0] = !playing[0];
+            if (playing[0]) ui.post(tick);
+        });
+        col.addView(pp);
+        holder[0] = new AlertDialog.Builder(this)
+                .setTitle("本段回放")
+                .setView(col)
+                .setPositiveButton("关闭", (d, which) -> playing[0] = false)
+                .setOnDismissListener(d -> playing[0] = false)
+                .create();
+        holder[0].show();
+        ui.post(tick);
+    }
+
     /**
-     * 常驻状态：相机帧 / 检测帧 / 模型状态 / 已录帧。
-     *
-     * <p>这三个计数就是诊断本身：相机帧在涨而检测帧为 0，说明模型没加载；
-     * 两个都不涨，说明相机没出帧；检测帧在涨但没骨架，才是标注层的问题。
+     * 常驻状态：相机帧 / 检测帧 / 模型状态 / 已录帧 / 实时角度与可见度。
      */
-    private void tickStats() {
-        if (bridge == null) {
+    private void tickStats(final int gen) {
+        if (gen != tickGen || bridge == null) {
             return;
         }
         StringBuilder s = new StringBuilder();
@@ -616,11 +1366,30 @@ public class MocapActivity extends AppCompatActivity {
             s.append("\n推理错误：\n").append(bridge.poseError());
         }
         if (bridge.isRecording()) {
+            long ms = bridge.recordedMs();
             s.append("\n已录：").append(bridge.frameCount()).append(" 帧（约 ")
-                    .append(String.format(Locale.US, "%.1f", bridge.frameCount() / 30.0)).append(" 秒）");
+                    .append(String.format(Locale.US, "%.1f", ms / 1000.0)).append(" 秒 / 上限 ")
+                    .append(MAX_RECORD_MS / 1000).append(" 秒）");
+            if (bridge.isPaused()) s.append(" · 已暂停");
+            else if (ms > MAX_RECORD_MS - 10000) s.append(" · 即将到达时长上限");
+        } else if (bridge.maxReached()) {
+            s.append("\n已达录制时长上限（").append(MAX_RECORD_MS / 1000).append(" 秒），自动停止并生成");
         }
         status.setText(s.toString());
-        ui.postDelayed(this::tickStats, 300);
+        if (liveStatus != null) liveStatus.setText(bridge.liveText());
+        if (playbackBtn != null) playbackBtn.setEnabled(bridge.frameCount() > 0 || bridge.isRecording());
+        // 到达时长上限：自动走生成（只触发一次）
+        if (bridge.maxReached() && !autoGenDone && !bridge.isRecording()) {
+            autoGenDone = true;
+            if (recordBtn != null) {
+                recordBtn.setEnabled(false);
+                recordBtn.setText("生成中…");
+            }
+            List<Pose33> frames = bridge.stopRecording();
+            generate(frames, "实时采集（时长上限）", bridge.imgWidth(), bridge.imgHeight());
+            return;
+        }
+        ui.postDelayed(() -> tickStats(gen), 300);
     }
 
     private void stopBridge() {
@@ -642,6 +1411,9 @@ public class MocapActivity extends AppCompatActivity {
         if (sensorRunning) {
             cancelSensor("已停止传感器采集（离开页面）");
         }
+        // 网页子传感器服务在切后台时保持（子设备连接/采集不断），只在离开页面销毁时关闭；
+        // 刷新定时器停掉，回前台 onResume 再恢复。
+        ui.removeCallbacks(webTick);
         // 切后台/锁屏/被别的页面盖住时必须停掉相机与 MediaPipe：
         // 以前只在 onDestroy 停，按 Home 或切走时桥还活着，相机帧 + 模型推理一直在后台跑，
         // 整机发烫变卡，回主界面后点本地功能也慢得像打不开。
@@ -660,6 +1432,9 @@ public class MocapActivity extends AppCompatActivity {
                 showCaptureNow();
             }
         }
+        if (webServer != null && !isFinishing()) {
+            refreshWebUi();
+        }
     }
 
     @Override
@@ -668,6 +1443,9 @@ public class MocapActivity extends AppCompatActivity {
         ui.removeCallbacks(playTick);
         if (sensorRunning) {
             cancelSensor("已停止传感器采集（页面关闭）");
+        }
+        if (webServer != null) {
+            stopWebServer();
         }
         stopBridge();
         super.onDestroy();
@@ -686,6 +1464,71 @@ public class MocapActivity extends AppCompatActivity {
         }
     }
 
+    private void pickVideo() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("video/*");
+        try {
+            startActivityForResult(i, REQ_VIDEO);
+        } catch (Throwable e) {
+            toast("没有可用的文件选择器");
+        }
+    }
+
+    private void pickRig() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try {
+            startActivityForResult(i, REQ_RIG);
+        } catch (Throwable e) {
+            toast("没有可用的文件选择器");
+        }
+    }
+
+    private void pickAdd() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try {
+            startActivityForResult(i, REQ_ADD);
+        } catch (Throwable e) {
+            toast("没有可用的文件选择器");
+        }
+    }
+
+    private void pickBbmodel() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try {
+            startActivityForResult(i, REQ_BBMODEL);
+        } catch (Throwable e) {
+            toast("没有可用的文件选择器");
+        }
+    }
+
+    private String readTextUri(Uri uri) throws Exception {
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            return bo.toString("UTF-8");
+        }
+    }
+
+    private File copyUriTo(Uri uri, String name) throws Exception {
+        File cache = new File(getCacheDir(), name);
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             FileOutputStream out = new FileOutputStream(cache)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+        return cache;
+    }
+
     /** 选一份已经生成好的 .animation.json：编辑或只读预览。 */
     private void pickJson(boolean previewOnly) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -701,13 +1544,78 @@ public class MocapActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if ((req != REQ_CSV && req != REQ_JSON && req != REQ_PREVIEW) || res != RESULT_OK
-                || data == null || data.getData() == null) {
-            return;
-        }
-        boolean json = req == REQ_JSON || req == REQ_PREVIEW;
+        if (res != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         try {
+            if (req == REQ_VIDEO) {
+                final File cache = copyUriTo(uri, "mocap_in_video.mp4");
+                status.setText("视频导入中：逐帧抽帧 + 姿态识别…");
+                new Thread(() -> {
+                    try {
+                        VideoPoseImporter.Result r = VideoPoseImporter.importVideo(
+                                this, cache, 15, (f, t) -> ui.post(() ->
+                                        status.setText("视频导入 " + f + "/" + t + " 帧…")));
+                        ui.post(() -> {
+                            status.setText("视频导入完成：" + r.poseHits + "/" + r.totalFrames
+                                    + " 帧检测到姿态 · " + r.note);
+                            generate(r.frames, "视频导入", r.imgW, r.imgH);
+                        });
+                    } catch (Throwable e) {
+                        ui.post(() -> status.setText("视频导入失败：" + e));
+                    }
+                }, "mocap-video").start();
+                return;
+            }
+            if (req == REQ_RIG) {
+                RigConfig rc = RigConfig.fromJson(readTextUri(uri));
+                customRig = rc;
+                if (rigInfo != null) {
+                    rigInfo.setText("自定义骨架：" + rc.rigName + " · " + rc.bones.size() + " 骨");
+                }
+                toast("已载入自定义骨架：" + rc.rigName);
+                return;
+            }
+            if (req == REQ_ADD) {
+                if (editClip == null) {
+                    toast("先打开要叠加的动画");
+                    return;
+                }
+                AnimJson.Clip add = AnimJson.read(copyUriTo(uri, "mocap_add.json").getAbsolutePath());
+                double w = 1.0;
+                if (addWeightField != null) {
+                    try {
+                        w = Double.parseDouble(addWeightField.getText().toString().trim());
+                    } catch (Throwable ignored) {
+                    }
+                }
+                pushUndo();
+                editClip = AdditiveComposer.composeClips(editClip, add, w);
+                showEditor("已叠加：" + add.name + " × " + w, true);
+                return;
+            }
+            if (req == REQ_BBMODEL) {
+                if (editClip == null) {
+                    toast("先打开要应用的动画");
+                    return;
+                }
+                String model = readTextUri(uri);
+                String outJson = BbmodelExporter.applyToModel(model, editClip, editClip.name);
+                String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+                String base = editClip.name == null || editClip.name.trim().isEmpty()
+                        ? "mocap" : editClip.name.trim().replaceAll("[^A-Za-z0-9._-]", "_");
+                File out = new File(outDir(), "mocap_" + base + "_applied_" + stamp + ".bbmodel");
+                try (FileOutputStream fo = new FileOutputStream(out)) {
+                    fo.write(outJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                if (editInfo != null) editInfo.setText(describe(editClip) + "\n已应用到本地模型 →\n" + out.getAbsolutePath());
+                if (editInfo != null && editInfo.getParent() instanceof ViewGroup) {
+                    shareAny((ViewGroup) editInfo.getParent(), out, "application/octet-stream");
+                }
+                toast("已应用到本地模型（另存为 _applied.bbmodel）");
+                return;
+            }
+            boolean json = req == REQ_JSON || req == REQ_PREVIEW;
+            if (req != REQ_CSV && req != REQ_JSON && req != REQ_PREVIEW) return;
             File cache = new File(getCacheDir(), json ? "mocap_edit_in.json" : "mocap_in.csv");
             try (InputStream in = getContentResolver().openInputStream(uri);
                  FileOutputStream out = new FileOutputStream(cache)) {
@@ -719,6 +1627,7 @@ public class MocapActivity extends AppCompatActivity {
             }
             if (json) {
                 editClip = AnimJson.read(cache.getAbsolutePath());
+                undoStack.clear();
                 showEditor(null, req == REQ_JSON);
                 return;
             }
@@ -726,8 +1635,8 @@ public class MocapActivity extends AppCompatActivity {
             status.setText("读到 CSV：" + clip.frames.size() + " 帧 " + clip.imgW + "x" + clip.imgH);
             generate(clip.frames, "CSV", clip.imgW, clip.imgH);
         } catch (Throwable e) {
-            status.setText((json ? "JSON 读取失败：" : "CSV 读取失败：") + e);
-            if (json) {
+            status.setText((req == REQ_JSON || req == REQ_PREVIEW ? "JSON 读取失败：" : "读取失败：") + e);
+            if (req == REQ_JSON || req == REQ_PREVIEW) {
                 toast("不是 Blockbench/基岩动画文件：" + e.getMessage());
                 recreate();
             }
@@ -753,6 +1662,20 @@ public class MocapActivity extends AppCompatActivity {
         tip.setTextColor(0xFFFFC24B);
         box.addView(tip);
 
+        if (editable) {
+            LinearLayout ur = new LinearLayout(this);
+            ur.setOrientation(LinearLayout.HORIZONTAL);
+            Button undoBtn = button("撤销");
+            Button redoBtn = button("重做");
+            undoBtn.setEnabled(undoStack.canUndo());
+            redoBtn.setEnabled(undoStack.canRedo());
+            undoBtn.setOnClickListener(v -> doUndo());
+            redoBtn.setOnClickListener(v -> doRedo());
+            ur.addView(undoBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            ur.addView(redoBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            box.addView(ur);
+        }
+
         final EditText start = editable ? numField("起（秒）", "0") : null;
         final EditText end = editable
                 ? numField("止（秒）", String.format(Locale.US, "%.2f", editClip.length)) : null;
@@ -773,6 +1696,7 @@ public class MocapActivity extends AppCompatActivity {
                 if (editClip == null) return;
                 playing = false;
                 ui.removeCallbacks(playTick);
+                pushUndo();
                 if (AnimJson.drag(editClip, bone, playT, dx, dy) != null) {
                     previewView.setSnapshot(AnimPose.at(editClip, playT));
                     if (timelineView != null) timelineView.setPlayhead(playT);
@@ -820,6 +1744,9 @@ public class MocapActivity extends AppCompatActivity {
             ScrollView sc = new ScrollView(this);
             sc.addView(box);
             setContentView(sc);
+            com.mineways.ui.MwSecondaryPageShell.install(this,
+                    com.mineways.ui.MwSecondaryPageShell.Kind.DETAIL,
+                    "预览动画", "查看动作时间轴和骨骼姿态");
             return;
         }
 
@@ -840,11 +1767,192 @@ public class MocapActivity extends AppCompatActivity {
         doScale.setOnClickListener(v -> {
             try {
                 double f = Double.parseDouble(factor.getText().toString().trim());
+                pushUndo();
                 AnimJson.scale(editClip, f);
                 showEditor(String.format(Locale.US, "已变速 ×%.2f → %.2f 秒", f, editClip.length), true);
             } catch (Throwable e) {
                 showEditor("变速失败：" + e.getMessage(), true);
             }
+        });
+
+        // ---- TrimEditor：按「保留区间」精确裁剪（纯删键+平移，不重采样）
+        box.addView(note("精确裁剪（TrimEditor）：保留区间，例 0-1.2, 2.0-3.5"));
+        final EditText trimSpec = textField("保留区间（如 0-1.2,2-3）", "0-" + String.format(Locale.US, "%.2f", editClip.length));
+        box.addView(trimSpec);
+        Button doTrim = button("按保留区间裁剪（TrimEditor）");
+        box.addView(doTrim);
+        doTrim.setOnClickListener(v -> {
+            try {
+                double[][] rs = TrimEditor.parseRanges(trimSpec.getText().toString().trim(), editClip.length);
+                if (rs.length == 0) throw new IllegalArgumentException("区间为空");
+                pushUndo();
+                TrimEditor.Plan plan = TrimEditor.trimClip(editClip, rs);
+                showEditor(String.format(Locale.US, "已裁剪：保留 %d 键 / 丢弃 %d 键 → %.2f 秒",
+                        plan.kept, plan.dropped, editClip.length), true);
+            } catch (Throwable e) {
+                showEditor("裁剪失败：" + e.getMessage(), true);
+            }
+        });
+
+        // ---- 关键帧列表：按骨骼增 / 改 / 删关键帧
+        box.addView(note("关键帧列表：按骨骼增 / 改 / 删关键帧（时间单位秒）"));
+        String firstBone = "";
+        if (!editClip.bones.isEmpty()) firstBone = editClip.bones.keySet().iterator().next();
+        else if (!editClip.positions.isEmpty()) firstBone = editClip.positions.keySet().iterator().next();
+        final EditText keyBone = textField("骨骼名（如 head）", firstBone);
+        final EditText keyT = numField("时间（秒）", String.format(Locale.US, "%.2f", playT));
+        final EditText keyX = numField("X 角", "0");
+        final EditText keyY = numField("Y 角", "0");
+        final EditText keyZ = numField("Z 角", "0");
+        box.addView(keyBone);
+        box.addView(keyT);
+        LinearLayout xyz = new LinearLayout(this);
+        xyz.setOrientation(LinearLayout.HORIZONTAL);
+        xyz.addView(keyX, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        xyz.addView(keyY, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        xyz.addView(keyZ, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(xyz);
+        LinearLayout kfRow = new LinearLayout(this);
+        kfRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button kfJump = button("跳到该帧");
+        Button kfSet = button("写入 / 修改关键帧");
+        Button kfDel = button("删除关键帧");
+        kfRow.addView(kfJump, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        kfRow.addView(kfSet, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        kfRow.addView(kfDel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(kfRow);
+        TextView kfInfo = note(keyframeSummary(keyBone.getText().toString().trim()));
+        box.addView(kfInfo);
+        kfJump.setOnClickListener(v -> {
+            try {
+                double t = Double.parseDouble(keyT.getText().toString().trim());
+                playT = Math.max(0, Math.min(editClip.length, t));
+                if (previewView != null) previewView.setSnapshot(AnimPose.at(editClip, playT));
+                if (timelineView != null) timelineView.setPlayhead(playT);
+                double[] cur = AnimJson.valueAt(AnimJson.keyList(editClip, keyBone.getText().toString().trim()), playT);
+                if (cur != null) {
+                    keyX.setText(String.format(Locale.US, "%.2f", cur[0]));
+                    keyY.setText(String.format(Locale.US, "%.2f", cur[1]));
+                    keyZ.setText(String.format(Locale.US, "%.2f", cur[2]));
+                }
+            } catch (Throwable e) {
+                toast("时间格式不对");
+            }
+        });
+        kfSet.setOnClickListener(v -> {
+            try {
+                String bone = keyBone.getText().toString().trim();
+                if (bone.isEmpty()) throw new IllegalArgumentException("先填骨骼名");
+                double t = Double.parseDouble(keyT.getText().toString().trim());
+                double[] e = {Double.parseDouble(keyX.getText().toString().trim()),
+                        Double.parseDouble(keyY.getText().toString().trim()),
+                        Double.parseDouble(keyZ.getText().toString().trim())};
+                pushUndo();
+                AnimJson.setKey(editClip, bone, t, e);
+                showEditor(String.format(Locale.US, "已写入 %s @ %.2fs", bone, t), true);
+            } catch (Throwable e) {
+                showEditor("写关键帧失败：" + e.getMessage(), true);
+            }
+        });
+        kfDel.setOnClickListener(v -> {
+            try {
+                String bone = keyBone.getText().toString().trim();
+                double t = Double.parseDouble(keyT.getText().toString().trim());
+                pushUndo();
+                boolean ok = AnimJson.deleteKey(editClip, bone, t, 0.03);
+                showEditor(ok ? "已删除关键帧" : "没找到该时间附近的关键帧", true);
+            } catch (Throwable e) {
+                showEditor("删关键帧失败：" + e.getMessage(), true);
+            }
+        });
+
+        // ---- 复制 / 粘贴 / 左右镜像
+        box.addView(note("复制 / 粘贴 / 镜像：复制一根骨，在当前播放头粘贴；镜像整段左右互换"));
+        LinearLayout cpm = new LinearLayout(this);
+        cpm.setOrientation(LinearLayout.HORIZONTAL);
+        Button doCopy = button("复制当前骨骼");
+        Button doPaste = button("粘贴到当前时间");
+        Button doMirror = button("左右镜像");
+        cpm.addView(doCopy, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        cpm.addView(doPaste, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        cpm.addView(doMirror, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(cpm);
+        doCopy.setOnClickListener(v -> {
+            String bone = keyBone.getText().toString().trim();
+            List<KeyframeDecimator.Sample> src = AnimJson.copyBone(editClip, bone);
+            if (src == null || src.isEmpty()) {
+                toast("这根骨没有旋转关键帧");
+                return;
+            }
+            copiedBone = src;
+            copiedBoneName = bone;
+            toast("已复制 " + bone + "（" + src.size() + " 键）");
+        });
+        doPaste.setOnClickListener(v -> {
+            if (copiedBone == null) {
+                toast("先复制一根骨");
+                return;
+            }
+            String bone = keyBone.getText().toString().trim();
+            if (bone.isEmpty()) bone = copiedBoneName;
+            pushUndo();
+            int n = AnimJson.pasteBone(editClip, bone, copiedBone, playT, false);
+            showEditor("已粘贴 " + n + " 键到 " + bone + "（起点 " + String.format(Locale.US, "%.2f", playT) + "s）", true);
+        });
+        doMirror.setOnClickListener(v -> {
+            pushUndo();
+            editClip = AnimJson.mirror(editClip);
+            showEditor("已左右镜像", true);
+        });
+
+        // ---- 多动画叠加
+        box.addView(note("多动画叠加：选另一份 .animation.json 按权重加到当前动画上"));
+        addWeightField = numField("叠加权重", "1.0");
+        box.addView(addWeightField);
+        Button doAdd = button("叠加另一个动画…");
+        box.addView(doAdd);
+        doAdd.setOnClickListener(v -> pickAdd());
+
+        // ---- 循环端点对齐 / 根位移编辑
+        box.addView(note("循环与根位移：首尾对齐 / 根位移清零 / 缩放 / 平移"));
+        LinearLayout loopRow = new LinearLayout(this);
+        loopRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button doLoop = button("循环端点对齐");
+        Button doRootClear = button("根位移清零");
+        loopRow.addView(doLoop, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        loopRow.addView(doRootClear, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(loopRow);
+        doLoop.setOnClickListener(v -> {
+            pushUndo();
+            int n = AnimJson.loopAlign(editClip);
+            showEditor("已做循环端点对齐：" + n + " 条通道在末尾补了首帧值", true);
+        });
+        doRootClear.setOnClickListener(v -> {
+            pushUndo();
+            boolean ok = AnimJson.clearRoot(editClip);
+            showEditor(ok ? "已清零 body 根位移（删除 position 通道）" : "当前没有 body 根位移", true);
+        });
+        LinearLayout rootRow = new LinearLayout(this);
+        rootRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button doRootScale = button("根位移 ×倍率");
+        Button doRootOff = button("根位移上移 1px");
+        rootRow.addView(doRootScale, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        rootRow.addView(doRootOff, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(rootRow);
+        doRootScale.setOnClickListener(v -> {
+            try {
+                double f = Double.parseDouble(factor.getText().toString().trim());
+                pushUndo();
+                AnimJson.scaleRoot(editClip, f);
+                showEditor("根位移已缩放 ×" + f, true);
+            } catch (Throwable e) {
+                showEditor("根位移缩放失败：" + e.getMessage(), true);
+            }
+        });
+        doRootOff.setOnClickListener(v -> {
+            pushUndo();
+            AnimJson.offsetRoot(editClip, 0, 1, 0);
+            showEditor("根位移已上移 1px", true);
         });
 
         box.addView(note("骨骼（取消勾选 = 导出时删掉这根骨的所有通道）："));
@@ -871,6 +1979,27 @@ public class MocapActivity extends AppCompatActivity {
         Button export = button("导出编辑后的 JSON");
         box.addView(export);
         export.setOnClickListener(v -> exportEdited(boxes));
+
+        // ---- 其它导出：.bbmodel / 应用到本地模型 / GIF / MP4 / BVH 预览
+        box.addView(note("更多导出：.bbmodel 内嵌动画 / 应用到本地模型 / GIF / MP4 / BVH 预览"));
+        Button doBb = button("导出 .bbmodel（内嵌当前动画）");
+        box.addView(doBb);
+        doBb.setOnClickListener(v -> exportBbmodel());
+        Button doApply = button("应用到本地模型 .bbmodel…");
+        box.addView(doApply);
+        doApply.setOnClickListener(v -> pickBbmodel());
+        LinearLayout prevRow = new LinearLayout(this);
+        prevRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button doGif = button("导出 GIF 预览");
+        Button doMp4 = button("导出 MP4 预览");
+        prevRow.addView(doGif, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        prevRow.addView(doMp4, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(prevRow);
+        doGif.setOnClickListener(v -> exportPreview(false));
+        doMp4.setOnClickListener(v -> exportPreview(true));
+        Button doBvhPrev = button("BVH 预览（当前动画 → BVH → 预览）");
+        box.addView(doBvhPrev);
+        doBvhPrev.setOnClickListener(v -> previewBvh());
         Button reload = button("放弃修改，重新载入原文件");
         box.addView(reload);
         reload.setOnClickListener(v -> {
@@ -888,10 +2017,177 @@ public class MocapActivity extends AppCompatActivity {
         ScrollView sc = new ScrollView(this);
         sc.addView(box);
         setContentView(sc);
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.DETAIL,
+                "编辑动画", "调整时间轴、姿态和导出设置");
     }
 
     private String cacheJson() {
         return new File(getCacheDir(), "mocap_edit_in.json").getAbsolutePath();
+    }
+
+    // ------------------------------------------------------------------ 编辑器增强辅助
+
+    private void pushUndo() {
+        if (editClip != null) undoStack.push(AnimJson.toJson(editClip));
+    }
+
+    private void doUndo() {
+        if (editClip == null) return;
+        String prev = undoStack.undo(AnimJson.toJson(editClip));
+        if (prev == null) {
+            toast("没有可撤销的操作");
+            return;
+        }
+        try {
+            editClip = AnimJson.readJson(prev);
+            showEditor("已撤销", true);
+        } catch (Throwable e) {
+            toast("撤销失败：" + e.getMessage());
+        }
+    }
+
+    private void doRedo() {
+        if (editClip == null) return;
+        String next = undoStack.redo(AnimJson.toJson(editClip));
+        if (next == null) {
+            toast("没有可重做的操作");
+            return;
+        }
+        try {
+            editClip = AnimJson.readJson(next);
+            showEditor("已重做", true);
+        } catch (Throwable e) {
+            toast("重做失败：" + e.getMessage());
+        }
+    }
+
+    private String keyframeSummary(String bone) {
+        List<KeyframeDecimator.Sample> l = AnimJson.keyList(editClip, bone);
+        if (l.isEmpty()) return "关键帧：" + bone + " 没有旋转关键帧";
+        StringBuilder b = new StringBuilder("关键帧：" + bone + " 共 " + l.size() + " 键（前 10 个）\n");
+        for (int i = 0; i < Math.min(10, l.size()); i++) {
+            KeyframeDecimator.Sample k = l.get(i);
+            b.append(String.format(Locale.US, "  %.2fs  [%.1f, %.1f, %.1f]\n",
+                    k.t, k.e[0], k.e[1], k.e[2]));
+        }
+        return b.toString().trim();
+    }
+
+    private EditText textField(String hint, String value) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setText(value);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_TEXT);
+        return e;
+    }
+
+    private double parseHeightScale() {
+        if (heightScaleField == null) return 1.0;
+        try {
+            double v = Double.parseDouble(heightScaleField.getText().toString().trim());
+            if (v < 0.5 || v > 2.0) return 1.0;
+            return v;
+        } catch (Throwable e) {
+            return 1.0;
+        }
+    }
+
+    /** 当前生成用的骨架：自定义优先；否则按增强开关拼。 */
+    private RigConfig currentRig() {
+        boolean torso = cbTorso != null && cbTorso.isChecked();
+        boolean feet = cbFeet != null && cbFeet.isChecked();
+        boolean fingers = cbFingers == null || cbFingers.isChecked();
+        boolean f3 = cbFingers3 != null && cbFingers3.isChecked();
+        boolean face = cbExpression != null && cbExpression.isChecked();
+        RigConfig rig = customRig != null ? customRig.copy()
+                : RigDefaults.full(torso, feet, fingers, fingers && f3, face);
+        if (torso) {
+            RigConfig.Bone b = rig.byKind("body");
+            if (b != null) b.animated = true;
+        }
+        return rig;
+    }
+
+    private void shareAny(ViewGroup parent, File f, String mime) {
+        Button share = button("分享 / 导出 " + f.getName());
+        share.setOnClickListener(v -> {
+            try {
+                Uri u = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", f);
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType(mime);
+                i.putExtra(Intent.EXTRA_STREAM, u);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(i, "导出 " + f.getName()));
+            } catch (Throwable e) {
+                toast("分享失败：" + e.getMessage());
+            }
+        });
+        parent.addView(share);
+    }
+
+    private String baseName() {
+        String base = editClip == null || editClip.name == null || editClip.name.trim().isEmpty()
+                ? "mocap" : editClip.name.trim();
+        return base.replaceAll("[^A-Za-z0-9._-]", "_");
+    }
+
+    private void exportBbmodel() {
+        if (editClip == null) return;
+        try {
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+            File f = new File(outDir(), "mocap_" + baseName() + "_" + stamp + ".bbmodel");
+            String json = BbmodelExporter.export(editClip, currentRig(), baseName());
+            try (FileOutputStream fo = new FileOutputStream(f)) {
+                fo.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            if (editInfo != null) editInfo.setText(describe(editClip) + "\n.bbmodel 已导出（内嵌动画）\n" + f.getAbsolutePath());
+            if (editInfo != null && editInfo.getParent() instanceof ViewGroup) {
+                shareAny((ViewGroup) editInfo.getParent(), f, "application/octet-stream");
+            }
+            toast("已导出 .bbmodel");
+        } catch (Throwable e) {
+            toast("导出 .bbmodel 失败：" + e);
+        }
+    }
+
+    private void exportPreview(final boolean mp4) {
+        if (editClip == null) return;
+        final AnimJson.Clip clip = AnimJson.copy(editClip);
+        final String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        final String name = "mocap_" + baseName() + "_" + stamp + (mp4 ? ".mp4" : ".gif");
+        toast(mp4 ? "MP4 导出中…" : "GIF 导出中…");
+        new Thread(() -> {
+            try {
+                File f = new File(outDir(), name);
+                if (mp4) PreviewExporter.exportMp4(f, clip, 320, 400, 24);
+                else PreviewExporter.exportGif(f, clip, 240, 300, 15);
+                ui.post(() -> {
+                    if (editInfo != null) {
+                        editInfo.setText(describe(editClip) + "\n预览已导出：\n" + f.getAbsolutePath());
+                        if (editInfo.getParent() instanceof ViewGroup) {
+                            shareAny((ViewGroup) editInfo.getParent(), f, mp4 ? "video/mp4" : "image/gif");
+                        }
+                    }
+                    toast("预览已导出：" + f.getName());
+                });
+            } catch (Throwable e) {
+                ui.post(() -> toast((mp4 ? "MP4" : "GIF") + " 导出失败：" + e));
+            }
+        }, "mocap-preview").start();
+    }
+
+    private void previewBvh() {
+        if (editClip == null) return;
+        try {
+            String bvh = BvhReader.writeText(editClip);
+            AnimJson.Clip bc = BvhReader.read(bvh);
+            editClip = bc;
+            showEditor(BvhReader.summary(bc) + "（预览的是 BVH 解析结果，不写回原文件）", true);
+        } catch (Throwable e) {
+            toast("BVH 预览失败：" + e);
+        }
     }
 
     private void applyRange(boolean keep, EditText start, EditText end) {
@@ -899,6 +2195,7 @@ public class MocapActivity extends AppCompatActivity {
             double a = Double.parseDouble(start.getText().toString().trim());
             double b = Double.parseDouble(end.getText().toString().trim());
             if (b <= a) throw new IllegalArgumentException("止要大于起");
+            pushUndo();
             if (keep) {
                 AnimJson.keep(editClip, a, b);
             } else {
@@ -1057,7 +2354,12 @@ public class MocapActivity extends AppCompatActivity {
                 opt.smooth = cbSmooth == null || cbSmooth.isChecked();
                 opt.overridePose = cbOverride == null || cbOverride.isChecked();
                 opt.holdLastFrame = cbHold == null || cbHold.isChecked();
-                RigConfig rig = opt.fingers ? RigDefaults.vanillaWithHands() : RigDefaults.vanilla();
+                opt.torso = cbTorso != null && cbTorso.isChecked();
+                opt.feet = cbFeet != null && cbFeet.isChecked();
+                opt.fingers3 = opt.fingers && cbFingers3 != null && cbFingers3.isChecked();
+                opt.expression = cbExpression != null && cbExpression.isChecked();
+                opt.heightScale = parseHeightScale();
+                RigConfig rig = currentRig();
                 Main.PipelineOut po = Main.pipeline(clip, rig, name,
                         loop.isChecked(), out.getAbsolutePath(), null,
                         opt.ultra ? 0.02 : TOL_DEG, opt);
@@ -1084,8 +2386,14 @@ public class MocapActivity extends AppCompatActivity {
                     extra.append(po.handFrames == 0
                             ? "手指：这段录制没有检测到手（保持关闭状态即可）\n"
                             : "手指：有手的帧 " + po.handFrames + " · 左手 " + po.leftHands
-                              + " 帧 · 右手 " + po.rightHands + " 帧\n");
+                              + " 帧 · 右手 " + po.rightHands + " 帧"
+                              + (opt.fingers3 ? " · 三节指骨" : " · 单节指骨") + "\n");
                 }
+                if (opt.torso) extra.append("躯干：body 旋转 + 根位移 x/y/z（身高比例 ")
+                        .append(String.format(Locale.US, "%.2f", opt.heightScale)).append("）\n");
+                if (opt.feet) extra.append("脚部：脚底朝向 + 脚趾俯仰 + 滑步抑制\n");
+                if (opt.expression) extra.append("表情：眨眼 + 嘴型（scale 通道）\n");
+                if (po.inferredFrames > 0) extra.append("遮挡补全：").append(po.inferredFrames).append(" 帧\n");
                 StringBuilder form = new StringBuilder("动画形式：");
                 form.append(opt.smooth ? "Catmull-Rom 平滑（lerp_mode）" : "线性");
                 if (opt.overridePose) form.append(" · 覆盖前序动画");

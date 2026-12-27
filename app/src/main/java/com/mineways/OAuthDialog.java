@@ -37,36 +37,27 @@ public final class OAuthDialog {
         dialog.setCancelable(true);
 
         final boolean dark = com.mineways.ui.MwViews.isDark(activity);
-        final boolean weui = ThemeDialogKit.isFlat(activity);
-        final int BG = weui ? ThemeDialogKit.cardBg(activity) : (dark ? 0xF5161922 : 0xFAFFFFFF);
-        final int LINE = weui ? ThemeDialogKit.line(activity) : com.mineways.ui.MwViews.hairline(activity);
-        final int TEXT = weui ? ThemeDialogKit.text(activity) : com.mineways.ui.MwViews.text(activity);
-        final int DIM = weui ? ThemeDialogKit.dim(activity) : com.mineways.ui.MwViews.text2(activity);
-        final int ACCENT = weui ? ThemeDialogKit.accent(activity) : com.mineways.ui.MwViews.accent(activity);
+        final int BG = dark ? 0xF5161922 : 0xFAFFFFFF;
+        final int LINE = com.mineways.ui.MwViews.hairline(activity);
+        final int TEXT = com.mineways.ui.MwViews.text(activity);
+        final int DIM = com.mineways.ui.MwViews.text2(activity);
+        final int ACCENT = com.mineways.ui.MwViews.accent(activity);
         int pad = dp(activity, 20);
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        if (weui) {
-            root.setPadding(0, 0, 0, 0);
-            root.setBackground(ThemeDialogKit.card(activity));
-            ThemeDialogKit.clipCard(root);
-        } else {
-            root.setPadding(pad, pad, pad, pad);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(BG);
-            bg.setCornerRadius(dp(activity, 22));
-            bg.setStroke(dp(activity, 1), LINE);
-            root.setBackground(bg);
-        }
+        root.setPadding(pad, pad, pad, pad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(BG);
+        bg.setCornerRadius(dp(activity, 22));
+        bg.setStroke(dp(activity, 1), LINE);
+        root.setBackground(bg);
 
-        TextView head = weui ? ThemeDialogKit.title(activity, "登录 AshenFlame Foundry") : new TextView(activity);
-        if (!weui) {
-            head.setText("登录 AshenFlame Foundry");
-            head.setTextSize(16);
-            head.setTypeface(Typeface.DEFAULT_BOLD);
-            head.setTextColor(TEXT);
-        }
+        TextView head = new TextView(activity);
+        head.setText("登录 AshenFlame Foundry");
+        head.setTextSize(16);
+        head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setTextColor(TEXT);
         root.addView(head);
 
         TextView tip = new TextView(activity);
@@ -74,9 +65,8 @@ public final class OAuthDialog {
                 + "② 在授权页填入 API Key → 生成 6 位授权码\n"
                 + "③ 把授权码粘到下面 → 登录\n\n"
                 + "授权码一次性、5 分钟内有效；App 只拿基本资料（用户名 / 头像 / 注册时间）。");
-        tip.setTextSize(weui ? 14 : 12);
+        tip.setTextSize(12);
         tip.setTextColor(DIM);
-        if (weui) tip.setPadding(dp(activity, 24), dp(activity, 8), dp(activity, 24), dp(activity, 12));
         tip.setLineSpacing(dp(activity, 4), 1f);
         tip.setPadding(0, dp(activity, 8), 0, dp(activity, 12));
         root.addView(tip);
@@ -113,7 +103,7 @@ public final class OAuthDialog {
         note.setText("手动抄码路线注意：网页生成的码是「待确认」状态，必须先去论坛「授权应用 → 待确认请求」"
                 + "点一次『确认』，码才有效（否则会提示“授权码尚未被确认”）。");
         note.setTextSize(11.5f);
-        note.setTextColor(weui ? ThemeDialogKit.dim(activity) : 0xFF6B7280);
+        note.setTextColor(0xFF6B7280);
         note.setLineSpacing(dp(activity, 4), 1f);
         note.setPadding(0, dp(activity, 6), 0, dp(activity, 10));
         root.addView(note);
@@ -133,15 +123,14 @@ public final class OAuthDialog {
         input.setLetterSpacing(0.15f);
         // 不用 CAP_CHARACTERS：论坛的授权码可能区分大小写，键盘自动大写会把正确的码改坏
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        if (weui) input.setBackground(ThemeDialogKit.field(activity));
-        else com.mineways.ui.MwViews.styleInput(input, com.mineways.ui.MwViews.style(activity));
+        com.mineways.ui.MwViews.styleInput(input, com.mineways.ui.MwViews.style(activity));
         input.setTextSize(16);
         root.addView(input, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         final TextView status = new TextView(activity);
         status.setTextSize(12);
-        status.setTextColor(weui ? ThemeDialogKit.danger(activity) : com.mineways.ui.MwViews.danger(activity));
+        status.setTextColor(com.mineways.ui.MwViews.danger(activity));
         status.setPadding(0, dp(activity, 8), 0, 0);
         status.setVisibility(View.GONE);
         status.setTextIsSelectable(true);      // 诊断信息可直接长按复制
@@ -175,16 +164,9 @@ public final class OAuthDialog {
         row.addView(submit);
         root.addView(row);
 
-        TextView cancel;
-        if (weui) {
-            root.addView(ThemeDialogKit.lineView(activity, false), new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 1));
-            cancel = ThemeDialogKit.footButton(activity, "取消", false);
-        } else {
-            cancel = textBtn(activity, "取消", DIM);
-            cancel.setGravity(Gravity.CENTER);
-            cancel.setPadding(0, dp(activity, 12), 0, 0);
-        }
+        TextView cancel = textBtn(activity, "取消", DIM);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setPadding(0, dp(activity, 12), 0, 0);
         cancel.setOnClickListener(v -> dialog.dismiss());
         root.addView(cancel, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -205,19 +187,14 @@ public final class OAuthDialog {
         });
 
         dialog.setContentView(root);
-        if (weui) {
-            ThemeDialogKit.configureWindow(activity, dialog);
-            ThemeDialogKit.show(dialog, root);
-        } else {
-            Window w = dialog.getWindow();
-            if (w != null) {
-                w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-                w.setLayout((int) (activity.getResources().getDisplayMetrics().widthPixels * 0.9f),
-                        ViewGroup.LayoutParams.WRAP_CONTENT);
-            }
-            dialog.show();
-            com.mineways.ui.MwViews.styleDialog(dialog);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            w.setLayout((int) (activity.getResources().getDisplayMetrics().widthPixels * 0.9f),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
         }
+        dialog.show();
+        com.mineways.ui.MwViews.styleDialog(dialog);
     }
 
     /**

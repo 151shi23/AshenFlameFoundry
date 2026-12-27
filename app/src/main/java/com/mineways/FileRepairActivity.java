@@ -61,6 +61,9 @@ public class FileRepairActivity extends Activity {
         TEXT = com.mineways.ui.MwViews.text(this);
         DIM = com.mineways.ui.MwViews.text2(this);
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "文件修复", "识别文件类型、修复并导出可用产物");
         android.net.Uri open = com.mineways.open.OpenInbox.take(this);
         if (open != null) {
             acceptIncoming(open);
@@ -75,11 +78,9 @@ public class FileRepairActivity extends Activity {
         root.setPadding(dp(16), dp(18), dp(16), dp(28));
         scroll.addView(root);
 
-        final TextView title = new TextView(this);
-        title.setText("文件修复");
-        title.setTextColor(TEXT);
-        title.setTextSize(22f);
-        root.addView(title);
+        root.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "文件修复", "识别文件类型、修复并导出可用产物"));
 
         final LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);

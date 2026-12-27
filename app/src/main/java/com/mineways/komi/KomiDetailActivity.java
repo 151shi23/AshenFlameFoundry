@@ -91,6 +91,9 @@ public class KomiDetailActivity extends Activity {
             htmlUrl = "https://github.com/" + owner + "/" + name;
         }
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.DETAIL,
+                "开源应用详情", "查看项目说明、Release 与 APK");
         fillFromIntent();
         loadDetail();
     }
@@ -108,6 +111,9 @@ public class KomiDetailActivity extends Activity {
 
     private View buildUi() {
         LinearLayout col = KomiUi.page(this);
+        col.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.DETAIL,
+                "开源应用详情", "查看项目说明、Release 与 APK"));
 
         LinearLayout head = KomiUi.card(this, 0);
         LinearLayout row = new LinearLayout(this);

@@ -51,6 +51,9 @@ public class KomiStoreActivity extends Activity {
             return;
         }
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.LIST,
+                "开源商店", "浏览 GitHub 开源应用，查看版本并下载");
         load("hot");
     }
 
@@ -64,6 +67,9 @@ public class KomiStoreActivity extends Activity {
 
     private View buildUi() {
         LinearLayout col = KomiUi.page(this);
+        col.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.LIST,
+                "开源商店", "浏览 GitHub 开源应用，查看版本并下载"));
 
         LinearLayout intro = new LinearLayout(this);
         intro.setOrientation(LinearLayout.HORIZONTAL);

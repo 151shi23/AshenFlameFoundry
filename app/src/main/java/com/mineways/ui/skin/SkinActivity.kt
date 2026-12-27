@@ -227,6 +227,11 @@ class SkinActivity : AppCompatActivity() {
             }
         }
         setContentView(view)
+        com.mineways.ui.MwSecondaryPageShell.install(
+                this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.FORM,
+                "界面与主题",
+                "颜色、字体与布局")
     }
 }
 

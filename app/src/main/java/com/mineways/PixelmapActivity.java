@@ -112,6 +112,9 @@ public class PixelmapActivity extends Activity {
         DIM = com.mineways.ui.MwViews.text2(this);
         ua = "MinewaysMobile/" + BuildConfig.VERSION_NAME + " (Android; 离线工具箱)";
         setContentView(buildRoot());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.LIST,
+                "像素地图存档", "搜索、浏览并下载像素地图");
         search(false);
     }
 
@@ -132,18 +135,11 @@ public class PixelmapActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(16), dp(14), dp(16), dp(6));
 
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
         // 页头那枚「‹ 返回」（点了就 finish）已经去掉：系统返回键在手，它只是占第一行又容易误触。
         // 详情页里的「‹ 返回列表」保留 —— 那是页内导航（回列表），不是退页面。
-        TextView title = new TextView(this);
-        title.setText("像素地图存档");
-        title.setTextColor(TEXT);
-        title.setTextSize(19);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        head.addView(title);
-        root.addView(head);
+        root.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.LIST,
+                "像素地图存档", "搜索、浏览并下载像素地图"));
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);

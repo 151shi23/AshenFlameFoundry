@@ -180,6 +180,9 @@ public class LocalPlayerActivity extends AppCompatActivity {
         LocalPlayerUiKt.bindLocalPlayer(composeView, uiState, callbacks,
                 com.mineways.plugin.PluginUi.overrides(this, "local-player"));
         setContentView(composeView);
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.DETAIL,
+                "本地播放器", "扫描本机音频、管理队列并播放");
 
         try {
             // Android 14（targetSdk 34）起，动态注册非系统广播必须显式声明导出标记，

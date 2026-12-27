@@ -20,10 +20,12 @@ import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -121,74 +123,20 @@ public final class MwViews {
         return onColor(S.accent);
     }
 
-    /** 当前生效主题缓存（250ms TTL，避免每次取色都重读 SharedPreferences）。 */
-    private static volatile long thAt = 0L;
-    private static volatile com.mineways.ui.skin.MwTheme thCache = null;
-
-    private static com.mineways.ui.skin.MwTheme themeOf(Context c) {
-        if (c == null) return null;
-        long now = android.os.SystemClock.elapsedRealtime();
-        if (thCache != null && now - thAt < 250L) return thCache;
-        com.mineways.ui.skin.MwTheme t;
-        try {
-            t = com.mineways.ui.skin.MwSkin.load(c);
-        } catch (Throwable e) {
-            t = null;
-        }
-        thCache = t;
-        thAt = now;
-        return t;
-    }
-
     public static int bg(Context c) {
         boolean dark = isDark(c);
         if (com.mineways.newyear.FestivalTheme.active()) {
             return com.mineways.newyear.FestivalTheme.bg(dark);
         }
-        com.mineways.ui.skin.MwTheme t = themeOf(c);
-        return t != null ? t.getBg() : (dark ? 0xFF07080D : BG_LIGHT);
+        return dark ? 0xFF07080D : BG_LIGHT;
     }
-    public static int surface(Context c) {
-        com.mineways.ui.skin.MwTheme t = themeOf(c);
-        if (t != null) {
-            int s = t.getSurface();
-            return (s >>> 24) == 0 ? surfaceFallback(c) : s;
-        }
-        return surfaceFallback(c);
-    }
-    private static int surfaceFallback(Context c) { return isDark(c) ? SURFACE : SURFACE_LIGHT; }
-    public static int surfaceHigh(Context c) {
-        com.mineways.ui.skin.MwTheme t = themeOf(c);
-        if (t != null) {
-            int s = t.getSurface();
-            int a = s >>> 24;
-            if (a < 0x18) return Color.argb(0x22, Color.red(s), Color.green(s), Color.blue(s));
-            return s;
-        }
-        return isDark(c) ? SURFACE_HIGH : SURFACE_HIGH_LIGHT;
-    }
-    public static int text(Context c) {
-        com.mineways.ui.skin.MwTheme t = themeOf(c);
-        return t != null ? t.getTextPrimary() : (isDark(c) ? TEXT : TEXT_LIGHT);
-    }
-    public static int text2(Context c) {
-        com.mineways.ui.skin.MwTheme t = themeOf(c);
-        return t != null ? t.getTextSecondary() : (isDark(c) ? TEXT_2 : TEXT_2_LIGHT);
-    }
-    public static int text3(Context c) {
-        com.mineways.ui.skin.MwTheme t = themeOf(c);
-        return t != null ? t.getTextTertiary() : (isDark(c) ? TEXT_3 : TEXT_3_LIGHT);
-    }
-    public static int hairline(Context c) {
-        com.mineways.ui.skin.MwTheme t = themeOf(c);
-        return t != null ? t.getHairline() : (isDark(c) ? HAIRLINE : HAIRLINE_LIGHT);
-    }
-    public static int accent(Context c) { return style(c).accent; }
-    /** 主题强调色第二色（渐变用）。 */
-    public static int accent2(Context c) {
-        com.mineways.ui.skin.MwTheme t = themeOf(c);
-        return t != null ? t.getAccent2() : style(c).accent;
-    }
+    public static int surface(Context c) { return isDark(c) ? SURFACE : SURFACE_LIGHT; }
+    public static int surfaceHigh(Context c) { return isDark(c) ? SURFACE_HIGH : SURFACE_HIGH_LIGHT; }
+    public static int text(Context c) { return isDark(c) ? TEXT : TEXT_LIGHT; }
+    public static int text2(Context c) { return isDark(c) ? TEXT_2 : TEXT_2_LIGHT; }
+    public static int text3(Context c) { return isDark(c) ? TEXT_3 : TEXT_3_LIGHT; }
+    public static int hairline(Context c) { return isDark(c) ? HAIRLINE : HAIRLINE_LIGHT; }
+    public static int accent(Context c) { return isDark(c) ? ACCENT : ACCENT_LIGHT; }
     public static int onAccent(Context c) {
         int acc = style(c).accent;
         return onColor(acc);
@@ -245,11 +193,9 @@ public final class MwViews {
             S.accent = com.mineways.ui.skin.MwSkin.accent(ctx);
         }
         MwFlow.setTint(com.mineways.newyear.FestivalTheme.flowTint());
-        com.mineways.ui.skin.MwTheme th = themeOf(ctx);
-        S.radiusDp = com.mineways.cloud.CloudFlags.num(gate, "ui_radius", th != null ? th.getRadius() : 16, 0, 32);
+        S.radiusDp = com.mineways.cloud.CloudFlags.num(gate, "ui_radius", 16, 0, 32);
         S.glass = com.mineways.GlassPolicy.glassOn(ctx,
-                com.mineways.cloud.CloudFlags.bool(gate, "ui_glass", true))
-                && (th == null || th.getGlass());
+                com.mineways.cloud.CloudFlags.bool(gate, "ui_glass", true));
         S.motion = com.mineways.cloud.CloudFlags.bool(gate, "ui_motion", true)
                 && !com.mineways.GlassPolicy.dropMotion();
         S.flow = com.mineways.cloud.CloudFlags.bool(gate, "ui_flow", true)
@@ -264,11 +210,6 @@ public final class MwViews {
     public static Drawable pageBackground(Context c) {
         Style st = style(c);
         if (!st.flow) {
-            return new android.graphics.drawable.ColorDrawable(bg(c));
-        }
-        com.mineways.ui.skin.MwTheme th = themeOf(c);
-        if (th != null && !th.getGlass()) {
-            // 主题显式关闭玻璃（如微信主题）：纯色底，不叠流光，贴近 WeUI 扁平背景
             return new android.graphics.drawable.ColorDrawable(bg(c));
         }
         return new FlowLightDrawable(c, st);
@@ -308,6 +249,161 @@ public final class MwViews {
             root.setBackground(new FlowLightDrawable(act, st));
         }
         walk((ViewGroup) root, st, 0, main);
+        if (!main) {
+            enhanceSecondaryPage(root, st);
+        }
+    }
+
+    /**
+     * 二级功能页的共同细节：一次性的轻入场、平滑滚动与可点控件的触感反馈。
+     *
+     * <p>页面本身仍保留原来的结构和业务控件；这里仅在统一视觉层补足层次，避免每个工具页
+     * 各自复制一套动画和触摸处理。动效受 {@code ui_motion} 控制，低端机或云端关闭时保持
+     * 立即可用的静态布局。</p>
+     */
+    private static void enhanceSecondaryPage(final View root, final Style st) {
+        if (root == null) {
+            return;
+        }
+        root.post(new Runnable() {
+            @Override
+            public void run() {
+                ViewGroup content = findMotionContainer(root);
+                if (content == null) {
+                    return;
+                }
+                if (content instanceof ScrollView) {
+                    ((ScrollView) content).setSmoothScrollingEnabled(true);
+                    content.setVerticalScrollBarEnabled(false);
+                    content.setClipToPadding(false);
+                }
+                // 原生工具页经常在异步回调里追加结果行。把可滚动内容的边界留出来，
+                // 让最后一张结果卡停在底部悬浮层之上，避免按钮被导航栏压住。
+                if (content instanceof ScrollView) {
+                    ScrollView scroll = (ScrollView) content;
+                    int bottom = Math.max(scroll.getPaddingBottom(), dp(scroll, 28));
+                    if (bottom != scroll.getPaddingBottom()) {
+                        scroll.setPadding(scroll.getPaddingLeft(), scroll.getPaddingTop(),
+                                scroll.getPaddingRight(), bottom);
+                    }
+                }
+                content.setTag(R.id.mw_entrance_played, Boolean.TRUE);
+                if (!st.motion) {
+                    return;
+                }
+                int order = 0;
+                for (int i = 0; i < content.getChildCount(); i++) {
+                    View child = content.getChildAt(i);
+                    if (child.getVisibility() != View.VISIBLE || child.getId() == R.id.mw_overlay) {
+                        continue;
+                    }
+                    // 页面根通常只有一个纵向列，再向下展开一层让卡片按顺序出现。
+                    if (content.getChildCount() == 1 && child instanceof ViewGroup) {
+                        animateChildren((ViewGroup) child, st, order);
+                    } else {
+                        animateOne(child, st, order++);
+                    }
+                    break;
+                }
+            }
+        });
+    }
+
+    private static ViewGroup findMotionContainer(View root) {
+        if (!(root instanceof ViewGroup)) {
+            return null;
+        }
+        ViewGroup group = (ViewGroup) root;
+        if (group.getTag(R.id.mw_entrance_played) != null) {
+            return null;
+        }
+        // 二级页骨架与水印层都可能包在 content 根外面；穿透骨架后继续对真实滚动容器
+        // 做分组入场，避免整个页面被当成一个大卡片同时淡入。
+        if (group.getTag(R.id.mw_shell) != null && group.getChildCount() > 0) {
+            View child = group.getChildAt(0);
+            if (child instanceof ViewGroup) {
+                ViewGroup nested = (ViewGroup) child;
+                if (nested instanceof ScrollView) {
+                    return nested;
+                }
+                ViewGroup found = findMotionContainer(nested);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        ViewGroup nestedShell = findShellDescendant(group);
+        if (nestedShell != null) {
+            ViewGroup found = findMotionContainer(nestedShell);
+            if (found != null) {
+                return found;
+            }
+        }
+        View current = group;
+        // content 根 → ScrollView → 页面纵向列。
+        for (int depth = 0; depth < 3 && current instanceof ViewGroup; depth++) {
+            ViewGroup g = (ViewGroup) current;
+            if (g.getTag(R.id.mw_entrance_played) != null) {
+                return null;
+            }
+            if (g instanceof ScrollView) {
+                return g;
+            }
+            if (g.getChildCount() != 1 || !(g.getChildAt(0) instanceof ViewGroup)) {
+                return g;
+            }
+            current = g.getChildAt(0);
+        }
+        return current instanceof ViewGroup ? (ViewGroup) current : null;
+    }
+
+    private static ViewGroup findShellDescendant(ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (!(child instanceof ViewGroup)) {
+                continue;
+            }
+            ViewGroup nested = (ViewGroup) child;
+            if (nested.getTag(R.id.mw_shell) != null) {
+                return nested;
+            }
+            ViewGroup found = findShellDescendant(nested);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private static void animateChildren(ViewGroup group, Style st, int startOrder) {
+        int order = startOrder;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE || child.getHeight() == 0) {
+                continue;
+            }
+            animateOne(child, st, order++);
+        }
+    }
+
+    private static void animateOne(final View child, Style st, int order) {
+        if (child.getHeight() == 0 || child.getTag(R.id.mw_entrance_played) != null) {
+            return;
+        }
+        child.setTag(R.id.mw_entrance_played, Boolean.TRUE);
+        child.setAlpha(0f);
+        child.setTranslationY(dp(child, 12));
+        child.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(Math.min(180L, order * 38L))
+                .setDuration(260L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.35f))
+                .withEndAction(() -> {
+                    child.setAlpha(1f);
+                    child.setTranslationY(0f);
+                })
+                .start();
     }
 
     /** 主题或 XML 铺的纯色表面底，也统一换上自适应流光底。 */
@@ -341,11 +437,13 @@ public final class MwViews {
     private static void walk(ViewGroup group, Style st, int depth, boolean isMain) {
         for (int i = 0; i < group.getChildCount(); i++) {
             View v = group.getChildAt(i);
+            if (v.getTag(com.mineways.R.id.native_page_holder) != null) continue;
             // WebView 与 ComposeView 的子树各归其渲染体系，整块跳过
             if (v instanceof android.webkit.WebView
                     || v instanceof androidx.compose.ui.platform.AbstractComposeView) {
                 continue;
             }
+            decorateClickable(v, st);
             if (depth == 0 && !isMain && v instanceof ViewGroup && isPlainSurface(v.getBackground())) {
                 v.setBackground(null);
             }
@@ -422,6 +520,23 @@ public final class MwViews {
             if (v instanceof ViewGroup) {
                 walk((ViewGroup) v, st, depth + 1, isMain);
             }
+        }
+    }
+
+    /**
+     * 给页面自建的可点击容器补上统一的按压层。背景仍由页面自己决定，
+     * 这里只提供一圈轻微的高光反馈，避免点击后像没有响应；已经有前景层的控件不重复覆盖。
+     */
+    private static void decorateClickable(View v, Style st) {
+        if (v == null || !v.isClickable() || v.getId() == R.id.mw_overlay
+                || v.getTag(R.id.mw_feedback) != null) {
+            return;
+        }
+        v.setTag(R.id.mw_feedback, Boolean.TRUE);
+        if (v.getForeground() == null && !(v.getBackground() instanceof android.graphics.drawable.RippleDrawable)
+                && (v instanceof TextView || v instanceof ViewGroup)) {
+            int color = st.dark ? 0x24FFFFFF : 0x180F172A;
+            addRipple(v, color);
         }
     }
 
@@ -711,14 +826,25 @@ public final class MwViews {
     // ── 结构件：新页面骨架直接用 ────────────────────────────────────────────
 
     /**
-     * 顶栏：小字类目 + 大标题。
-     * 第三参数保留是为了兼容旧调用；副标题不再渲染，页面结构自己说明功能。
+     * 二级页头部：小字类目 + 大标题 + 可读副标题。
+     *
+     * <p>顶部悬浮层负责全局返回与当前页定位，这块 hero 负责说明「这个工具能做什么」。
+     * 原先第三参数虽然由页面传入却没有显示，导致很多二级页只剩一个孤立标题；现在把它
+     * 重新放回同一张玻璃卡中，和首页的标题层级保持一致。</p>
      */
     public static View header(Context c, String eyebrow, String title, String sub) {
         Style st = style(c);
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(c, 16), dp(c, 16), dp(c, 16), dp(c, 16));
+        col.setPadding(dp(c, 18), dp(c, 17), dp(c, 18), dp(c, 16));
+        col.setBackground(glass(c, st, 20, surface(c), col));
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        heroLp.leftMargin = dp(c, 16);
+        heroLp.rightMargin = dp(c, 16);
+        heroLp.topMargin = dp(c, 10);
+        heroLp.bottomMargin = dp(c, 2);
+        col.setLayoutParams(heroLp);
         if (eyebrow != null && eyebrow.length() > 0) {
             TextView e = new TextView(c);
             e.setText(eyebrow);
@@ -726,6 +852,12 @@ public final class MwViews {
             MwDefaultFonts.apply(e, 700, false);
             e.setTextColor(st.accent);
             e.setLetterSpacing(0.16f);
+            GradientDrawable mark = new GradientDrawable();
+            mark.setColor(st.accent);
+            mark.setCornerRadius(dp(c, 2));
+            mark.setBounds(0, 0, dp(c, 3), dp(c, 12));
+            e.setCompoundDrawables(mark, null, null, null);
+            e.setCompoundDrawablePadding(dp(c, 7));
             col.addView(e);
         }
         TextView t = new TextView(c);
@@ -733,8 +865,28 @@ public final class MwViews {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
         MwDefaultFonts.apply(t, 700, false);
         t.setTextColor(text(c));
-        t.setPadding(0, dp(c, eyebrow == null || eyebrow.length() == 0 ? 0 : 8), 0, 0);
+        t.setPadding(0, dp(c, eyebrow == null || eyebrow.length() == 0 ? 0 : 7), 0, 0);
         col.addView(t);
+        if (sub != null && sub.trim().length() > 0) {
+            TextView s = new TextView(c);
+            s.setText(sub);
+            s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            s.setTextColor(text2(c));
+            MwDefaultFonts.apply(s, 400, false);
+            s.setLineSpacing(dp(c, 3), 1.18f);
+            s.setPadding(0, dp(c, 6), 0, 0);
+            col.addView(s);
+        }
+        // 页头底部保留一条短光带，给长表单提供明确的起始锚点；它与首页玻璃高光同色，
+        // 亮度很低，不会抢主标题的注意力。
+        View rule = new View(c);
+        GradientDrawable ruleBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{alpha(st.accent, 0xC0), alpha(st.accent, 0x12), 0x00000000});
+        ruleBg.setCornerRadius(dp(c, 2));
+        rule.setBackground(ruleBg);
+        LinearLayout.LayoutParams ruleLp = new LinearLayout.LayoutParams(dp(c, 42), dp(c, 2));
+        ruleLp.topMargin = dp(c, 12);
+        col.addView(rule, ruleLp);
         return col;
     }
 
@@ -750,7 +902,14 @@ public final class MwViews {
         MwDefaultFonts.apply(t, 700, false);
         t.setTextColor(text(c));
         t.setLetterSpacing(0.04f);
-        t.setPadding(dp(c, 16), dp(c, 16), dp(c, 16), dp(c, 8));
+        t.setPadding(dp(c, 16), dp(c, 18), dp(c, 16), dp(c, 8));
+        // 与 Compose 首页同一套短竖条，给原生页的长内容建立清晰的分区锚点。
+        GradientDrawable mark = new GradientDrawable();
+        mark.setColor(style(c).accent);
+        mark.setCornerRadius(dp(c, 2));
+        mark.setBounds(0, 0, dp(c, 3), dp(c, 16));
+        t.setCompoundDrawables(mark, null, null, null);
+        t.setCompoundDrawablePadding(dp(c, 8));
         return t;
     }
 
@@ -811,6 +970,7 @@ public final class MwViews {
         t.setTextColor(style(c).accent);
         t.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
         t.setBackground(outline(c, 100, hairline(c)));
+        addRipple(t, isDark(c) ? 0x24FFFFFF : 0x180F172A);
         if (go != null) {
             t.setOnClickListener(go);
         }
@@ -825,8 +985,12 @@ public final class MwViews {
         MwDefaultFonts.apply(t, 700, false);
         t.setTextColor(primary ? onAccent(c) : text2(c));
         t.setGravity(Gravity.CENTER);
+        t.setMinHeight(dp(c, 48));
+        t.setAllCaps(false);
         t.setPadding(dp(c, 20), dp(c, 12), dp(c, 20), dp(c, 12));
         t.setBackground(primary ? accentFill(c, 100, true) : outline(c, 100, hairline(c)));
+        addRipple(t, primary ? (isDark(c) ? 0x35FFFFFF : 0x240F172A)
+                : (isDark(c) ? 0x24FFFFFF : 0x180F172A));
         if (go != null) {
             t.setOnClickListener(go);
         }
@@ -871,8 +1035,9 @@ public final class MwViews {
     public static LinearLayout card(Context c, int topMarginDp) {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(c, 16), dp(c, 16), dp(c, 16), dp(c, 16));
+        box.setPadding(dp(c, 18), dp(c, 17), dp(c, 18), dp(c, 17));
         box.setBackground(glass(c, style(c), 16, surface(c), box));
+        box.setClipToPadding(false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(c, topMarginDp);
@@ -927,6 +1092,31 @@ public final class MwViews {
         MwDefaultFonts.apply(b, 700, false);
         b.setPadding(dp(b, 16), dp(b, 12), dp(b, 16), dp(b, 12));
         b.setStateListAnimator(null);
+        addRipple(b, st.dark ? 0x28FFFFFF : 0x180F172A);
+    }
+
+    /** 保留玻璃背景，同时补一层轻量按压光晕，避免二级页的按钮点击后像没有响应。 */
+    private static void addRipple(View v, int color) {
+        if (android.os.Build.VERSION.SDK_INT < 21 || v == null) {
+            return;
+        }
+        try {
+            GradientDrawable mask = new GradientDrawable();
+            mask.setColor(Color.WHITE);
+            float radius = dp(v, 100);
+            Drawable bg = v.getBackground();
+            if (bg instanceof GradientDrawable) {
+                float r = ((GradientDrawable) bg).getCornerRadius();
+                if (r > 0f) radius = r;
+            } else if (bg instanceof MwSurfaceDrawable) {
+                radius = ((MwSurfaceDrawable) bg).radius;
+            }
+            mask.setCornerRadius(radius);
+            v.setForeground(new RippleDrawable(ColorStateList.valueOf(color), null,
+                    mask));
+        } catch (Throwable ignored) {
+            // 某些旧 ROM 不允许给特定控件设置 foreground，保留原有背景即可。
+        }
     }
 
     /** 统一 MaterialButton（解决 backgroundTint 覆盖导致残留原生安卓绿按钮的问题）。 */
@@ -1137,6 +1327,22 @@ public final class MwViews {
         }
         try {
             Context c = d.getContext();
+            // 主题包在 styles["dialog"] 声明 style="weui" 时，所有自绘 Dialog（登录子级弹窗等）
+            // 统一按 WeUI 原生风格绘制：12dp 圆角纯色卡片、绿色主按钮、灰色正文、WeUI 输入框。
+            boolean weui = false;
+            try {
+                weui = "weui".equalsIgnoreCase(
+                        com.mineways.plugin.PluginUi.styleStr(c, "dialog", "style", ""));
+            } catch (Throwable ignored) {
+            }
+            if (weui && (d instanceof android.app.AlertDialog || d instanceof androidx.appcompat.app.AlertDialog)) {
+                styleWeuiAlertDialog(d, c);
+                return;
+            }
+            if (weui) {
+                styleWeuiDialog(d, c);
+                return;
+            }
             Style st = style(c);
             android.view.Window w = d.getWindow();
             if (w != null) {
@@ -1160,6 +1366,240 @@ public final class MwViews {
                 styleDialogBtn(ad.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL), st, false);
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    /** 读取 styles["dialog"] 令牌颜色，未声明时回退默认值（默认即 WeUI 原生色）。 */
+    private static int dlgColor(Context c, String key, int fallback) {
+        try {
+            String s = com.mineways.plugin.PluginUi.styleStr(c, "dialog", key, "");
+            if (s == null || s.length() == 0) return fallback;
+            return Color.parseColor(s);
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
+    /** 读取 styles["dialog"] 令牌尺寸（dp），未声明时回退默认值。 */
+    private static int dlgDim(Context c, String key, int defDp) {
+        try {
+            String s = com.mineways.plugin.PluginUi.styleStr(c, "dialog", key, "");
+            if (s == null || s.length() == 0) return dp(c, defDp);
+            float f = Float.parseFloat(s.trim());
+            return f > 0 ? dp(c, (int) Math.round(f)) : dp(c, defDp);
+        } catch (Throwable t) {
+            return dp(c, defDp);
+        }
+    }
+
+    /** WeUI 原生自绘 Dialog：令牌圆角纯色卡片 + 宽度令牌 + 令牌语义色树改。 */
+    private static void styleWeuiDialog(Dialog d, Context c) {
+        try {
+            boolean dark = isDark(c);
+            android.view.Window w = d.getWindow();
+            if (w != null) {
+                w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+                int width = Math.min((int) (dm.widthPixels * 0.86f), dlgDim(c, "width", 320));
+                w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
+            View content = d.findViewById(android.R.id.content);
+            View root = null;
+            if (content instanceof ViewGroup && ((ViewGroup) content).getChildCount() > 0) {
+                root = ((ViewGroup) content).getChildAt(0);
+            }
+            if (root == null && w != null) {
+                root = w.getDecorView();
+            }
+            if (root instanceof ScrollView && ((ScrollView) root).getChildCount() > 0) {
+                root = ((ScrollView) root).getChildAt(0);
+            }
+            if (root == null) {
+                return;
+            }
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(dlgColor(c, "bg", dark ? 0xFF191919 : 0xFFFFFFFF));
+            bg.setCornerRadius(dlgDim(c, "radius", 12));
+            root.setBackground(bg);
+            root.setPadding(dp(c, 20), dp(c, 16), dp(c, 20), dp(c, 16));
+            styleWeuiTree(root, dark, c);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * WeUI 原生 AlertDialog：不改动弹窗内容（全部参数项原样保留），只改容器背景、圆角、标题与按钮栏样式。
+     * 适用于导出选项（更多配置）等参数弹窗。
+     */
+    private static void styleWeuiAlertDialog(Dialog d, Context c) {
+        try {
+            boolean dark = isDark(c);
+            android.view.Window w = d.getWindow();
+            if (w != null) {
+                w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+                int width = Math.min((int) (dm.widthPixels * 0.92f), dlgDim(c, "width", 320) + dp(c, 32));
+                w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
+            int bg = dlgColor(c, "bg", dark ? 0xFF191919 : 0xFFFFFFFF);
+            int fg = dlgColor(c, "fg", dark ? 0xCCFFFFFF : 0xFF191919);
+            int accent = dlgColor(c, "accent", 0xFF07C160);
+            int radius = dlgDim(c, "radius", 12);
+
+            // 设置窗口整体圆角实底（decor 背景）
+            if (w != null) {
+                GradientDrawable decorBg = new GradientDrawable();
+                decorBg.setColor(bg);
+                decorBg.setCornerRadius(radius);
+                w.getDecorView().setBackground(decorBg);
+            }
+            View content = d.findViewById(android.R.id.content);
+            ViewGroup decor = w != null ? (ViewGroup) w.getDecorView() : null;
+            // 美化内容树（标题 TextView 是 appcompat 的 alertTitle，不在 android.R.id.content 内，单独处理）
+            if (decor != null) {
+                styleWeuiDecorTitle(decor, c, fg);
+            }
+            if (content instanceof ViewGroup && ((ViewGroup) content).getChildCount() > 0) {
+                View body = ((ViewGroup) content).getChildAt(0);
+                if (body != null) {
+                    body.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
+                    styleWeuiTree(body, dark, c);
+                }
+            }
+            // 按钮栏：正/中/负 三键按 WeUI 主色与中性色排列
+            android.widget.Button pos = d instanceof androidx.appcompat.app.AlertDialog
+                    ? ((androidx.appcompat.app.AlertDialog) d).getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+                    : ((android.app.AlertDialog) d).getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+            android.widget.Button neg = d instanceof androidx.appcompat.app.AlertDialog
+                    ? ((androidx.appcompat.app.AlertDialog) d).getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE)
+                    : ((android.app.AlertDialog) d).getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+            android.widget.Button neu = d instanceof androidx.appcompat.app.AlertDialog
+                    ? ((androidx.appcompat.app.AlertDialog) d).getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
+                    : ((android.app.AlertDialog) d).getButton(android.app.AlertDialog.BUTTON_NEUTRAL);
+            android.widget.Button[] allBtns = {pos, neu, neg};
+            for (int i = 0; i < allBtns.length; i++) {
+                android.widget.Button b = allBtns[i];
+                if (b == null) continue;
+                b.setAllCaps(false);
+                b.setBackgroundColor(Color.TRANSPARENT);
+                b.setTextColor(i == 0 ? accent : (fg == 0 ? fg : Color.argb(178, Color.red(fg), Color.green(fg), Color.blue(fg))));
+                b.setTextSize(16);
+                b.setMinHeight(dp(c, 46));
+                if (b.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) b.getParent()).setBackgroundColor(Color.TRANSPARENT);
+                }
+            }
+            // 给按钮栏父容器画顶部发丝线（WeUI 分割样式）
+            if (neg != null && neg.getParent() instanceof ViewGroup) {
+                ViewGroup bar = (ViewGroup) neg.getParent();
+                bar.setPadding(0, dp(c, 4), 0, dp(c, 8));
+                for (int i = 0; i < bar.getChildCount(); i++) {
+                    View b = bar.getChildAt(i);
+                    if (b instanceof android.widget.Button) {
+                        ((android.widget.Button) b).setTextColor(i == bar.indexOfChild(pos) ? accent
+                                : Color.argb(178, Color.red(fg), Color.green(fg), Color.blue(fg)));
+                    }
+                }
+            }
+            MwDefaultFonts.applyTree(content != null ? content : d.getWindow().getDecorView());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void styleWeuiDecorTitle(ViewGroup v, Context c, int fg) {
+        for (int i = 0; i < v.getChildCount(); i++) {
+            View ch = v.getChildAt(i);
+            if (ch instanceof TextView && !(ch instanceof android.widget.Button)) {
+                String id = "";
+                try { id = ch.getResources().getResourceEntryName(ch.getId()); } catch (Throwable ignored) {}
+                if ("alertTitle".equals(id)) {
+                    TextView t = (TextView) ch;
+                    t.setGravity(Gravity.CENTER);
+                    t.setTextColor(fg);
+                    t.setTextSize(17);
+                    t.setTypeface(Typeface.DEFAULT_BOLD);
+                    t.setPadding(dp(c, 20), dp(c, 20), dp(c, 20), dp(c, 6));
+                }
+            }
+            if (ch instanceof ViewGroup) styleWeuiDecorTitle((ViewGroup) ch, c, fg);
+        }
+    }
+
+    private static void styleWeuiTree(View v, boolean dark, Context c) {
+        if (v == null) {
+            return;
+        }
+        int tokenAccent = dlgColor(c, "accent", 0xFF07C160);
+        int tokenFg = dlgColor(c, "fg", dark ? 0xFFE5E5E5 : 0xFF191919);
+        if (v instanceof EditText) {
+            EditText et = (EditText) v;
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(dlgColor(c, "fieldBg", dark ? 0xFF2C2C2C : 0xFFF7F7F7));
+            g.setCornerRadius(dp(c, 4));
+            et.setBackground(g);
+            et.setTextColor(tokenFg);
+            et.setHintTextColor(dark ? 0xFF6B6B6B : 0xFFB2B2B2);
+            et.setPadding(dp(c, 10), dp(c, 10), dp(c, 10), dp(c, 10));
+        } else if (v instanceof TextView && !(v instanceof Button)) {
+            TextView tv = (TextView) v;
+            int solid = solidFill(tv);
+            if (tv.isClickable() && solid != 0) {
+                // 实心按钮（如「验证码登录」）：WeUI 主按钮 = 绿底 8dp 圆角白字加粗
+                float[] bh = new float[3];
+                Color.colorToHSV(solid, bh);
+                boolean accentFill = bh[1] > 0.30f && bh[2] > 0.25f;
+                GradientDrawable bg = new GradientDrawable();
+                if (accentFill) {
+                    bg.setColor(tokenAccent);
+                    tv.setTextColor(dlgColor(c, "onAccent", 0xFFFFFFFF));
+                    tv.setTypeface(Typeface.DEFAULT_BOLD);
+                } else {
+                    bg.setColor(dark ? 0xFF2C2C2C : 0xFFFFFFFF);
+                    tv.setTextColor(dark ? 0xFFE5E5E5 : 0xFF191919);
+                }
+                bg.setCornerRadius(dp(c, 8));
+                tv.setBackground(bg);
+                return;
+            }
+            int col = tv.getCurrentTextColor();
+            if (Color.alpha(col) > 0) {
+                float[] hsv = new float[3];
+                Color.colorToHSV(col, hsv);
+                boolean colored = hsv[1] > 0.30f && hsv[2] > 0.20f;
+                if (colored) {
+                    float h = hsv[0];
+                    if (h >= 340f || h < 20f) {
+                        tv.setTextColor(0xFFFA5151);
+                    } else if (h >= 90f && h < 170f) {
+                        tv.setTextColor(0xFF07C160);
+                    } else if (h >= 190f && h < 270f) {
+                        tv.setTextColor(dark ? 0xFF7D90B5 : 0xFF576B95);
+                    } else {
+                        tv.setTextColor(0xFFFA9D3B);
+                    }
+                } else if ((tv.getPaintFlags() & android.graphics.Paint.UNDERLINE_TEXT_FLAG) != 0) {
+                    tv.setTextColor(dark ? 0xFF7D90B5 : 0xFF576B95);
+                } else {
+                    Typeface tf = tv.getTypeface();
+                    boolean strong = (tf != null && tf.isBold())
+                            || tv.getTextSize() / c.getResources().getDisplayMetrics().scaledDensity >= 15.5f;
+                    if (strong) {
+                        tv.setTextColor(dark ? 0xFFE5E5E5 : 0xFF191919);
+                    } else {
+                        tv.setTextColor(dark ? 0xFFA0A0A0 : 0xFF808080);
+                    }
+                }
+            }
+        } else if (v instanceof Button) {
+            Button b = (Button) v;
+            b.setAllCaps(false);
+            b.setTextColor(dark ? 0xFFE5E5E5 : 0xFF191919);
+        }
+        if (v instanceof ViewGroup && !(v instanceof CompoundButton)) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                styleWeuiTree(g.getChildAt(i), dark, c);
+            }
         }
     }
 
@@ -1193,63 +1633,6 @@ public final class MwViews {
         b.setAllCaps(false);
         b.setTextColor(primary ? st.accent : text2(c));
         MwDefaultFonts.apply(b, primary ? 700 : 600, false);
-    }
-
-    /**
-     * 可折叠分组卡：标题行（标题 + 展开/收起箭头）+ 内容容器。
-     * 用于把次要设置/长篇说明默认收起，页面只露主操作，点标题再展开。
-     */
-    public static LinearLayout collapsible(Context c, String title, View content, boolean open) {
-        LinearLayout box = new LinearLayout(c);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(surfaceBg(c, 14));
-        int pad = dp(c, 14);
-        box.setPadding(pad, 0, pad, 0);
-        final View body = content;
-        final TextView head = new TextView(c);
-        head.setText(title);
-        head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        MwDefaultFonts.apply(head, 600, false);
-        head.setTextColor(text(c));
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(0, dp(c, 14), 0, dp(c, 14));
-        final TextView arrow = new TextView(c);
-        arrow.setText(open ? "收起" : "展开");
-        arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        arrow.setTextColor(text2(c));
-        arrow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout row = new LinearLayout(c);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(head, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(arrow);
-        box.addView(row, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (body != null) {
-            body.setVisibility(open ? View.VISIBLE : View.GONE);
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            blp.bottomMargin = dp(c, 14);
-            box.addView(body, blp);
-        }
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (body == null) return;
-                boolean show = body.getVisibility() != View.VISIBLE;
-                body.setVisibility(show ? View.VISIBLE : View.GONE);
-                arrow.setText(show ? "收起" : "展开");
-            }
-        });
-        return box;
-    }
-
-    /** 实底圆角卡片背景（微信主题下 surface=白 / 圆角 8）。 */
-    public static android.graphics.drawable.Drawable surfaceBg(Context c, int radiusDp) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(surface(c));
-        gd.setCornerRadius(dp(c, radiusDp));
-        return gd;
     }
 
     // ── 小工具 ────────────────────────────────────────────────────────────

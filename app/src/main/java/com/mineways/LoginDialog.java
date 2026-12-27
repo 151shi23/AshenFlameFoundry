@@ -1,12 +1,17 @@
 package com.mineways;
 
 import android.app.Activity;
+import android.app.Dialog;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -37,11 +42,6 @@ public final class LoginDialog {
     }
 
     private LoginDialog() {
-    }
-
-    /** 主题包在 styles["dialog"] 声明 mode="flat" 时，登录弹窗按主题令牌扁平风格绘制（插件无关）。 */
-    private static boolean weui(Activity a) {
-        return ThemeDialogKit.isFlat(a);
     }
 
     public static void show(final Activity a, final Changed cb) {
@@ -229,6 +229,280 @@ public final class LoginDialog {
         self[0].show();
     }
 
+    // ============================================================ WeUI 原生登录弹窗
+
+    private static final int WX_GREEN = 0xFF07C160;
+    private static final int WX_BG_L = 0xFFFFFFFF, WX_BG_D = 0xFF191919;
+    private static final int WX_FG_L = 0xFF191919, WX_FG_D = 0xFFE5E5E5;
+    private static final int WX_SUB_L = 0xFF808080, WX_SUB_D = 0xFFA0A0A0;
+    private static final int WX_LINE_L = 0xFFE5E5E5, WX_LINE_D = 0xFF2A2A2A;
+
+    /** 主题包在 styles["dialog"] 声明 style="weui" 时，登录面板与子级弹窗全部按 WeUI 原生绘制。 */
+    private static boolean weui(Activity a) {
+        try {
+            return "weui".equalsIgnoreCase(
+                    com.mineways.plugin.PluginUi.styleStr(a, "dialog", "style", ""));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static void showWeui(final Activity a, final Changed cb) {
+        final boolean dark = com.mineways.ui.MwViews.isDark(a);
+        final Dialog dlg = new Dialog(a);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setCancelable(true);
+
+        LinearLayout root = new LinearLayout(a);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(weuiCard(a, dark));
+
+        TextView head = new TextView(a);
+        head.setText("登录");
+        head.setTextSize(17);
+        head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setTextColor(dark ? WX_FG_D : WX_FG_L);
+        head.setGravity(Gravity.CENTER);
+        head.setPadding(dp(a, 24), dp(a, 24), dp(a, 24), dp(a, 8));
+        root.addView(head);
+
+        TextView sub = new TextView(a);
+        sub.setTextSize(12);
+        sub.setTextColor(dark ? WX_SUB_D : WX_SUB_L);
+        sub.setLineSpacing(dp(a, 3), 1f);
+        sub.setPadding(dp(a, 24), 0, dp(a, 24), dp(a, 10));
+        sub.setText("用哪一种方式登录都行。功能要不要登录、要不要在名单里，由云端配置逐条规定；"
+                + "现在这一版给 " + LoginAccess.gatedCount() + " 个功能配了登录门禁。\n"
+                + LoginAccess.debugLine(a));
+        root.addView(sub);
+
+        for (int i = 0; i < LoginPolicy.PANEL.size(); i++) {
+            if (i > 0) root.addView(weuiLine(a, dark));
+            root.addView(weuiRow(a, LoginPolicy.PANEL.get(i), dark, cb, dlg));
+        }
+        root.addView(weuiLine(a, dark));
+
+        LinearLayout ft = new LinearLayout(a);
+        ft.setOrientation(LinearLayout.HORIZONTAL);
+        if (Identities.hasAny(a)) {
+            TextView out = weuiTextBtn(a, "全部退出", false, dark);
+            out.setOnClickListener(v -> {
+                Identities.logoutAll(a);
+                toast(a, "已退出全部登录");
+                dlg.dismiss();
+                close(cb, a);
+            });
+            ft.addView(out, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            View vl = new View(a);
+            vl.setBackgroundColor(dark ? WX_LINE_D : WX_LINE_L);
+            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
+                    Math.max(1, dp(a, 0.5f)), dp(a, 22));
+            vlp.gravity = Gravity.CENTER_VERTICAL;
+            ft.addView(vl, vlp);
+        }
+        TextView cancel = weuiTextBtn(a, "关闭", true, dark);
+        cancel.setOnClickListener(v -> dlg.dismiss());
+        ft.addView(cancel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(ft);
+
+        showWeuiDialog(a, dlg, root);
+    }
+
+    /** 一档一行：档名 + 现状 + WeUI mini 按钮（登录绿底白字 / 退出描边）。 */
+    private static View weuiRow(final Activity a, final String scope, final boolean dark,
+                                final Changed cb, final Dialog dlg) {
+        Identities.Account acc = Identities.of(a, scope);
+        if (LoginPolicy.KUGOU.equals(scope) && !acc.live()) {
+            Identities.Account ne = Identities.of(a, LoginPolicy.NETEASE);
+            if (ne.live()) acc = ne;
+        }
+        LinearLayout line = new LinearLayout(a);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(dp(a, 24), dp(a, 14), dp(a, 24), dp(a, 14));
+
+        LinearLayout texts = new LinearLayout(a);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView name = new TextView(a);
+        name.setTextSize(15);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setTextColor(dark ? WX_FG_D : WX_FG_L);
+        name.setText(LoginPolicy.scopeCn(scope));
+        texts.addView(name);
+
+        TextView st = new TextView(a);
+        st.setTextSize(12);
+        st.setTextColor(dark ? WX_SUB_D : WX_SUB_L);
+        st.setPadding(0, dp(a, 3), 0, 0);
+        st.setText(acc.live()
+                ? ("已登录：" + acc.display() + (hits(a, scope) ? " · 已在名单里" : " · 还没进名单"))
+                : (LoginPolicy.KUGOU.equals(scope)
+                        ? "使用酷狗账号验证身份（短信验证码，酷狗不可用时自动切换备用通道）"
+                        : SocialLogin.statusOf(a, scope)));
+        texts.addView(st);
+        line.addView(texts);
+
+        if (acc.live()) {
+            TextView out = weuiMiniBtn(a, "退出", false, dark);
+            out.setOnClickListener(v -> {
+                if (LoginPolicy.KUGOU.equals(scope)) {
+                    Identities.logout(a, LoginPolicy.KUGOU);
+                    Identities.logout(a, LoginPolicy.NETEASE);
+                } else {
+                    Identities.logout(a, scope);
+                }
+                toast(a, "已退出" + LoginPolicy.scopeCn(scope));
+                dlg.dismiss();
+                close(cb, a);
+            });
+            line.addView(out);
+        } else {
+            TextView in = weuiMiniBtn(a, "登录", true, dark);
+            in.setOnClickListener(v -> enter(a, scope, cb));
+            line.addView(in);
+        }
+        return line;
+    }
+
+    /** 论坛档的 WeUI 子级弹窗：两个整宽绿色圆角按钮 + 底部「返回」文字按钮。 */
+    private static void forumChooserWeui(final Activity a, final Changed cb) {
+        final boolean dark = com.mineways.ui.MwViews.isDark(a);
+        final Dialog dlg = new Dialog(a);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setCancelable(true);
+
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(weuiCard(a, dark));
+
+        TextView t = new TextView(a);
+        t.setTextSize(17);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextColor(dark ? WX_FG_D : WX_FG_L);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(a, 24), dp(a, 24), dp(a, 24), dp(a, 8));
+        t.setText("论坛登录");
+        box.addView(t);
+
+        TextView s = new TextView(a);
+        s.setTextSize(12.5f);
+        s.setTextColor(dark ? WX_SUB_D : WX_SUB_L);
+        s.setLineSpacing(dp(a, 3), 1f);
+        s.setPadding(dp(a, 24), 0, dp(a, 24), dp(a, 14));
+        s.setText("授权码登录能带回头像与注册时间；只注册过、没设过密码的账号用「邮箱验证码」。");
+        box.addView(s);
+
+        TextView one = weuiBigBtn(a, "授权码 / 一键授权", dark);
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp1.leftMargin = dp(a, 24);
+        lp1.rightMargin = dp(a, 24);
+        lp1.bottomMargin = dp(a, 8);
+        one.setOnClickListener(v -> {
+            dlg.dismiss();
+            OAuthDialog.show(a, account -> close(cb, a));
+        });
+        box.addView(one, lp1);
+
+        TextView two = weuiBigBtn(a, "邮箱验证码登录", dark);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp2.leftMargin = dp(a, 24);
+        lp2.rightMargin = dp(a, 24);
+        lp2.bottomMargin = dp(a, 16);
+        two.setOnClickListener(v -> {
+            dlg.dismiss();
+            ProLoginDialog.show(a, record -> close(cb, a));
+        });
+        box.addView(two, lp2);
+
+        box.addView(weuiLine(a, dark));
+        TextView back = weuiTextBtn(a, "返回", false, dark);
+        back.setOnClickListener(v -> dlg.dismiss());
+        box.addView(back, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        showWeuiDialog(a, dlg, box);
+    }
+
+    private static GradientDrawable weuiCard(Activity a, boolean dark) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(dark ? WX_BG_D : WX_BG_L);
+        bg.setCornerRadius(dp(a, 12));
+        return bg;
+    }
+
+    private static View weuiLine(Activity a, boolean dark) {
+        View v = new View(a);
+        v.setBackgroundColor(dark ? WX_LINE_D : WX_LINE_L);
+        v.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(a, 0.5f))));
+        return v;
+    }
+
+    private static TextView weuiTextBtn(Activity a, String label, boolean primary, boolean dark) {
+        TextView b = new TextView(a);
+        b.setText(label);
+        b.setTextSize(17);
+        b.setGravity(Gravity.CENTER);
+        b.setTextColor(primary ? WX_GREEN : (dark ? WX_FG_D : WX_FG_L));
+        if (primary) b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setPadding(dp(a, 12), dp(a, 16), dp(a, 12), dp(a, 16));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(dark ? 0x33FFFFFF : 0x14000000), null, null));
+        return b;
+    }
+
+    private static TextView weuiMiniBtn(Activity a, String label, boolean primary, boolean dark) {
+        TextView b = new TextView(a);
+        b.setText(label);
+        b.setTextSize(13);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(a, 14), dp(a, 6), dp(a, 14), dp(a, 6));
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(a, 4));
+        if (primary) {
+            g.setColor(WX_GREEN);
+            b.setTextColor(0xFFFFFFFF);
+            b.setTypeface(Typeface.DEFAULT_BOLD);
+        } else {
+            g.setColor(dark ? 0xFF2C2C2C : 0xFFFFFFFF);
+            g.setStroke(Math.max(1, dp(a, 0.5f)), dark ? 0xFF4C4C4C : 0xFFD9D9D9);
+            b.setTextColor(dark ? WX_FG_D : WX_FG_L);
+        }
+        b.setBackground(g);
+        return b;
+    }
+
+    private static TextView weuiBigBtn(Activity a, String label, boolean dark) {
+        TextView b = new TextView(a);
+        b.setText(label);
+        b.setTextSize(15);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(a, 12), dp(a, 12), dp(a, 12), dp(a, 12));
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(a, 8));
+        g.setColor(WX_GREEN);
+        b.setBackground(g);
+        b.setTextColor(0xFFFFFFFF);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        return b;
+    }
+
+    private static void showWeuiDialog(Activity a, Dialog dlg, View root) {
+        dlg.setContentView(root);
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            DisplayMetrics dm = a.getResources().getDisplayMetrics();
+            int width = Math.min((int) (dm.widthPixels * 0.8f), dp(a, 320));
+            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dlg.show();
+    }
+
     private static void dismiss(AlertDialog[] d) {
         if (d[0] != null && d[0].isShowing()) {
             d[0].dismiss();
@@ -316,245 +590,6 @@ public final class LoginDialog {
 
     private static void toast(Activity a, String s) {
         android.widget.Toast.makeText(a, s, android.widget.Toast.LENGTH_SHORT).show();
-    }
-
-    // ============================================================ WeUI 原生弹窗风格（微信主题）
-
-    private static void showWeui(final Activity a, final Changed cb) {
-        final boolean dark = com.mineways.ui.MwViews.isDark(a);
-        final int normal = ThemeDialogKit.text(a);
-        final int dim = ThemeDialogKit.dim(a);
-        final int line = ThemeDialogKit.line(a);
-        final int green = ThemeDialogKit.accent(a);
-        final int cardBg = ThemeDialogKit.cardBg(a);
-
-        final android.app.Dialog d = new android.app.Dialog(a);
-        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-        d.setCancelable(true);
-
-        LinearLayout root = new LinearLayout(a);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(round(a, cardBg, 12));
-        try {
-            root.setClipToOutline(true);
-            root.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
-        } catch (Throwable ignored) {
-        }
-
-        TextView head = new TextView(a);
-        head.setText("登录");
-        head.setTextSize(17);
-        head.setTypeface(Typeface.DEFAULT_BOLD);
-        head.setTextColor(normal);
-        head.setGravity(Gravity.CENTER);
-        head.setPadding(dp(a, 24), dp(a, 24), dp(a, 24), dp(a, 6));
-        root.addView(head);
-
-        TextView sub = new TextView(a);
-        sub.setTextSize(14);
-        sub.setTextColor(dim);
-        sub.setGravity(Gravity.CENTER);
-        sub.setLineSpacing(dp(a, 4), 1f);
-        sub.setPadding(dp(a, 24), dp(a, 4), dp(a, 24), dp(a, 16));
-        sub.setText("选择一种方式登录。功能是否要登录、要不要在名单里，由云端配置逐条规定；"
-                + "当前给 " + LoginAccess.gatedCount() + " 个功能配了登录门禁。");
-        root.addView(sub);
-
-        for (String scope : LoginPolicy.PANEL) {
-            root.addView(weuiRow(a, scope, cb, normal, dim, line, green, dark));
-        }
-
-        if (Identities.hasAny(a)) {
-            TextView out = weuiBtn(a, "全部退出", false, normal, dark);
-            out.setOnClickListener(v -> {
-                Identities.logoutAll(a);
-                toast(a, "已退出全部登录");
-                d.dismiss();
-                close(cb, a);
-            });
-            root.addView(weuiLine(a, line, false));
-            root.addView(out, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-
-        root.addView(weuiLine(a, line, false));
-        TextView closeBtn = weuiBtn(a, "关闭", false, normal, dark);
-        closeBtn.setOnClickListener(v -> d.dismiss());
-        root.addView(closeBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        showWeuiDialog(a, d, root);
-    }
-
-    /** WeUI 里一档一行：档名 + 现状 + 微信绿登录 / 灰色退出。 */
-    private static View weuiRow(final Activity a, final String scope, final Changed cb,
-            int normal, int dim, int line, int green, boolean dark) {
-        Identities.Account acc = Identities.of(a, scope);
-        if (LoginPolicy.KUGOU.equals(scope) && !acc.live()) {
-            Identities.Account ne = Identities.of(a, LoginPolicy.NETEASE);
-            if (ne.live()) acc = ne;
-        }
-        LinearLayout row = new LinearLayout(a);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(a, 20), dp(a, 14), dp(a, 16), dp(a, 14));
-
-        LinearLayout texts = new LinearLayout(a);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        texts.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView name = new TextView(a);
-        name.setTextSize(16);
-        name.setTypeface(Typeface.DEFAULT_BOLD);
-        name.setTextColor(normal);
-        name.setText(LoginPolicy.scopeCn(scope));
-        texts.addView(name);
-
-        TextView st = new TextView(a);
-        st.setTextSize(12);
-        st.setTextColor(dim);
-        st.setPadding(0, dp(a, 3), 0, 0);
-        st.setText(acc.live()
-                ? ("已登录：" + acc.display() + (hits(a, scope) ? " · 已在名单里" : " · 还没进名单"))
-                : (LoginPolicy.KUGOU.equals(scope)
-                        ? "酷狗账号验证身份（短信验证码）"
-                        : SocialLogin.statusOf(a, scope)));
-        texts.addView(st);
-        row.addView(texts);
-
-        TextView action;
-        if (acc.live()) {
-            action = weuiBtn(a, "退出", false, normal, dark);
-            action.setOnClickListener(v -> {
-                if (LoginPolicy.KUGOU.equals(scope)) {
-                    Identities.logout(a, LoginPolicy.KUGOU);
-                    Identities.logout(a, LoginPolicy.NETEASE);
-                } else {
-                    Identities.logout(a, scope);
-                }
-                toast(a, "已退出" + LoginPolicy.scopeCn(scope));
-                close(cb, a);
-            });
-        } else {
-            action = weuiBtn(a, "登录", true, normal, dark);
-            action.setTextColor(ThemeDialogKit.onAccent(a));
-            action.setBackground(round(a, green, 6));
-            action.setPadding(dp(a, 18), dp(a, 8), dp(a, 18), dp(a, 8));
-            action.setOnClickListener(v -> enter(a, scope, cb));
-        }
-        row.addView(action);
-
-        LinearLayout wrap = new LinearLayout(a);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.addView(row);
-        wrap.addView(weuiLine(a, line, false));
-        return wrap;
-    }
-
-    /** 论坛登录选择（WeUI 风格）。 */
-    private static void forumChooserWeui(final Activity a, final Changed cb) {
-        final boolean dark = com.mineways.ui.MwViews.isDark(a);
-        final int normal = ThemeDialogKit.text(a);
-        final int dim = ThemeDialogKit.dim(a);
-        final int line = ThemeDialogKit.line(a);
-        final int green = ThemeDialogKit.accent(a);
-        int cardBg = ThemeDialogKit.cardBg(a);
-
-        final android.app.Dialog[] self = new android.app.Dialog[1];
-        LinearLayout root = new LinearLayout(a);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(round(a, cardBg, 12));
-        try {
-            root.setClipToOutline(true);
-            root.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
-        } catch (Throwable ignored) {
-        }
-
-        TextView t = new TextView(a);
-        t.setText("论坛登录");
-        t.setTextSize(17);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextColor(normal);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(a, 24), dp(a, 24), dp(a, 24), dp(a, 6));
-        root.addView(t);
-
-        TextView s = new TextView(a);
-        s.setTextSize(14);
-        s.setTextColor(dim);
-        s.setGravity(Gravity.CENTER);
-        s.setPadding(dp(a, 24), dp(a, 4), dp(a, 24), dp(a, 16));
-        s.setText("授权码登录能带回头像与注册时间；只注册过、没设过密码的账号用「邮箱验证码」。");
-        root.addView(s);
-
-        final TextView oauth = weuiBtn(a, "授权码 / 一键授权", true, normal, dark);
-        oauth.setTextColor(ThemeDialogKit.onAccent(a));
-        oauth.setBackground(round(a, green, 8));
-        oauth.setOnClickListener(v -> {
-            if (self[0] != null && self[0].isShowing()) self[0].dismiss();
-            OAuthDialog.show(a, account -> close(cb, a));
-        });
-        root.addView(weuiLine(a, line, false));
-        root.addView(oauth, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        final TextView mail = weuiBtn(a, "邮箱验证码登录", false, normal, dark);
-        mail.setOnClickListener(v -> {
-            if (self[0] != null && self[0].isShowing()) self[0].dismiss();
-            ProLoginDialog.show(a, record -> close(cb, a));
-        });
-        root.addView(weuiLine(a, line, false));
-        root.addView(mail, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        root.addView(weuiLine(a, line, false));
-        TextView back = weuiBtn(a, "返回", false, normal, dark);
-        back.setOnClickListener(v -> self[0].dismiss());
-        root.addView(back, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        self[0] = new android.app.Dialog(a);
-        self[0].requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-        self[0].setCancelable(true);
-        showWeuiDialog(a, self[0], root);
-    }
-
-    private static void showWeuiDialog(Activity a, android.app.Dialog d, View root) {
-        d.setContentView(root);
-        android.view.Window w = d.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
-            android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
-            int width = Math.min((int) (dm.widthPixels * 0.8f),
-                    (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 320, dm));
-            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-        try {
-            d.show();
-            com.mineways.ui.MwDefaultFonts.applyTree(root);
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private static TextView weuiBtn(Activity a, String label, boolean primary, int normal, boolean dark) {
-        TextView b = new TextView(a);
-        b.setText(label);
-        b.setTextSize(16);
-        b.setGravity(Gravity.CENTER);
-        b.setTextColor(primary ? ThemeDialogKit.accent(a) : normal);
-        if (primary) b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setPadding(dp(a, 14), dp(a, 14), dp(a, 14), dp(a, 14));
-        b.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(dark ? 0x33FFFFFF : 0x14000000), null, null));
-        return b;
-    }
-
-    private static View weuiLine(Activity a, int color, boolean vertical) {
-        View v = new View(a);
-        v.setBackgroundColor(color);
-        if (vertical) v.setLayoutParams(new LinearLayout.LayoutParams(1, ViewGroup.LayoutParams.MATCH_PARENT));
-        else v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
-        return v;
     }
 
     /** 便于状态面板复用：现在的身份摘要（与关于页那一行同一份数据）。 */

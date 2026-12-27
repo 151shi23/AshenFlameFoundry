@@ -93,6 +93,9 @@ public class GifActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(build());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "GIF 工作台", "视频、图片和 GIF 在本地互转");
         selectMode(0);
         android.net.Uri open = com.mineways.open.OpenInbox.take(this);
         if (open != null) {
@@ -115,21 +118,9 @@ public class GifActivity extends AppCompatActivity {
         col.setPadding(dp(16), dp(18), dp(16), dp(30));
         sv.addView(col);
 
-        TextView title = new TextView(this);
-        title.setText("GIF 工作台");
-        title.setTextSize(24);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(TEXT);
-        title.setLetterSpacing(-0.01f);
-        col.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText("视频、图片和 GIF 互相转，都在本地处理。成品存到「下载/AFF/」，相册里能直接看到。");
-        sub.setTextSize(12.5f);
-        sub.setTextColor(DIM);
-        sub.setLineSpacing(dp(4), 1f);
-        sub.setPadding(0, dp(8), 0, dp(14));
-        col.addView(sub);
+        col.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "GIF 工作台", "视频、图片和 GIF 互相转，都在本地处理。成品存到「下载/AFF/」。"));
 
         // 模式胶囊
         HorizontalScrollView hs = new HorizontalScrollView(this);

@@ -185,6 +185,9 @@ public class MagicLoaderActivity extends Activity {
         // 保证 :game 进程读到的状态和界面显示一致。
         syncCrackFlag(crackInjection);
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.DETAIL,
+                "基岩版启动器", "管理资源包、注入开关与启动诊断");
         refreshSettings();
         refreshDiagnostics();
     }

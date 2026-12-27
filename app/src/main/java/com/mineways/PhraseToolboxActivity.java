@@ -103,6 +103,10 @@ public class PhraseToolboxActivity extends Activity {
         }
         proMax = PhraseFlags.pro();
         setContentView(buildRoot());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.LIST,
+                proMax ? "串词工具箱 PRO MAX" : "串词工具箱",
+                "搜索、管理、复制并分享本地串词");
         reload();
         android.net.Uri open = com.mineways.open.OpenInbox.take(this);
         if (open != null) {
@@ -123,17 +127,10 @@ public class PhraseToolboxActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(16), dp(14), dp(16), 0);
 
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        // 页头那枚「‹ 返回」（点了就 finish）已经去掉：系统返回键在手，它只是占第一行又容易误触
-        TextView title = new TextView(this);
-        title.setText(proMax ? "串词工具箱 PRO MAX" : "串词工具箱");
-        title.setTextColor(TEXT);
-        title.setTextSize(19);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        head.addView(title);
-        root.addView(head);
+        root.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.LIST,
+                proMax ? "串词工具箱 PRO MAX" : "串词工具箱",
+                "搜索、管理、复制并分享本地串词"));
 
         etSearch = new EditText(this);
         etSearch.setHint("搜串词（点卡片复制，或点「随机来一条」）");

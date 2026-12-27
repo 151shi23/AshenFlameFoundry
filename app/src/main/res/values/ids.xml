@@ -6,4 +6,10 @@
     <item name="nav_host" type="id" />
     <!-- 全局视觉层（玻璃返回盘 + 顶部渐隐）的挂载标记：只在工具页挂一次，onResume 重复回调时不再叠 -->
     <item name="mw_overlay" type="id" />
+    <!-- 二级功能页的入场动效只播放一次，避免 onResume / 异步刷新重复闪动 -->
+    <item name="mw_entrance_played" type="id" />
+    <!-- 可点击控件的液态按压反馈只安装一次，避免生命周期补刷时叠加监听器 -->
+    <item name="mw_feedback" type="id" />
+    <!-- 二级页通用容器标记：避免生命周期回调重复包裹业务根布局 -->
+    <item name="mw_shell" type="id" />
 </resources>

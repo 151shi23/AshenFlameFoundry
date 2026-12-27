@@ -39,6 +39,16 @@ public final class Main {
         public boolean smooth;
         public boolean overridePose;
         public boolean holdLastFrame;
+        /** 躯干主动：body 三轴旋转 + 根位移全轴（x/y/z）。 */
+        public boolean torso;
+        /** 脚部/脚趾 + 滑步抑制（需要 rig 里有 footL/footR/toeL/toeR 骨）。 */
+        public boolean feet;
+        /** 手指三节（每指 3 骨）；关闭时仍是旧的每指 1 骨。 */
+        public boolean fingers3;
+        /** 程序化表情（眨眼/嘴型，scale 通道；需要 rig 里有 leftEye/rightEye/mouth）。 */
+        public boolean expression;
+        /** 身高比例标定：根位移像素换算系数（1.0=标准人模）。 */
+        public double heightScale = 1.0;
     }
 
     // ---------- 全管线：CSV → 解算 → 抽帧 → 动画 JSON + 快照 ----------
@@ -51,6 +61,11 @@ public final class Main {
                                 String outJson, String outSnap, double tolDeg, Options opt)
             throws Exception {
         if (opt == null) opt = new Options();
+        if (opt.torso) {
+            rig = rig.copy();
+            RigConfig.Bone bodyBone = rig.byKind("body");
+            if (bodyBone != null) bodyBone.animated = true;
+        }
         PoseSolver solver = new PoseSolver(rig, clip.imgW, clip.imgH);
         List<PoseSolver.Frame> frames = solver.solveClip(clip.frames);
         double dur = clip.frames.isEmpty() ? 0
@@ -69,8 +84,14 @@ public final class Main {
                     if (h == 0) leftHands++;
                     else rightHands++;
                     f.rotDeg.put((h == 0 ? "left" : "right") + "Hand", hr.hand);
-                    for (Map.Entry<String, double[]> e : hr.fingers.entrySet()) {
-                        f.rotDeg.put(HandSolver.boneName(h == 0, e.getKey()), e.getValue());
+                    if (opt.fingers3) {
+                        for (Map.Entry<String, double[]> e : hr.segments.entrySet()) {
+                            f.rotDeg.put((h == 0 ? "left" : "right") + e.getKey(), e.getValue());
+                        }
+                    } else {
+                        for (Map.Entry<String, double[]> e : hr.fingers.entrySet()) {
+                            f.rotDeg.put(HandSolver.boneName(h == 0, e.getKey()), e.getValue());
+                        }
                     }
                 }
                 if (any) handFrames++;
@@ -103,7 +124,9 @@ public final class Main {
             bonesJson.put(b.name, dec);
         }
         Map<String, List<KeyframeDecimator.Sample>> positions = opt.rootMotion
-                ? rootMotion(frames, dur) : null;
+                ? rootMotion(frames, dur, opt, clip) : null;
+        Map<String, List<KeyframeDecimator.Sample>> scales = opt.expression
+                ? ExpressionTrack.build(frames, dur) : null;
         AnimationWriter.Settings settings = new AnimationWriter.Settings();
         settings.loop = loop;
         settings.holdLastFrame = opt.holdLastFrame;
@@ -112,6 +135,7 @@ public final class Main {
         settings.decimals = opt.ultra ? 3 : 2;
         settings.rotations = bonesJson;
         settings.positions = positions;
+        settings.scales = scales;
         AnimationWriter.write(outJson, animName, settings, dur);
         if (outSnap != null) {
             Map<String, double[]> pivots = new LinkedHashMap<String, double[]>();
@@ -123,6 +147,8 @@ public final class Main {
         po.keyframes = bonesJson;
         po.rawFrames = curves;
         po.positions = positions;
+        po.scales = scales;
+        for (PoseSolver.Frame f : frames) if (!f.inferred.isEmpty()) po.inferredFrames++;
         po.durSec = dur;
         po.frameCount = frames.size();
         po.handFrames = handFrames;
@@ -150,21 +176,61 @@ public final class Main {
      */
     private static Map<String, List<KeyframeDecimator.Sample>> rootMotion(
             List<PoseSolver.Frame> frames, double dur) {
-        List<Double> ys = new ArrayList<Double>();
+        return rootMotion(frames, dur, new Options(), null);
+    }
+
+    private static double median(List<Double> v) {
+        java.util.Collections.sort(v);
+        return v.get(v.size() / 2);
+    }
+
+    /**
+     * 根位移：y = 离地量（跳跃），x/z = 髋中点相对整段中位数的水平位移（只有开启躯干/脚部时写）。
+     * 开启脚部时再过一遍滑步抑制：双脚都在支撑相时冻结水平位移。
+     */
+    private static Map<String, List<KeyframeDecimator.Sample>> rootMotion(
+            List<PoseSolver.Frame> frames, double dur, Options opt, MocapIO.Clip clip) {
+        if (frames == null || frames.size() < 3) return null;
+        List<Double> ys = new ArrayList<Double>(), xs = new ArrayList<Double>(), zs = new ArrayList<Double>();
         for (PoseSolver.Frame f : frames) {
             if (!Double.isNaN(f.hipYNorm)) ys.add(f.hipYNorm);
+            if (!Double.isNaN(f.hipXNorm)) xs.add(f.hipXNorm);
+            if (!Double.isNaN(f.hipZNorm)) zs.add(f.hipZNorm);
         }
         if (ys.size() < 3) return null;
-        java.util.Collections.sort(ys);
-        double base = ys.get(ys.size() / 2);
+        double by = median(ys);
+        double bx = xs.size() >= 3 ? median(xs) : 0;
+        double bz = zs.size() >= 3 ? median(zs) : 0;
+        boolean axes = opt != null && (opt.torso || opt.feet);
+        double hs = opt == null || !(opt.heightScale > 0.1) ? 1.0 : opt.heightScale;
+        int n = frames.size();
+        double[][] rawXZ = new double[n][2];
+        double[] py = new double[n];
+        for (int i = 0; i < n; i++) {
+            PoseSolver.Frame f = frames.get(i);
+            double dy = Double.isNaN(f.hipYNorm) ? 0 : f.hipYNorm - by;
+            if (Math.abs(dy) < 0.04) dy = 0;
+            py[i] = dy * 12.0 * hs;
+            if (axes) {
+                double dx = Double.isNaN(f.hipXNorm) ? 0 : f.hipXNorm - bx;
+                double dz = Double.isNaN(f.hipZNorm) ? 0 : f.hipZNorm - bz;
+                if (Math.abs(dx) < 0.04) dx = 0;
+                if (Math.abs(dz) < 0.04) dz = 0;
+                rawXZ[i][0] = dx * 12.0 * hs;
+                rawXZ[i][1] = dz * 12.0 * hs;
+            }
+        }
+        if (axes && opt.feet && clip != null) {
+            boolean[] swing = FootIK.swingFlags(clip.frames, frames, clip.imgW, clip.imgH);
+            rawXZ = FootIK.suppressSlip(rawXZ, swing);
+        }
         List<KeyframeDecimator.Sample> out = new ArrayList<KeyframeDecimator.Sample>();
         boolean moved = false;
-        for (PoseSolver.Frame f : frames) {
-            double dy = Double.isNaN(f.hipYNorm) ? 0 : f.hipYNorm - base;
-            if (Math.abs(dy) < 0.04) dy = 0;
-            double px = dy * 12.0;
-            if (Math.abs(px) > 0.05) moved = true;
-            out.add(new KeyframeDecimator.Sample(f.tMs / 1000.0, new double[]{0, px, 0}));
+        for (int i = 0; i < n; i++) {
+            double px = axes ? rawXZ[i][0] : 0;
+            double pz = axes ? rawXZ[i][1] : 0;
+            if (Math.abs(px) > 0.05 || Math.abs(py[i]) > 0.05 || Math.abs(pz) > 0.05) moved = true;
+            out.add(new KeyframeDecimator.Sample(frames.get(i).tMs / 1000.0, new double[]{px, py[i], pz}));
         }
         if (!moved) return null;
         List<KeyframeDecimator.Sample> dec = KeyframeDecimator.decimate(out, 0.05);
@@ -178,8 +244,12 @@ public final class Main {
         public List<PoseSolver.Frame> frames;
         public Map<String, List<KeyframeDecimator.Sample>> keyframes;
         public Map<String, List<KeyframeDecimator.Sample>> rawFrames;
-        /** 位移通道（body 的 y）：没有跳跃时为 null。 */
+        /** 位移通道（body 的 x/y/z）：没有明显位移时为 null。 */
         public Map<String, List<KeyframeDecimator.Sample>> positions;
+        /** 缩放通道（表情眨眼/嘴型）：未开启表情时为 null。 */
+        public Map<String, List<KeyframeDecimator.Sample>> scales;
+        /** 被遮挡、用对侧镜像补全的帧数。 */
+        public int inferredFrames;
         public double durSec;
         public int frameCount;
         /** 手上解算：有手的帧数 / 左右手各多少帧。 */
@@ -214,6 +284,10 @@ public final class Main {
                 b.append("整段看不到 ").append(pct(missing, po.frameCount))
                         .append("（保持上一姿态/静止）");
             }
+        }
+        if (po.inferredFrames > 0) {
+            if (b.length() > 0) b.append("；");
+            b.append("遮挡补全 ").append(po.inferredFrames).append(" 帧（对侧肢体镜像推断）");
         }
         if (b.length() == 0) return null;
         return "⚠ 关节可见性：" + b + "。脚踝/手腕没入画时请重新取景（全身拍全、脚别出框），"

@@ -76,8 +76,8 @@ public class UniversalExtractActivity extends AppCompatActivity {
     private ImageView previewImage;
     private ImageView previewImage2;
     private EditText searchBox;
-    private TextView exportBtn;
-    private TextView previewBtn;
+    private Button exportBtn;
+    private Button previewBtn;
     private Button cacheBtn;
 
     private File currentFile;
@@ -98,6 +98,9 @@ public class UniversalExtractActivity extends AppCompatActivity {
             return;
         }
         buildUi();
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "通用资源提取", "扫描容器、预览条目并导出资源");
         Intent in = getIntent();
         if (in != null && in.getData() != null) {
             acceptUri(in.getData());
@@ -109,48 +112,41 @@ public class UniversalExtractActivity extends AppCompatActivity {
     private void buildUi() {
         ScrollView sc = new ScrollView(this);
         sc.setFillViewport(true);
-        sc.setBackground(com.mineways.ui.MwViews.pageBackground(this));
+        sc.setBackgroundColor(0xFF0B0B0F);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(0, 0, 0, dp(28));
+        root.setPadding(dp(16), dp(16), dp(16), dp(28));
         sc.addView(root, new ScrollView.LayoutParams(-1, -2));
 
-        root.addView(com.mineways.ui.MwViews.header(this, "本机工具", "通用资源提取",
-                "APK、压缩包、PSD、GLB、BBModel、PMX、OBJ……先扫描清单，再挑条目预览、导出。全程离线。"));
+        root.addView(title("通用资源提取"));
+        root.addView(note("APK、压缩包、PSD、GLB、BBModel、PMX、OBJ……先扫描清单，再挑条目预览、导出。全程离线。"));
         String notice = UeFlags.notice();
         if (!notice.isEmpty()) {
-            TextView n = com.mineways.ui.MwViews.body(this, "公告：" + notice,
-                    com.mineways.ui.MwViews.warn(this), 12f);
-            n.setPadding(dp(16), dp(6), dp(16), dp(6));
+            TextView n = note("公告：" + notice);
+            n.setTextColor(com.mineways.ui.MwViews.warn(this));
             root.addView(n);
         }
 
-        // 选择文件（主操作）
+        // 选择文件
         LinearLayout pick = panel();
-        pick.addView(com.mineways.ui.MwViews.section(this, "选择文件"));
-        TextView choose = com.mineways.ui.MwViews.pillButton(this, "选择文件（APK / ZIP / PSD / 模型…）", true, v -> {
+        pick.addView(title2("选择文件"));
+        Button choose = button("选择文件（APK / ZIP / PSD / 模型…）");
+        choose.setOnClickListener(v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("*/*");
             startActivityForResult(i, REQ_PICK);
         });
-        pick.addView(choose, matchWrap());
-        fileInfo = com.mineways.ui.MwViews.body(this, "", com.mineways.ui.MwViews.TEXT_2, 12f);
-        fileInfo.setPadding(0, dp(10), 0, dp(2));
-        pick.addView(fileInfo);
-        progress = new ProgressBar(this);
-        progress.setVisibility(View.GONE);
-        pick.addView(progress, new LinearLayout.LayoutParams(-2, -2));
-        // 本机路径：默认收起
-        LinearLayout pathBox = new LinearLayout(this);
-        pathBox.setOrientation(LinearLayout.VERTICAL);
+        pick.addView(choose);
+
         EditText path = new EditText(this);
-        path.setHint("填本机路径（/storage/emulated/0/Download/xxx.zip）");
+        path.setHint("或直接填本机路径（/storage/emulated/0/Download/xxx.zip）");
         path.setTextColor(com.mineways.ui.MwViews.text(this));
         path.setHintTextColor(com.mineways.ui.MwViews.text3(this));
         path.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        pathBox.addView(path);
-        TextView open = com.mineways.ui.MwViews.pillButton(this, "打开这个路径", false, v -> {
+        pick.addView(path);
+        Button open = button("打开这个路径");
+        open.setOnClickListener(v -> {
             String p = path.getText().toString().trim();
             if (p.isEmpty()) {
                 toast("先填路径");
@@ -163,32 +159,44 @@ public class UniversalExtractActivity extends AppCompatActivity {
             }
             scanFile(f);
         });
-        pathBox.addView(open, matchWrapTop(8));
-        pick.addView(com.mineways.ui.MwViews.collapsible(this, "或直接填本机路径", pathBox, false),
-                matchWrapTop(10));
+        pick.addView(open);
+
+        fileInfo = note("");
+        pick.addView(fileInfo);
+        progress = new ProgressBar(this);
+        progress.setVisibility(View.GONE);
+        pick.addView(progress, new LinearLayout.LayoutParams(-2, -2));
         root.addView(pick);
 
         // 扫描结果
         LinearLayout sum = panel();
-        sum.addView(com.mineways.ui.MwViews.section(this, "扫描结果"));
-        summary = com.mineways.ui.MwViews.body(this, "还没有选择文件。", com.mineways.ui.MwViews.TEXT_2, 12f);
-        summary.setTextIsSelectable(true);
+        sum.addView(title2("扫描结果"));
+        summary = note("还没有选择文件。");
         sum.addView(summary);
         root.addView(sum);
 
-        // 资源清单
+        // 条目
         LinearLayout items = panel();
-        items.addView(com.mineways.ui.MwViews.section(this, "资源清单"));
+        items.addView(title2("资源清单"));
         if (UeFlags.search()) {
             searchBox = new EditText(this);
             searchBox.setHint("搜索条目：名称 / 分类 / 格式");
             searchBox.setTextColor(com.mineways.ui.MwViews.text(this));
-            searchBox.setHintTextColor(com.mineways.ui.MwViews.text3(this));
+            searchBox.setHintTextColor(0xFF808080);
             searchBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             searchBox.addTextChangedListener(new TextWatcher() {
-                @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) { }
-                @Override public void onTextChanged(CharSequence s, int st, int b, int c) { }
-                @Override public void afterTextChanged(Editable e) { renderItems(); }
+                @Override
+                public void beforeTextChanged(CharSequence s, int st, int c, int a) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int st, int b, int c) {
+                }
+
+                @Override
+                public void afterTextChanged(Editable e) {
+                    renderItems();
+                }
             });
             items.addView(searchBox);
             catBar = new LinearLayout(this);
@@ -217,9 +225,10 @@ public class UniversalExtractActivity extends AppCompatActivity {
 
         // 预览
         LinearLayout pv = panel();
-        pv.addView(com.mineways.ui.MwViews.section(this, "预览"));
-        previewBtn = com.mineways.ui.MwViews.pillButton(this, "预览第一个勾选条目", false, v -> doPreview());
-        pv.addView(previewBtn, matchWrap());
+        pv.addView(title2("预览"));
+        previewBtn = button("预览第一个勾选条目");
+        previewBtn.setOnClickListener(v -> doPreview());
+        pv.addView(previewBtn);
         previewImage = new ImageView(this);
         previewImage.setAdjustViewBounds(true);
         previewImage.setVisibility(View.GONE);
@@ -235,33 +244,22 @@ public class UniversalExtractActivity extends AppCompatActivity {
 
         // 导出
         LinearLayout ex = panel();
-        ex.addView(com.mineways.ui.MwViews.section(this, "导出"));
-        exportBtn = com.mineways.ui.MwViews.pillButton(this, "导出勾选条目", true, v -> doExport());
-        ex.addView(exportBtn, matchWrap());
-        ex.addView(com.mineways.ui.MwViews.body(this,
-                "导出到「下载/" + UeFlags.folder() + "/容器名」；只导出勾选的条目。",
-                com.mineways.ui.MwViews.TEXT_3, 11.5f));
+        ex.addView(title2("导出"));
+        ex.addView(note("导出到「下载/" + UeFlags.folder() + "/容器名」；只导出勾选的条目。"));
+        exportBtn = button("导出勾选条目");
+        exportBtn.setOnClickListener(v -> doExport());
+        ex.addView(exportBtn);
         resultText = note("");
         ex.addView(resultText);
         cacheBtn = button("清理临时缓存");
         cacheBtn.setOnClickListener(v -> clearCache());
-        ex.addView(cacheBtn, matchWrapTop(10));
+        ex.addView(cacheBtn);
         cacheText = note("");
         ex.addView(cacheText);
         updateCacheText();
         root.addView(ex);
 
         setContentView(sc);
-    }
-
-    private LinearLayout.LayoutParams matchWrap() {
-        return new LinearLayout.LayoutParams(-1, -2);
-    }
-
-    private LinearLayout.LayoutParams matchWrapTop(int topDp) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(topDp);
-        return lp;
     }
 
     // ------------------------------------------------------------------ 选文件 / 扫描
@@ -783,8 +781,7 @@ public class UniversalExtractActivity extends AppCompatActivity {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
         p.setPadding(dp(14), dp(12), dp(14), dp(12));
-        p.setBackground(com.mineways.ui.MwViews.round(this,
-                com.mineways.ui.MwViews.surface(this), 14));
+        p.setBackgroundColor(0x14FFFFFF);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = dp(10);
         p.setLayoutParams(lp);
@@ -823,11 +820,6 @@ public class UniversalExtractActivity extends AppCompatActivity {
         Button b = new Button(this);
         b.setText(s);
         b.setAllCaps(false);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        b.setTextColor(com.mineways.ui.MwViews.text(this));
-        b.setBackground(com.mineways.ui.MwViews.outline(this, 100,
-                com.mineways.ui.MwViews.hairline(this)));
-        b.setPadding(dp(14), dp(10), dp(14), dp(10));
         return b;
     }
 

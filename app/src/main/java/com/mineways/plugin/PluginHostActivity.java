@@ -83,19 +83,6 @@ public class PluginHostActivity extends Activity {
                 || low.equals("storagecenteractivity")
                 || low.equals("com.mineways.storage.storagecenteractivity")) {
             cls = "com.mineways.storage.StorageCenterActivity";
-        } else if (low.equals("skin") || low.equals("theme") || low.equals("skinactivity")
-                || low.equals("com.mineways.ui.skin.skinactivity")) {
-            // 微信主题整页接管「界面与主题」后，WeUI 主题页用它打开原生高级编辑器
-            cls = "com.mineways.ui.skin.SkinActivity";
-        } else if (low.equals("guard") || low.equals("guardlink")
-                || low.equals("com.mineways.guardlink.guardlinkactivity")) {
-            cls = "com.mineways.guardlink.GuardLinkActivity";
-        } else if (low.equals("sparse") || low.equals("sparsefile")
-                || low.equals("com.mineways.sparsefileactivity")) {
-            cls = "com.mineways.SparseFileActivity";
-        } else if (low.equals("vault") || low.equals("vaultactivity")
-                || low.equals("com.mineways.vault.vaultactivity")) {
-            cls = "com.mineways.vault.VaultActivity";
         } else {
             return false;
         }
@@ -169,11 +156,13 @@ public class PluginHostActivity extends Activity {
     /** 整页接管：状态栏 / 导航栏染成当前主题背景色，图标深浅跟随主题。 */
     private void applyOverrideChrome() {
         try {
-            int bg = MwViews.bg(this);
-            boolean light = !MwViews.isDark(this);
+            JSONObject th = themeSnapshot();
+            int bg = parseThemeColor(th.optString("bg", ""), MwViews.bg(this));
+            int nav = parseThemeColor(th.optString("navBg", ""), bg);
+            boolean light = !th.optBoolean("dark", MwViews.isDark(this));
             android.view.Window w = getWindow();
             w.setStatusBarColor(bg);
-            w.setNavigationBarColor(bg);
+            w.setNavigationBarColor(nav);
             View dv = w.getDecorView();
             int flags = dv.getSystemUiVisibility();
             if (light) {
@@ -190,6 +179,40 @@ public class PluginHostActivity extends Activity {
             dv.setSystemUiVisibility(flags);
         } catch (Throwable ignored) {
         }
+    }
+
+    private int parseThemeColor(String value, int fallback) {
+        try {
+            String s = value == null ? "" : value.trim();
+            return s.isEmpty() ? fallback : Color.parseColor(s);
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    /** 生成 WebView 与整页系统栏共用的完整主题快照。 */
+    private JSONObject themeSnapshot() {
+        JSONObject th = new JSONObject();
+        try {
+            th = new JSONObject(com.mineways.newyear.FestivalApi.tokens(this));
+            th.put("dark", MwViews.isDark(this));
+            JSONObject ext = PluginThemes.nativeTokens(this);
+            java.util.Iterator<String> it = ext.keys();
+            while (it.hasNext()) {
+                String key = it.next();
+                Object value = ext.opt(key);
+                if (value != null) th.put(key, value);
+            }
+            if (!th.has("navBg") || th.optString("navBg", "").trim().isEmpty()) {
+                JSONObject styles = th.optJSONObject("styles");
+                JSONObject navStyle = styles == null ? null : styles.optJSONObject("nav.bar");
+                String navBg = navStyle == null ? "" : navStyle.optString("bg", "").trim();
+                if (navBg.isEmpty()) navBg = th.optString("surface", "").trim();
+                if (!navBg.isEmpty()) th.put("navBg", navBg);
+            }
+        } catch (Throwable ignored) {
+        }
+        return th;
     }
 
     private View buildUi() {
@@ -415,12 +438,12 @@ public class PluginHostActivity extends Activity {
             if (web == null) return;
             // 把整套令牌（含节庆：festival/accent/gilt/bg/flow/onAccent/intensity/petal/motif）
             // 一次推到插件页：插件只要读 window.__AFF_THEME__ 或 AFFPlugin.theme() 就能跟随。
-            JSONObject th = new JSONObject(com.mineways.newyear.FestivalApi.tokens(this));
-            th.put("dark", MwViews.isDark(this));
+            JSONObject th = themeSnapshot();
             String js = "window.__AFF_THEME__=" + th.toString()
                     + ";window.__affTheme=window.__AFF_THEME__;"
                     + "try{window.dispatchEvent(new CustomEvent('affthemechange',{detail:window.__AFF_THEME__}));}catch(e){}";
             web.evaluateJavascript(js, null);
+            if (overrideMode) applyOverrideChrome();
         } catch (Throwable ignored) {
         }
     }

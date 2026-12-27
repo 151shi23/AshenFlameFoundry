@@ -86,6 +86,9 @@ public class FormatConvertActivity extends Activity {
             return;
         }
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.FORM,
+                "格式转换", "图片、音频、模型互转");
         switchTab(TAB_IMAGE);
         android.net.Uri open = com.mineways.open.OpenInbox.take(this);
         if (open != null) {
@@ -103,19 +106,9 @@ public class FormatConvertActivity extends Activity {
         root.setPadding(dp(16), dp(18), dp(16), dp(28));
         scroll.addView(root);
 
-        final TextView title = new TextView(this);
-        title.setText("格式转换");
-        title.setTextColor(TEXT);
-        title.setTextSize(22f);
-        root.addView(title);
-
-        final TextView sub = new TextView(this);
-        sub.setText("图片、音频、模型互转。模型支持 PMX → GLB、.blend、OBJ、STL 等。");
-        sub.setTextColor(DIM);
-        sub.setTextSize(13f);
-        sub.setLineSpacing(dp(4), 1f);
-        sub.setPadding(0, dp(8), 0, dp(14));
-        root.addView(sub);
+        root.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.FORM,
+                "格式转换", "图片、音频、模型互转。模型支持 PMX → GLB、.blend、OBJ、STL 等。"));
 
         // 页签
         final LinearLayout tabs = new LinearLayout(this);

@@ -81,6 +81,9 @@ public class P3DConvertActivity extends Activity {
         TEXT = com.mineways.ui.MwViews.text(this);
         DIM = com.mineways.ui.MwViews.text2(this);
         setContentView(buildRoot());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "P3D 工程工具", "识别、修复、解包并转换 Prisma3D 工程");
         refreshButtons();
         android.net.Uri open = com.mineways.open.OpenInbox.take(this);
         if (open != null) {
@@ -101,18 +104,9 @@ public class P3DConvertActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(16), dp(14), dp(16), 0);
 
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        // 页头原来有一枚「‹ 返回」（点了就 finish），系统本来就有返回键/返回手势，它在第一行
-        // 既占位置又容易误触 —— 已去掉，标题直接开头。
-        TextView title = new TextView(this);
-        title.setText("P3D 工程工具");
-        title.setTextColor(TEXT);
-        title.setTextSize(19);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        head.addView(title);
-        root.addView(head);
+        root.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "P3D 工程工具", "识别、修复、解包并转换 Prisma3D 工程"));
 
         Button pick = primaryBtn("选择 .prisma 工程包");
         pick.setOnClickListener(v -> pickFile());

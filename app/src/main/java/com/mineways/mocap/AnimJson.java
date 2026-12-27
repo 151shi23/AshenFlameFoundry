@@ -100,9 +100,13 @@ public final class AnimJson {
         }
     }
 
-    @SuppressWarnings("unchecked")
     public static Clip read(String path) throws IOException {
-        String s = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
+        return readJson(new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8));
+    }
+
+    /** 直接从 JSON 文本读（撤销快照 / 内存叠加用，不落盘）。 */
+    @SuppressWarnings("unchecked")
+    public static Clip readJson(String s) throws IOException {
         Object rootObj = MiniJson.parse(s);
         Map<String, Object> r = (Map<String, Object>) rootObj;
         Object animsObj = r.get("animations");
@@ -376,6 +380,11 @@ public final class AnimJson {
 
     /** 原样（JSON 数值空间）写出，不做 x/y 取反。 */
     public static void write(Clip c, String path) throws IOException {
+        AnimationWriter.writeFile(path, toJson(c));
+    }
+
+    /** 序列化为 JSON 文本（与 write 同一份编码；撤销/重做与内存叠加用）。 */
+    public static String toJson(Clip c) {
         Map<String, Object> anim = new LinkedHashMap<String, Object>();
         if (c.loop != null) anim.put("loop", c.loop);
         if (c.length > 0) anim.put("animation_length", AnimSpec.rd(c.length, 4));
@@ -424,7 +433,174 @@ public final class AnimJson {
         root.put("format_version", c.formatVersion == null ? AnimSpec.FORMAT_VERSION : c.formatVersion);
         root.put("animations", anims);
         root.putAll(c.rootExtras);
-        AnimationWriter.writeFile(path, MiniJson.write(root, true));
+        return MiniJson.write(root, true);
+    }
+
+    // ------------------------------------------------------------------ 关键帧列表 / 复制粘贴 / 镜像 / 循环 / 根位移
+
+    /** 某根骨的全部旋转关键帧（拷贝；按时间升序）。 */
+    public static List<KeyframeDecimator.Sample> keyList(Clip c, String bone) {
+        List<KeyframeDecimator.Sample> l = c == null ? null : c.bones.get(bone);
+        return l == null ? new ArrayList<KeyframeDecimator.Sample>() : new ArrayList<KeyframeDecimator.Sample>(l);
+    }
+
+    /** 删除某根骨在 t 附近（±eps 秒）的关键帧；删掉返回 true。 */
+    public static boolean deleteKey(Clip c, String bone, double t, double eps) {
+        List<KeyframeDecimator.Sample> l = c == null ? null : c.bones.get(bone);
+        if (l == null) return false;
+        for (int i = 0; i < l.size(); i++) {
+            if (Math.abs(l.get(i).t - t) <= eps) {
+                l.remove(i);
+                if (l.isEmpty()) c.bones.remove(bone);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 复制一根骨的旋转通道（返回样本拷贝）。 */
+    public static List<KeyframeDecimator.Sample> copyBone(Clip c, String bone) {
+        List<KeyframeDecimator.Sample> l = c == null ? null : c.bones.get(bone);
+        if (l == null) return null;
+        List<KeyframeDecimator.Sample> out = new ArrayList<KeyframeDecimator.Sample>(l.size());
+        for (KeyframeDecimator.Sample s : l) out.add(s.at(s.t));
+        return out;
+    }
+
+    /**
+     * 粘贴一组旋转关键帧到某根骨（时间整体平移 tOffset 秒）。
+     *
+     * @param replace true=先清掉目标骨原有键再粘；false=按时间点覆盖合并
+     * @return 粘进去的键数
+     */
+    public static int pasteBone(Clip c, String bone, List<KeyframeDecimator.Sample> src,
+                                double tOffset, boolean replace) {
+        if (c == null || bone == null || src == null || src.isEmpty()) return 0;
+        List<KeyframeDecimator.Sample> dst = c.bones.get(bone);
+        if (dst == null || replace) {
+            dst = new ArrayList<KeyframeDecimator.Sample>();
+            c.bones.put(bone, dst);
+        }
+        int n = 0;
+        for (KeyframeDecimator.Sample s : src) {
+            double t = Math.max(0, s.t + tOffset);
+            double[] v = new double[]{s.e[0], s.e[1], s.e[2]};
+            boolean replaced = false;
+            for (int i = 0; i < dst.size(); i++) {
+                if (Math.abs(dst.get(i).t - t) < 1e-4) {
+                    dst.set(i, new KeyframeDecimator.Sample(t, v));
+                    replaced = true;
+                    break;
+                }
+            }
+            if (!replaced) dst.add(new KeyframeDecimator.Sample(t, v));
+            c.length = Math.max(c.length, t);
+            n++;
+        }
+        dst.sort((a, b) -> Double.compare(a.t, b.t));
+        c.bones.put(bone, dedupe(dst));
+        return n;
+    }
+
+    /** 左右镜像后的骨骼名（leftArm↔rightArm、leftIndex1↔rightIndex1、leftEye↔rightEye…）。 */
+    public static String mirrorBoneName(String n) {
+        if (n == null) return null;
+        if (n.startsWith("left")) return "right" + n.substring(4);
+        if (n.startsWith("right")) return "left" + n.substring(5);
+        return n;
+    }
+
+    /**
+     * 整段动画左右镜像（返回新 Clip，不改原对象）：
+     * 骨骼名左右互换；旋转 (x, y, z) → (x, -y, -z)；位移 (x, y, z) → (-x, y, z)；缩放不变。
+     */
+    public static Clip mirror(Clip c) {
+        Clip out = copy(c);
+        for (Map<String, List<KeyframeDecimator.Sample>> map : channels(out)) map.clear();
+        out.opaque.clear();
+        out.boneExtras.clear();
+        for (Map.Entry<String, List<KeyframeDecimator.Sample>> e : c.bones.entrySet()) {
+            List<KeyframeDecimator.Sample> l = new ArrayList<KeyframeDecimator.Sample>();
+            for (KeyframeDecimator.Sample s : e.getValue()) {
+                l.add(new KeyframeDecimator.Sample(s.t,
+                        new double[]{s.e[0], -s.e[1], -s.e[2]}));
+            }
+            out.bones.put(mirrorBoneName(e.getKey()), l);
+        }
+        for (Map.Entry<String, List<KeyframeDecimator.Sample>> e : c.positions.entrySet()) {
+            List<KeyframeDecimator.Sample> l = new ArrayList<KeyframeDecimator.Sample>();
+            for (KeyframeDecimator.Sample s : e.getValue()) {
+                l.add(new KeyframeDecimator.Sample(s.t,
+                        new double[]{-s.e[0], s.e[1], s.e[2]}));
+            }
+            out.positions.put(mirrorBoneName(e.getKey()), l);
+        }
+        for (Map.Entry<String, List<KeyframeDecimator.Sample>> e : c.scales.entrySet()) {
+            List<KeyframeDecimator.Sample> l = new ArrayList<KeyframeDecimator.Sample>();
+            for (KeyframeDecimator.Sample s : e.getValue()) l.add(s.at(s.t));
+            out.scales.put(mirrorBoneName(e.getKey()), l);
+        }
+        for (Map.Entry<String, Map<String, Object>> e : c.opaque.entrySet()) {
+            out.opaque.put(mirrorBoneName(e.getKey()), new LinkedHashMap<String, Object>(e.getValue()));
+        }
+        for (Map.Entry<String, Map<String, Object>> e : c.boneExtras.entrySet()) {
+            out.boneExtras.put(mirrorBoneName(e.getKey()), new LinkedHashMap<String, Object>(e.getValue()));
+        }
+        return out;
+    }
+
+    /** 循环端点对齐：每条通道在 t=length 处补一个与 t=0 相同的关键帧，循环播放首尾无缝。 */
+    public static int loopAlign(Clip c) {
+        if (c == null || c.length <= 0) return 0;
+        int n = 0;
+        for (Map<String, List<KeyframeDecimator.Sample>> map : channels(c)) {
+            for (Map.Entry<String, List<KeyframeDecimator.Sample>> e : map.entrySet()) {
+                List<KeyframeDecimator.Sample> l = e.getValue();
+                if (l == null || l.isEmpty()) continue;
+                double[] v0 = l.get(0).e.clone();
+                boolean found = false;
+                for (int i = 0; i < l.size(); i++) {
+                    if (Math.abs(l.get(i).t - c.length) < 1e-4) {
+                        l.set(i, new KeyframeDecimator.Sample(c.length, v0));
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) l.add(new KeyframeDecimator.Sample(c.length, v0));
+                l.sort((a, b) -> Double.compare(a.t, b.t));
+                e.setValue(dedupe(l));
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** 根位移清零：删掉 body 的 position 通道。 */
+    public static boolean clearRoot(Clip c) {
+        if (c == null) return false;
+        return c.positions.remove("body") != null;
+    }
+
+    /** 根位移缩放（只作用于 body.position）。 */
+    public static void scaleRoot(Clip c, double factor) {
+        List<KeyframeDecimator.Sample> l = c == null ? null : c.positions.get("body");
+        if (l == null) return;
+        for (int i = 0; i < l.size(); i++) {
+            KeyframeDecimator.Sample s = l.get(i);
+            l.set(i, new KeyframeDecimator.Sample(s.t,
+                    new double[]{s.e[0] * factor, s.e[1] * factor, s.e[2] * factor}));
+        }
+    }
+
+    /** 根位移整体平移（dx/dy/dz 模型像素）。 */
+    public static void offsetRoot(Clip c, double dx, double dy, double dz) {
+        List<KeyframeDecimator.Sample> l = c == null ? null : c.positions.get("body");
+        if (l == null) return;
+        for (int i = 0; i < l.size(); i++) {
+            KeyframeDecimator.Sample s = l.get(i);
+            l.set(i, new KeyframeDecimator.Sample(s.t,
+                    new double[]{s.e[0] + dx, s.e[1] + dy, s.e[2] + dz}));
+        }
     }
 
     /**

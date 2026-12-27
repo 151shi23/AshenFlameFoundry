@@ -124,13 +124,12 @@ public final class PackAssets {
                 + "体积：" + pack.sizeText() + "（解压后约 " + AssetPacks.unpackedMb(pack) + " MB）\n"
                 + "来源：" + (mirror == null ? "GitHub" : mirror) + "\n\n"
                 + "下载一次就够了，之后不用联网。";
-        new AlertDialog.Builder(activity)
+        safeShowDialog(activity, new AlertDialog.Builder(activity)
                 .setTitle("需要下载素材包")
                 .setMessage(msg)
                 .setPositiveButton("下载", (d, w) -> download(activity, pack, title, onReady))
                 .setNegativeButton("返回", (d, w) -> activity.finish())
-                .setCancelable(false)
-                .show();
+                .setCancelable(false));
     }
 
     private static void download(final Activity activity, final AssetPacks.Pack pack,
@@ -183,13 +182,27 @@ public final class PackAssets {
     }
 
     private static void error(final Activity activity, String title, String detail, Runnable retry) {
-        new AlertDialog.Builder(activity)
+        safeShowDialog(activity, new AlertDialog.Builder(activity)
                 .setTitle(title)
                 .setMessage(detail == null || detail.isEmpty() ? "请检查网络后重试" : detail)
                 .setPositiveButton("重试", (d, w) -> retry.run())
                 .setNegativeButton("返回", (d, w) -> activity.finish())
-                .setCancelable(false)
-                .show();
+                .setCancelable(false));
+    }
+
+    /** 异步回调里弹窗的安全入口：Activity 已销毁/finishing 时不弹（修 BadTokenException 崩溃），并套主题样式。 */
+    private static void safeShowDialog(final Activity activity, final AlertDialog.Builder builder) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            try {
+                AlertDialog d = builder.create();
+                d.show();
+                com.mineways.ui.MwViews.styleDialog(d);
+            } catch (Throwable t) {
+                android.util.Log.w("PackAssets", "skip dialog (window token invalid): " + t);
+            }
+        });
     }
 
     private static String mime(String path) {

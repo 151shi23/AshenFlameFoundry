@@ -63,51 +63,35 @@ public final class ProLoginDialog {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(true);
 
-        final boolean weui = ThemeDialogKit.isFlat(activity);
         final int pad = dp(activity, 20);
         final SharedPreferences sp = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        final int textC = weui ? ThemeDialogKit.text(activity) : com.mineways.ui.MwViews.text(activity);
-        final int dimC = weui ? ThemeDialogKit.dim(activity) : com.mineways.ui.MwViews.text2(activity);
-        final int accentC = weui ? ThemeDialogKit.accent(activity) : com.mineways.ui.MwViews.accent(activity);
-        final int okC = weui ? ThemeDialogKit.ok(activity) : OK_GREEN;
-        final int errC = weui ? ThemeDialogKit.danger(activity) : ERR_RED;
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        if (weui) {
-            root.setPadding(0, 0, 0, 0);
-            root.setBackground(ThemeDialogKit.card(activity));
-            ThemeDialogKit.clipCard(root);
-        } else {
-            root.setPadding(pad, pad, pad, pad);
-            root.setBackground(com.mineways.ui.MwViews.glass(
-                    activity, com.mineways.ui.MwViews.style(activity), 20,
-                    com.mineways.ui.MwViews.isDark(activity) ? 0xFF141821 : 0xFAFCFFFF, root));
-        }
+        root.setPadding(pad, pad, pad, pad);
+        root.setBackground(com.mineways.ui.MwViews.glass(
+                activity, com.mineways.ui.MwViews.style(activity), 20,
+                com.mineways.ui.MwViews.isDark(activity) ? 0xFF141821 : 0xFAFCFFFF, root));
 
-        TextView head = weui ? ThemeDialogKit.title(activity, "论坛账号登录") : new TextView(activity);
-        if (!weui) {
-            head.setText("论坛账号登录");
-            head.setTextSize(16);
-            head.setTypeface(Typeface.DEFAULT_BOLD);
-            head.setTextColor(textC);
-            com.mineways.ui.MwDefaultFonts.apply(head, 700, false);
-        }
+        TextView head = new TextView(activity);
+        head.setText("论坛账号登录");
+        head.setTextSize(16);
+        head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setTextColor(com.mineways.ui.MwViews.text(activity));
+        com.mineways.ui.MwDefaultFonts.apply(head, 700, false);
         root.addView(head);
 
         TextView tip = new TextView(activity);
         tip.setText("用论坛邮箱收一条验证码就能登录。账号在授权名单里才会解锁白名单功能。");
-        tip.setTextSize(weui ? 14 : 12);
-        tip.setTextColor(dimC);
-        if (weui) tip.setGravity(Gravity.CENTER);
-        else com.mineways.ui.MwDefaultFonts.apply(tip, 400, false);
+        tip.setTextSize(12);
+        tip.setTextColor(com.mineways.ui.MwViews.text2(activity));
         com.mineways.ui.MwDefaultFonts.apply(tip, 400, false);
         tip.setLineSpacing(dp(activity, 4), 1f);
         tip.setPadding(0, dp(activity, 8), 0, dp(activity, 12));
         root.addView(tip);
 
         // ---- 邮箱 ----
-        final EditText email = input(activity, "论坛邮箱（如 you@qq.com）", weui);
+        final EditText email = input(activity, "论坛邮箱（如 you@qq.com）");
         email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         String last = sp.getString(K_EMAIL, "");
         if (last.length() > 0) {
@@ -117,13 +101,13 @@ public final class ProLoginDialog {
         root.addView(email);
 
         // ---- 验证码 + 获取 ----
-        final EditText code = input(activity, "邮件里的验证码", weui);
+        final EditText code = input(activity, "邮件里的验证码");
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
         final TextView send = new TextView(activity);
         send.setText("获取验证码");
         send.setTextSize(13);
         send.setTypeface(Typeface.DEFAULT_BOLD);
-        send.setTextColor(accentC);
+        send.setTextColor(com.mineways.ui.MwViews.accent(activity));
         com.mineways.ui.MwDefaultFonts.apply(send, 700, false);
         send.setPadding(dp(activity, 12), dp(activity, 10), 0, dp(activity, 10));
         send.setClickable(true);
@@ -141,7 +125,7 @@ public final class ProLoginDialog {
 
         final TextView status = new TextView(activity);
         status.setTextSize(12);
-        status.setTextColor(errC);
+        status.setTextColor(com.mineways.ui.MwViews.danger(activity));
         com.mineways.ui.MwDefaultFonts.apply(status, 400, false);
         status.setPadding(0, dp(activity, 10), 0, 0);
         status.setVisibility(View.GONE);
@@ -153,12 +137,11 @@ public final class ProLoginDialog {
         submit.setText("验证码登录");
         submit.setTextSize(15);
         submit.setTypeface(Typeface.DEFAULT_BOLD);
-        submit.setTextColor(weui ? ThemeDialogKit.onAccent(activity) : com.mineways.ui.MwViews.onAccent(activity));
+        submit.setTextColor(com.mineways.ui.MwViews.onAccent(activity));
         com.mineways.ui.MwDefaultFonts.apply(submit, 700, false);
         submit.setGravity(Gravity.CENTER);
         submit.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12));
-        submit.setBackground(weui ? ThemeDialogKit.primaryButton(activity)
-                : com.mineways.ui.MwViews.accentFill(activity, 999, true));
+        submit.setBackground(com.mineways.ui.MwViews.accentFill(activity, 999, true));
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         subLp.topMargin = dp(activity, 16);
@@ -168,7 +151,7 @@ public final class ProLoginDialog {
         TextView cancel = new TextView(activity);
         cancel.setText("取消");
         cancel.setTextSize(13);
-        cancel.setTextColor(dimC);
+        cancel.setTextColor(com.mineways.ui.MwViews.text2(activity));
         com.mineways.ui.MwDefaultFonts.apply(cancel, 500, false);
         cancel.setGravity(Gravity.CENTER);
         cancel.setPadding(0, dp(activity, 10), 0, 0);
@@ -197,7 +180,7 @@ public final class ProLoginDialog {
         send.setOnClickListener(v -> {
             final String em = OAuthClient.normEmail(email.getText().toString());
             if (!looksLikeEmail(em)) {
-                show(status, "邮箱格式不对，检查一下（要有 @ 和域名）", errC);
+                show(status, "邮箱格式不对，检查一下（要有 @ 和域名）", ERR_RED);
                 return;
             }
             sp.edit().putString(K_EMAIL, em).apply();
@@ -208,14 +191,14 @@ public final class ProLoginDialog {
                 final ProAuth.Result r = ProAuth.sendCode(em);
                 activity.runOnUiThread(() -> {
                     if (r.ok) {
-                        show(status, r.message, okC);
+                        show(status, r.message, OK_GREEN);
                         left[0] = 60;
                         handler.post(tick);
                         code.requestFocus();
                     } else {
                         send.setEnabled(true);
                         send.setText("获取验证码");
-                        show(status, r.message, errC);
+                        show(status, r.message, ERR_RED);
                     }
                 });
             }, "pro-send-code").start();
@@ -225,11 +208,11 @@ public final class ProLoginDialog {
             final String em = OAuthClient.normEmail(email.getText().toString());
             final String cd = code.getText().toString().trim();
             if (!looksLikeEmail(em)) {
-                show(status, "邮箱格式不对，检查一下（要有 @ 和域名）", errC);
+                show(status, "邮箱格式不对，检查一下（要有 @ 和域名）", ERR_RED);
                 return;
             }
             if (cd.length() == 0) {
-                show(status, "请填邮件里收到的验证码（没收到点「获取验证码」）", errC);
+                show(status, "请填邮件里收到的验证码（没收到点「获取验证码」）", ERR_RED);
                 return;
             }
             sp.edit().putString(K_EMAIL, em).apply();
@@ -242,7 +225,7 @@ public final class ProLoginDialog {
                     submit.setEnabled(true);
                     submit.setText("验证码登录");
                     if (!r.ok) {
-                        show(status, r.message, errC);
+                        show(status, r.message, ERR_RED);
                         return;
                     }
                     ProAuth.save(activity, r.record);
@@ -254,21 +237,15 @@ public final class ProLoginDialog {
         });
 
         dialog.setOnDismissListener(d -> handler.removeCallbacksAndMessages(null));
-        if (weui) root.addView(ThemeDialogKit.lineView(activity, false), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 1));
         dialog.setContentView(root);
-        if (weui) {
-            ThemeDialogKit.configureWindow(activity, dialog);
-            ThemeDialogKit.show(dialog, root);
-        } else {
-            Window w = dialog.getWindow();
-            if (w != null) {
-                w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                DisplayMetrics dm = activity.getResources().getDisplayMetrics();
-                w.setLayout((int) (dm.widthPixels * 0.92f), ViewGroup.LayoutParams.WRAP_CONTENT);
-            }
-            dialog.show();
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+            w.setLayout((int) (dm.widthPixels * 0.92f), ViewGroup.LayoutParams.WRAP_CONTENT);
         }
+        dialog.show();
+        com.mineways.ui.MwViews.styleDialog(dialog);
     }
 
     // ---------------------------------------------------------------- 小件
@@ -294,24 +271,20 @@ public final class ProLoginDialog {
         tv.setVisibility(View.VISIBLE);
     }
 
-    private static EditText input(Context ctx, String hint, boolean weui) {
+    private static EditText input(Context ctx, String hint) {
         EditText et = new EditText(ctx);
         et.setHint(hint);
-        et.setHintTextColor(weui ? ThemeDialogKit.dim(ctx) : com.mineways.ui.MwViews.text3(ctx));
-        et.setTextColor(weui ? ThemeDialogKit.text(ctx) : com.mineways.ui.MwViews.text(ctx));
+        et.setHintTextColor(com.mineways.ui.MwViews.text3(ctx));
+        et.setTextColor(com.mineways.ui.MwViews.text(ctx));
         et.setTextSize(14);
         com.mineways.ui.MwDefaultFonts.apply(et, 400, false);
         et.setSingleLine(true);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        if (weui) {
-            et.setBackground(ThemeDialogKit.field(ctx));
-        } else {
-            GradientDrawable fieldBg = new GradientDrawable();
-            fieldBg.setColor(com.mineways.ui.MwViews.surface(ctx));
-            fieldBg.setCornerRadius(dp(ctx, 12));
-            fieldBg.setStroke(dp(ctx, 1), com.mineways.ui.MwViews.hairline(ctx));
-            et.setBackground(fieldBg);
-        }
+        GradientDrawable fieldBg = new GradientDrawable();
+        fieldBg.setColor(com.mineways.ui.MwViews.surface(ctx));
+        fieldBg.setCornerRadius(dp(ctx, 12));
+        fieldBg.setStroke(dp(ctx, 1), com.mineways.ui.MwViews.hairline(ctx));
+        et.setBackground(fieldBg);
         et.setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10));
         return et;
     }

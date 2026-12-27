@@ -324,10 +324,13 @@ public class MinewaysApp extends Application {
                 com.mineways.plugin.PluginSlotOverlay.attach(activity);
                 // 主题自定义绘制层：主题 JSON / JS 令牌里的 backdrop（HTML 或 JS，自绘背景与动画）
                 com.mineways.plugin.PluginBackdrop.attach(activity);
+                // 原生 Java 页接管（contributes.pages type=native）：插件以原生 View 树原位替换目标页
+                com.mineways.plugin.NativePageHost.onHostResumed(activity);
             }
 
             @Override
             public void onActivityCreated(android.app.Activity activity, android.os.Bundle saved) {
+                try { com.mineways.plugin.NativePageHost.onHostCreated(activity); } catch (Throwable ignored) {}
             }
 
             @Override
@@ -342,6 +345,7 @@ public class MinewaysApp extends Application {
             @Override
             public void onActivityPaused(android.app.Activity activity) {
                 foreground = false;
+                try { com.mineways.plugin.NativePageHost.onHostPaused(activity); } catch (Throwable ignored) {}
             }
 
             @Override
@@ -359,6 +363,7 @@ public class MinewaysApp extends Application {
             @Override
             public void onActivityDestroyed(android.app.Activity activity) {
                 com.mineways.plugin.PluginBackdrop.remove(activity);
+                try { com.mineways.plugin.NativePageHost.onHostDestroyed(activity); } catch (Throwable ignored) {}
             }
         });
 

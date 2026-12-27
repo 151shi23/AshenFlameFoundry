@@ -12,6 +12,12 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ScrollView
+import androidx.activity.ComponentActivity
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -19,7 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -60,9 +66,9 @@ class MwPageGlass private constructor(private val act: Activity) {
         // 顶栏是 ComposeView：宿主必须是 ComponentActivity/AppCompatActivity，
         // 否则 View 树上没有 ViewTreeLifecycleOwner，attach 到窗口时会直接
         // IllegalStateException（真机 PlazaActivity 已复现过一次）。
-        // 普通 Activity 宁可不套顶栏，也不能崩。
+        // 普通 Activity 走轻量原生顶栏，保持同一套返回入口与玻璃层级。
         if (act !is androidx.activity.ComponentActivity) {
-            return false
+            return attachNative()
         }
         val content = act.findViewById<ViewGroup>(android.R.id.content) ?: return false
         if (content !is FrameLayout || content.childCount != 1) {
@@ -104,6 +110,38 @@ class MwPageGlass private constructor(private val act: Activity) {
             // 铁律：包装失败必须把原页面原样还回去。body 已经被摘下来了，
             // 这里不还回去，用户看到的就是一张空页（白屏 / 深底）。
             Log.e("MwPageGlass", "attach failed on " + act.javaClass.simpleName, t)
+            try {
+                content.removeView(host)
+                content.addView(body)
+            } catch (ignored: Throwable) {
+            }
+            return false
+        }
+        return true
+    }
+
+    /**
+     * 普通 Activity 的安全降级顶栏。它不依赖 Compose 生命周期，玻璃背景仍使用 MwViews 的
+     * 流光折射 Drawable，因此原生页面与 Compose 页面共享颜色、圆角、描边与返回交互。
+     */
+    private fun attachNative(): Boolean {
+        val content = act.findViewById<ViewGroup>(android.R.id.content) ?: return false
+        if (content !is FrameLayout || content.childCount != 1) return false
+        val body = content.getChildAt(0)
+        if (body is MwNativeGlassRoot || body is android.webkit.WebView || hasToolbar(body)) {
+            return body is MwNativeGlassRoot
+        }
+        val st = MwViews.style(act)
+        if (!st.glass || MwDevice.tierWithCloud(act) == MwTier.FLAT) return false
+        if ("0" == CloudCatalog.gate().flag("ui_page_glass", "")) return false
+        val host = MwNativeGlassRoot(act)
+        content.removeView(body)
+        try {
+            content.addView(host, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            host.bindBody(body, pageTitle(act), st.accent)
+        } catch (t: Throwable) {
+            Log.e("MwPageGlass", "native attach failed on " + act.javaClass.simpleName, t)
             try {
                 content.removeView(host)
                 content.addView(body)
@@ -194,6 +232,7 @@ class MwGlassRoot(context: Context) : FrameLayout(context) {
     private val scrollPump = object : ViewTreeObserver.OnScrollChangedListener {
         override fun onScrollChanged() {
             markDirty()
+            updateHeaderMotion()
         }
     }
     private val layoutPump = object : View.OnLayoutChangeListener {
@@ -236,7 +275,24 @@ class MwGlassRoot(context: Context) : FrameLayout(context) {
             if (bottom > top && b.paddingTop != extra) {
                 b.setPadding(b.paddingLeft, extra, b.paddingRight, b.paddingBottom)
             }
+            updateHeaderMotion()
         }
+    }
+
+    /** 内容滚动时顶栏轻微上收并降低透明度，保持首屏信息可见，同时让层级有连续变化。 */
+    private fun updateHeaderMotion() {
+        val h = header ?: return
+        val b = body ?: return
+        val motion = try { MwViews.style(context).motion } catch (t: Throwable) { true }
+        if (!motion) {
+            h.translationY = 0f
+            h.alpha = 1f
+            return
+        }
+        val d = resources.displayMetrics.density
+        val p = (b.scrollY / (220f * d)).coerceIn(0f, 1f)
+        h.translationY = -10f * d * p
+        h.alpha = 1f - 0.10f * p
     }
 
     private fun markDirty() {
@@ -350,28 +406,144 @@ class MwGlassRoot(context: Context) : FrameLayout(context) {
     }
 }
 
+/** 普通 Activity 使用的原生玻璃页容器，功能上与 MwGlassRoot 的顶栏布局保持一致。 */
+class MwNativeGlassRoot(context: Context) : FrameLayout(context) {
+    fun bindBody(body: View, title: String, accent: Int) {
+        val bodyLp = body.layoutParams
+        body.layoutParams = null
+        addView(body, 0, bodyLp ?: LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        if (body is ViewGroup) body.clipToPadding = false
+
+        val overlay = FrameLayout(context)
+        overlay.setPadding(MwViews.dp(context, 14), MwViews.dp(context, 12),
+                MwViews.dp(context, 14), 0)
+        addView(overlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
+        val row = android.widget.LinearLayout(context)
+        row.orientation = android.widget.LinearLayout.HORIZONTAL
+        row.gravity = android.view.Gravity.CENTER_VERTICAL
+        row.setPadding(0, 0, 0, 0)
+        overlay.addView(row, FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
+        val back = android.widget.ImageView(context)
+        back.setImageResource(com.mineways.R.drawable.ic_back)
+        back.setColorFilter(MwViews.text(context))
+        back.contentDescription = "返回上一级"
+        back.setPadding(MwViews.dp(context, 11), MwViews.dp(context, 11),
+                MwViews.dp(context, 11), MwViews.dp(context, 11))
+        back.background = MwViews.glass(context, MwViews.style(context), 100,
+                MwViews.surface(context), back)
+        back.isClickable = true
+        back.isFocusable = true
+        back.setOnClickListener { (context as? Activity)?.onBackPressed() }
+        val backLp = android.widget.LinearLayout.LayoutParams(
+                MwViews.dp(context, 44), MwViews.dp(context, 44))
+        row.addView(back, backLp)
+
+        val titleCard = android.widget.LinearLayout(context)
+        titleCard.orientation = android.widget.LinearLayout.HORIZONTAL
+        titleCard.gravity = android.view.Gravity.CENTER_VERTICAL
+        titleCard.setPadding(MwViews.dp(context, 14), 0, MwViews.dp(context, 14), 0)
+        titleCard.background = MwViews.glass(context, MwViews.style(context), 100,
+                MwViews.surface(context), titleCard)
+        val titleLp = android.widget.LinearLayout.LayoutParams(
+                0, MwViews.dp(context, 44), 1f)
+        titleLp.leftMargin = MwViews.dp(context, 8)
+        row.addView(titleCard, titleLp)
+
+        val dot = View(context)
+        val dotBg = android.graphics.drawable.GradientDrawable()
+        dotBg.shape = android.graphics.drawable.GradientDrawable.OVAL
+        dotBg.setColor(accent)
+        dot.background = dotBg
+        titleCard.addView(dot, android.widget.LinearLayout.LayoutParams(
+                MwViews.dp(context, 7), MwViews.dp(context, 7)))
+
+        val copy = android.widget.LinearLayout(context)
+        copy.orientation = android.widget.LinearLayout.VERTICAL
+        copy.setPadding(MwViews.dp(context, 10), 0, 0, 0)
+        titleCard.addView(copy, android.widget.LinearLayout.LayoutParams(
+                0, LayoutParams.WRAP_CONTENT, 1f))
+        val eyebrow = android.widget.TextView(context)
+        eyebrow.text = "二级功能"
+        eyebrow.textSize = 10f
+        eyebrow.setTextColor(MwViews.text3(context))
+        MwDefaultFonts.apply(eyebrow, 600, false)
+        copy.addView(eyebrow)
+        val heading = android.widget.TextView(context)
+        heading.text = title
+        heading.textSize = 15f
+        heading.setTextColor(MwViews.text(context))
+        heading.maxLines = 1
+        heading.ellipsize = android.text.TextUtils.TruncateAt.END
+        MwDefaultFonts.apply(heading, 700, false)
+        copy.addView(heading)
+
+        overlay.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, _ ->
+            val extra = bottom + MwViews.dp(context, 8)
+            if (body.paddingTop != extra) {
+                body.setPadding(body.paddingLeft, extra, body.paddingRight, body.paddingBottom)
+            }
+        }
+        // 与 Compose 顶栏相同的轻量滚动反馈：页面下滑后顶栏略微上收、降低透明度，
+        // 让正文获得更多连续空间，同时保留标题定位与返回入口。
+        if (MwViews.style(context).motion) {
+            overlay.alpha = 0f
+            overlay.translationY = -MwViews.dp(context, 8).toFloat()
+            overlay.post {
+                overlay.animate().alpha(1f).translationY(0f).setDuration(240L).start()
+            }
+            body.viewTreeObserver.addOnScrollChangedListener {
+                val scrollY = if (body is android.widget.ScrollView) body.scrollY else 0
+                val p = (scrollY / (220f * resources.displayMetrics.density)).coerceIn(0f, 1f)
+                overlay.translationY = -MwViews.dp(context, 8) * p
+                overlay.alpha = 1f - 0.10f * p
+            }
+        }
+    }
+}
+
 /**
- * 顶栏本体：只有标题芯片。
+ * 顶栏本体：返回盘 + 标题芯片。
  *
- * 返回胶囊已经**去掉**：手机本来就有返回键/返回手势，悬浮在左上角那枚圆既挡内容又容易误触
- * （它压着的正是页面第一行操作），而它的行为与系统返回完全重合（都是 `onBackPressed()`，
- * 网页页 [com.mineways.WebToolActivity] 自己已经把返回键接成「页内后退，到底再退出」）。
- *
- * 右上角的「问 AI」也**去掉**（用户判定：挡空间又没用）—— AI 的入口就在首页右上角三个点，
- * 不再往每个功能页的顶栏里塞东西。
+ * 返回盘明确放在二级页的悬浮层里，给手势导航与三键导航都提供稳定的可发现入口；
+ * 页面业务的原生顶栏仍保留在内容层，负责展示更完整的说明与操作。
  */
 @Composable
 private fun MwPageHeader(bd: Backdrop, title: String, accent: Color) {
     MwTokens.syncComposeTheme()
+    val context = androidx.compose.ui.platform.LocalContext.current
     // 顶栏这件也跟着机身走光；工具页主体是原生 View，流光就落在玻璃本身上。
     val tilt = rememberMwTilt()
     Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MwGlassPill(bd, Modifier.height(40.dp), tilt = tilt) {
-            BasicText(title, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MwType.headline.copy(color = MwTokens.textPrimary))
+        MwGlassPill(bd, Modifier.size(44.dp), tilt = tilt,
+                onClick = {
+                    val act = context as? ComponentActivity
+                    if (act != null) act.onBackPressedDispatcher.onBackPressed()
+                }) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回上一级",
+                        tint = MwTokens.ink.copy(alpha = 0.9f), modifier = Modifier.size(20.dp))
+            }
+        }
+        MwGlassPill(bd, Modifier.weight(1f).height(44.dp), tilt = tilt) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(6.dp).clip(com.kyant.shapes.RoundedRectangle(
+                        6.dp, com.kyant.shapes.RoundedCornerStyle.Continuous))
+                        .background(accent))
+                androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                    BasicText("二级功能", style = MwType.caption.copy(
+                            color = MwTokens.ink.copy(alpha = 0.54f), fontSize = 10.sp))
+                    BasicText(title, style = MwType.headline.copy(color = MwTokens.textPrimary),
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }

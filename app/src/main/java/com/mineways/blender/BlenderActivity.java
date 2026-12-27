@@ -204,8 +204,14 @@ public class BlenderActivity extends ComponentActivity {
         // 界面构建失败也不许整页闪退：退化成「只显示错误 + 日志」的页面，让人还能把问题发出来
         try {
             setContentView(buildUi());
+            com.mineways.ui.MwSecondaryPageShell.install(this,
+                    com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                    "Blender 渲染", "配置工程、渲染参数并管理本机产物");
         } catch (Throwable t) {
             setContentView(errorUi(t));
+            com.mineways.ui.MwSecondaryPageShell.install(this,
+                    com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                    "Blender 渲染", "页面初始化失败，查看日志并反馈");
             return;
         }
         try {
@@ -341,6 +347,9 @@ public class BlenderActivity extends ComponentActivity {
         // 外层：顶部步骤条（固定） + 中间滚动区 + 底部操作栏（固定）
         final LinearLayout outer = col();
         outer.setBackgroundColor(BG);
+        outer.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "Blender 渲染", "配置工程、渲染参数并管理本机产物"));
 
         final LinearLayout tabRow = row();
         tabRow.setPadding(dp(10), dp(10), dp(10), dp(6));

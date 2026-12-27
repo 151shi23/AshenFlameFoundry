@@ -79,6 +79,55 @@ public final class AdditiveComposer {
         AnimationWriter.writeFile(outPath, MiniJson.write(root, true));
     }
 
+    /**
+     * 内存叠加（编辑器「叠加另一个动画」用）：逐骨逐时刻 f(t) = base(t) + weight · add(t)，
+     * 旋转/位移/缩放三个通道都叠，长度取两者较大，loop 继承 base。
+     */
+    public static AnimJson.Clip composeClips(AnimJson.Clip base, AnimJson.Clip add, double weight) {
+        if (base == null) return add == null ? null : AnimJson.copy(add);
+        if (add == null) return AnimJson.copy(base);
+        AnimJson.Clip out = AnimJson.copy(base);
+        out.length = Math.max(base.length, add.length);
+        for (Map<String, List<KeyframeDecimator.Sample>> ch : new Map[]{
+                out.bones, out.positions, out.scales}) {
+            ch.clear();
+        }
+        sumChannel(out.bones, base.bones, add.bones, weight);
+        sumChannel(out.positions, base.positions, add.positions, weight);
+        sumChannel(out.scales, base.scales, add.scales, weight);
+        return out;
+    }
+
+    private static void sumChannel(Map<String, List<KeyframeDecimator.Sample>> dst,
+                                   Map<String, List<KeyframeDecimator.Sample>> b,
+                                   Map<String, List<KeyframeDecimator.Sample>> a,
+                                   double weight) {
+        java.util.Set<String> names = new java.util.LinkedHashSet<String>();
+        names.addAll(b.keySet());
+        names.addAll(a.keySet());
+        for (String bone : names) {
+            List<KeyframeDecimator.Sample> bl = b.get(bone);
+            List<KeyframeDecimator.Sample> al = a.get(bone);
+            java.util.TreeSet<Double> times = new java.util.TreeSet<Double>();
+            if (bl != null) for (KeyframeDecimator.Sample s : bl) times.add(s.t);
+            if (al != null) for (KeyframeDecimator.Sample s : al) times.add(s.t);
+            List<KeyframeDecimator.Sample> out = new ArrayList<KeyframeDecimator.Sample>();
+            for (double t : times) {
+                double[] e = new double[3];
+                if (bl != null) {
+                    double[] v = AnimJson.valueAt(bl, t);
+                    if (v != null) for (int k = 0; k < 3; k++) e[k] += v[k];
+                }
+                if (al != null) {
+                    double[] v = AnimJson.valueAt(al, t);
+                    if (v != null) for (int k = 0; k < 3; k++) e[k] += weight * v[k];
+                }
+                out.add(new KeyframeDecimator.Sample(t, new double[]{r2(e[0]), r2(e[1]), r2(e[2])}));
+            }
+            dst.put(bone, out);
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> asAnim(Object root) {
         Map<String, Object> anims = (Map<String, Object>) ((Map<String, Object>) root).get("animations");

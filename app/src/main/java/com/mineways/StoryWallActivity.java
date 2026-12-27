@@ -45,6 +45,9 @@ public class StoryWallActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.LIST,
+                "故事墙", "来自本地缓存的文字内容");
         StoryGate.maybeAskPackageAccess(this);   // 配了 story_pkg 且读不到应用列表时，说明一次
         load(false);
     }

@@ -28,8 +28,6 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.mineways.ui.MwViews;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -61,8 +59,8 @@ public class SeedMapActivity extends AppCompatActivity {
             {18, "下界要塞", 0xFFE05A5A}, {19, "堡垒遗迹", 0xFF9A7A4A}, {20, "末地城", 0xFFD8C8E8},
     };
 
-    // 主题令牌（运行时从当前主题取，微信主题下自动是 #EDEDED 底 / 白卡 / 微信绿）
-    private int BG, PANEL, TEXT, DIM, DIM2, ACCENT, LINE;
+    private static final int BG = 0xFF0F1013, PANEL = 0xFF15171A, TEXT = 0xFFEDEDED,
+            DIM = 0xFF8A9099, DIM2 = 0xFF5C6268, ACCENT = 0xFFD9603A;
 
     private EditText etSeed, etCx, etCz;
     private Spinner spVer, spDim, spScale, spBiome;
@@ -81,14 +79,10 @@ public class SeedMapActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        BG = MwViews.bg(this);
-        PANEL = MwViews.surface(this);
-        TEXT = MwViews.text(this);
-        DIM = MwViews.text2(this);
-        DIM2 = MwViews.text3(this);
-        ACCENT = MwViews.accent(this);
-        LINE = MwViews.hairline(this);
         setContentView(build());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "离线种子地图", "离线生成群系地图并查找结构");
         ivMap.setOnClickListener(v -> {
             toast("点地图查群系 · 长按设为地图中心");
         });
@@ -111,37 +105,65 @@ public class SeedMapActivity extends AppCompatActivity {
 
     private View build() {
         ScrollView sv = new ScrollView(this);
-        sv.setFillViewport(true);
-        sv.setBackground(MwViews.pageBackground(this));
+        sv.setBackgroundColor(BG);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(0, 0, 0, dp(28));
+        col.setPadding(dp(16), dp(20), dp(16), dp(28));
         sv.addView(col);
 
-        col.addView(MwViews.header(this, "本机工具", "离线种子地图",
+        col.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL, "离线种子地图",
                 "cubiomes 内核 · 离线生成群系地图，查结构 / 要塞 / 出生点 / 史莱姆区块"));
 
-        // ---- 主卡：种子 + 生成
-        LinearLayout mainCard = cardBox();
-        col.addView(pad(mainCard));
-        etSeed = MwViews.input(this, "种子（数字或文字都行）");
+        // 种子
+        col.addView(label("种子（数字或文字都行，文字按游戏规则换算成数字）"));
+        etSeed = input("例如 12345 或 我的世界");
         etSeed.setText("-6169203938496914245");
-        mainCard.addView(etSeed, fieldLp(0));
+        col.addView(etSeed);
+
+        // 版本 / 维度
+        LinearLayout row1 = row();
+        spVer = spinner(VERSIONS, 0);
+        row1.addView(spinnerBox("版本（Java 版生成规则）", spVer, false));
+        spDim = spinner(DIM_NAMES, 0);
+        row1.addView(spinnerBox("维度", spDim, false));
+        col.addView(row1);
+
+        // 分辨率
+        spScale = spinner(SCALE_NAMES, 0);
+        col.addView(spinnerBox("地图分辨率", spScale, true));
+
+        // 中心
+        LinearLayout row2 = row();
+        etCx = input("中心 X");
+        etCx.setText("0");
+        row2.addView(inputBox("中心 X（方块）", etCx));
+        etCz = input("中心 Z");
+        etCz.setText("0");
+        row2.addView(inputBox("中心 Z（方块）", etCz));
+        col.addView(row2);
+
+        cbSlime = new CheckBox(this);
+        cbSlime.setText("显示史莱姆区块（主世界 · 每像素 16 方块时）");
+        cbSlime.setTextSize(12.5f);
+        cbSlime.setTextColor(DIM);
+        cbSlime.setPadding(0, dp(6), 0, dp(6));
+        col.addView(cbSlime);
+
+        // 按钮
         Button gen = button("生成地图", true, true);
         gen.setOnClickListener(v -> generateMap());
-        mainCard.addView(gen, fieldLp(10));
+        col.addView(gen);
 
-        // ---- 快捷查询
-        LinearLayout quickCard = cardBox();
-        col.addView(pad(quickCard));
         LinearLayout row3 = row();
-        Button st = button("找结构", false, false);
+        Button st = button("找结构（±4000 方块）", false, false);
         st.setOnClickListener(v -> findStructures());
         row3.addView(st);
         Button sh = button("找要塞", false, false);
         sh.setOnClickListener(v -> findStrongholds());
         row3.addView(sh);
-        quickCard.addView(row3);
+        col.addView(row3);
+
         LinearLayout row4 = row();
         Button spawn = button("出生点", false, false);
         spawn.setOnClickListener(v -> showSpawn());
@@ -149,24 +171,28 @@ public class SeedMapActivity extends AppCompatActivity {
         Button copySeed = button("复制种子", false, false);
         copySeed.setOnClickListener(v -> copy(String.valueOf(seed), "种子已复制"));
         row4.addView(copySeed);
-        quickCard.addView(row4);
+        col.addView(row4);
+
+        // 找群系
         final int[] biomes = BiomePalette.TARGETS;
         String[] names = new String[biomes.length];
         for (int i = 0; i < biomes.length; i++) {
             names[i] = BiomePalette.name(biomes[i]);
         }
         spBiome = spinner(names, 0);
-        quickCard.addView(spinnerBox("找最近群系（半径 6000 方块）", spBiome, true));
+        col.addView(spinnerBox("找最近群系（半径 6000 方块，4 方块精度扫描）", spBiome, true));
         Button findBiome = button("查找最近群系", false, true);
         findBiome.setOnClickListener(v -> findBiome());
-        quickCard.addView(findBiome, fieldLp(6));
+        col.addView(findBiome);
 
-        // ---- 地图
+        // 地图
         FrameLayout mapBox = new FrameLayout(this);
-        GradientDrawable mbg = outlineCard(PANEL, LINE, 12);
+        GradientDrawable mbg = round(PANEL, 12);
+        mbg.setStroke(1, 0x22FFFFFF);
         mapBox.setBackground(mbg);
         int pad = dp(6);
         mapBox.setPadding(pad, pad, pad, pad);
+
         ivMap = new ImageView(this);
         ivMap.setAdjustViewBounds(true);
         ivMap.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -175,10 +201,8 @@ public class SeedMapActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mlp.topMargin = dp(10);
+        mlp.topMargin = dp(14);
         mlp.bottomMargin = dp(10);
-        mlp.leftMargin = dp(16);
-        mlp.rightMargin = dp(16);
         col.addView(mapBox, mlp);
 
         ivMap.setOnTouchListener(new View.OnTouchListener() {
@@ -211,71 +235,12 @@ public class SeedMapActivity extends AppCompatActivity {
         tvResult.setTextColor(TEXT);
         tvResult.setLineSpacing(dp(4), 1f);
         tvResult.setPadding(dp(12), dp(12), dp(12), dp(12));
-        tvResult.setBackground(outlineCard(PANEL, LINE, 12));
+        tvResult.setBackground(round(PANEL, 12));
         tvResult.setTextIsSelectable(true);
         tvResult.setText("");
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rlp.leftMargin = dp(16);
-        rlp.rightMargin = dp(16);
-        col.addView(tvResult, rlp);
-
-        // ---- 高级设置（默认收起）
-        LinearLayout adv = new LinearLayout(this);
-        adv.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout row1 = row();
-        spVer = spinner(VERSIONS, 0);
-        row1.addView(spinnerBox("版本（Java 版生成规则）", spVer, false));
-        spDim = spinner(DIM_NAMES, 0);
-        row1.addView(spinnerBox("维度", spDim, false));
-        adv.addView(row1);
-        spScale = spinner(SCALE_NAMES, 0);
-        adv.addView(spinnerBox("地图分辨率", spScale, true));
-        LinearLayout row2 = row();
-        etCx = MwViews.input(this, "中心 X");
-        etCx.setText("0");
-        row2.addView(inputBox("中心 X（方块）", etCx));
-        etCz = MwViews.input(this, "中心 Z");
-        etCz.setText("0");
-        row2.addView(inputBox("中心 Z（方块）", etCz));
-        adv.addView(row2);
-        cbSlime = new CheckBox(this);
-        cbSlime.setText("显示史莱姆区块（主世界 · 每像素 16 方块时）");
-        cbSlime.setTextSize(12.5f);
-        cbSlime.setTextColor(DIM);
-        cbSlime.setPadding(0, dp(6), 0, dp(6));
-        adv.addView(cbSlime);
-        LinearLayout advWrap = new LinearLayout(this);
-        advWrap.setOrientation(LinearLayout.VERTICAL);
-        advWrap.setPadding(dp(16), 0, dp(16), 0);
-        advWrap.addView(adv);
-        col.addView(MwViews.collapsible(this, "高级设置（版本 / 维度 / 分辨率 / 中心 / 史莱姆）",
-                advWrap, false), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        col.addView(tvResult);
 
         return sv;
-    }
-
-    private LinearLayout cardBox() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(MwViews.surfaceBg(this, 14));
-        return box;
-    }
-
-    private LinearLayout.LayoutParams fieldLp(int topDp) {
-        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(topDp);
-        return lp;
-    }
-
-    private View pad(View v) {
-        final LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(16), dp(14), dp(16), dp(14));
-        box.addView(v);
-        return box;
     }
 
     // ---------------------------------------------------------------- 逻辑
@@ -655,7 +620,7 @@ public class SeedMapActivity extends AppCompatActivity {
         e.setTextSize(14);
         e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        e.setBackground(outlineCard(PANEL, LINE, 10));
+        e.setBackground(round(PANEL, 10));
         e.setPadding(dp(12), dp(10), dp(12), dp(10));
         return e;
     }
@@ -676,7 +641,7 @@ public class SeedMapActivity extends AppCompatActivity {
         ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         s.setAdapter(ad);
         s.setSelection(def);
-        s.setBackground(outlineCard(PANEL, LINE, 10));
+        s.setBackground(round(PANEL, 10));
         return s;
     }
 
@@ -702,8 +667,8 @@ public class SeedMapActivity extends AppCompatActivity {
         b.setText(text);
         b.setAllCaps(false);
         b.setTextSize(14);
-        b.setTextColor(primary ? MwViews.onAccent(this) : TEXT);
-        b.setBackground(primary ? round(ACCENT, 12) : outlineCard(PANEL, LINE, 12));
+        b.setTextColor(primary ? 0xFF15171A : TEXT);
+        b.setBackground(round(primary ? ACCENT : PANEL, 12));
         LinearLayout.LayoutParams lp = full
                 ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -724,12 +689,6 @@ public class SeedMapActivity extends AppCompatActivity {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(dp(radiusDp));
-        return d;
-    }
-
-    private GradientDrawable outlineCard(int fill, int stroke, int radiusDp) {
-        GradientDrawable d = round(fill, radiusDp);
-        d.setStroke(1, stroke);
         return d;
     }
 

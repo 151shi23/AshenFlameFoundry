@@ -76,6 +76,9 @@ public class PngToModelActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_png_to_model);
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "PNG 转模型", "把像素图转换为 Blockbench、OBJ 和贴图");
         findViewById(R.id.btn_png_pick).post(() -> {
             android.net.Uri open = com.mineways.open.OpenInbox.take(this);
             if (open != null) {

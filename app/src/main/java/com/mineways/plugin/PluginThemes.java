@@ -282,6 +282,67 @@ public final class PluginThemes {
         }
     }
 
+    /**
+     * 原生页面共用的主题令牌扩展。这里沿用主题 overlayMap 与样式槽位的唯一合并结果，
+     * 任何插件的 NativePage 都能取得同一套令牌；返回值只包含主题声明和宿主已验证的样式，
+     * 不暴露插件文件内容或运行时凭据。
+     */
+    public static synchronized JSONObject nativeTokens(Context c) {
+        JSONObject out = new JSONObject();
+        try {
+            java.util.Map<String, String> overlay = overlayMap(c);
+            if (overlay != null) {
+                for (java.util.Map.Entry<String, String> e : overlay.entrySet()) {
+                    if (e.getKey() == null || e.getValue() == null) continue;
+                    out.put(e.getKey(), e.getValue());
+                }
+            }
+            java.util.Map<String, JSONObject> allStyles = PluginUi.styles(c);
+            JSONObject styles = new JSONObject();
+            for (java.util.Map.Entry<String, JSONObject> e : allStyles.entrySet()) {
+                if (e.getKey() != null && e.getValue() != null) styles.put(e.getKey(), e.getValue());
+            }
+            out.put("styles", styles);
+
+            // 原生插件使用更直观的 camelCase 名称，同时保留 overlayMap 的宿主键。
+            alias(out, "text_primary", "textPrimary");
+            alias(out, "text_secondary", "textSecondary");
+            alias(out, "text_tertiary", "textTertiary");
+            alias(out, "bg_top", "bgTop");
+            alias(out, "card_gap", "gap");
+            alias(out, "panel_pad", "panelPad");
+            alias(out, "font_scale", "fontScale");
+            alias(out, "topbar_height", "topbarHeight");
+            alias(out, "topbar_title_size", "topbarTitleSize");
+            alias(out, "topbar_button_size", "topbarButtonSize");
+            alias(out, "nav_height", "navHeight");
+            alias(out, "nav_icon_size", "navIconSize");
+            alias(out, "nav_label_size", "navLabelSize");
+            alias(out, "row_height", "rowHeight");
+            alias(out, "card_radius", "cardRadius");
+            alias(out, "accent_pressed", "accentPressed");
+            alias(out, "surface_pressed", "surfacePressed");
+
+            // WebView 与 NativePage 共用同一套不透明底栏背景；主题 JSON 通常只在
+            // styles["nav.bar"].bg 声明它，统一在这里展开成 navBg。
+            if (!out.has("navBg") || out.optString("navBg", "").trim().isEmpty()) {
+                JSONObject navStyle = styles.optJSONObject("nav.bar");
+                String navBg = navStyle == null ? "" : navStyle.optString("bg", "").trim();
+                if (navBg.isEmpty()) navBg = out.optString("surface", "").trim();
+                if (!navBg.isEmpty()) out.put("navBg", navBg);
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    private static void alias(JSONObject o, String from, String to) {
+        try {
+            if (o.has(from) && !o.has(to)) o.put(to, o.opt(from));
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** 清共享缓存（主题切换 / 插件启停 / 调试面板刷新）。 */
     public static void invalidateCurrent() {
         curJsonKey = "";

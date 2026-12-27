@@ -46,6 +46,9 @@ public class JobCenterActivity extends Activity implements JobCenter.Listener {
             return;
         }
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.LIST,
+                "任务中心", "进行中与历史任务");
         askNotification();
         refresh();
     }

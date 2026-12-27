@@ -43,6 +43,11 @@ class ReportActivity : AppCompatActivity() {
         }
         root.addView(compose)
         setContentView(root)
+        com.mineways.ui.MwSecondaryPageShell.install(
+                this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.DETAIL,
+                "创作足迹",
+                "本机创作活动汇总")
     }
 
     override fun onSupportNavigateUp(): Boolean {

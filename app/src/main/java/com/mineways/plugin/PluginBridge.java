@@ -48,9 +48,9 @@ public final class PluginBridge {
     private static final long MAX_TRANSFER = 64L * 1024 * 1024;
     private static final int NOTIFY_DAILY_LIMIT = 2000;
 
-    final Activity act;
+    private final Activity act;
     private final PluginPackage pkg;
-    final PluginManifest m;
+    private final PluginManifest m;
     private final String prefsName;
     private volatile CountDownLatch pickLatch;
     private volatile Uri pickUri;
@@ -58,9 +58,14 @@ public final class PluginBridge {
     private volatile CountDownLatch confirmLatch;
     private volatile boolean confirmResult;
     /** 插件中心页「导入插件 zip」：等待系统文件选择器 + 后台安装结果（Stage 6）。 */
-    static final int REQ_PLUGIN_IMPORT = 4203;
-    volatile CountDownLatch pluginImportLatch;
-    volatile String pluginImportResult;
+    private static final int REQ_PLUGIN_IMPORT = 4203;
+    private volatile CountDownLatch pluginImportLatch;
+    private volatile String pluginImportResult;
+    /** 存储中心页：扫描结果缓存 / 扫描中 / 清理中（Stage 6）。 */
+    private volatile JSONObject storageReport;
+    private volatile long storageReportAt;
+    private volatile boolean storageScanning;
+    private volatile boolean storageClearing;
 
     public PluginBridge(Activity act, PluginPackage pkg) {
         this.act = act;
@@ -87,13 +92,13 @@ public final class PluginBridge {
         }
     }
 
-    String cacheGet(String key) {
+    private String cacheGet(String key) {
         synchronized (hostCache) {
             return hostCache.get(key);
         }
     }
 
-    void cachePut(String key, String value) {
+    private void cachePut(String key, String value) {
         if (key == null || value == null) return;
         synchronized (hostCache) {
             hostCache.put(key, value);
@@ -208,16 +213,6 @@ public final class PluginBridge {
             }
             return;
         }
-        if (requestCode == PluginBridgeGuard.REQ_GUARD_AUDIT) {
-            guard().onActivityResult(requestCode, resultCode, data);
-            return;
-        }
-        if (requestCode == PluginBridgeVault.REQ_VAULT_FILES
-                || requestCode == PluginBridgeVault.REQ_VAULT_KEY_IN
-                || requestCode == PluginBridgeVault.REQ_VAULT_KEY_OUT) {
-            vault().onActivityResult(requestCode, resultCode, data);
-            return;
-        }
         if (requestCode != REQ_PICK) return;
         if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
             pickUri = data.getData();
@@ -227,11 +222,11 @@ public final class PluginBridge {
         if (l != null) l.countDown();
     }
 
-    boolean allowed(String perm) {
+    private boolean allowed(String perm) {
         return m.has(perm);
     }
 
-    static String err(String code) {
+    private static String err(String code) {
         return "{\"ok\":false,\"code\":\"" + code + "\"}";
     }
 
@@ -393,6 +388,22 @@ public final class PluginBridge {
             o.put("accent", accent);
             o.put("text", String.format("#%06x", MwViews.text(act) & 0xFFFFFF));
             o.put("bg", String.format("#%06x", MwViews.bg(act) & 0xFFFFFF));
+            // WebView 与 NativePage 共用同一份已合并令牌，主题包的 surface / 字阶 / 组件样式
+            // 不再只在宿主原生页生效。没有选中主题时 nativeTokens 只返回安全默认样式。
+            JSONObject ext = PluginThemes.nativeTokens(act);
+            java.util.Iterator<String> it = ext.keys();
+            while (it.hasNext()) {
+                String key = it.next();
+                Object value = ext.opt(key);
+                if (value != null) o.put(key, value);
+            }
+            if (!o.has("navBg") || o.optString("navBg", "").trim().isEmpty()) {
+                JSONObject styles = o.optJSONObject("styles");
+                JSONObject navStyle = styles == null ? null : styles.optJSONObject("nav.bar");
+                String navBg = navStyle == null ? "" : navStyle.optString("bg", "").trim();
+                if (navBg.isEmpty()) navBg = o.optString("surface", "").trim();
+                if (!navBg.isEmpty()) o.put("navBg", navBg);
+            }
             return o.toString();
         } catch (Throwable t) {
             return "{}";
@@ -1216,12 +1227,12 @@ public final class PluginBridge {
     //   hostPlaza()         资源广场目录摘要（数量 / 精选 / 投稿地址）
     // 这些接口只读「界面本来就展示的数据」，点击一律回宿主 run() 放行，不新增权限。
 
-    interface Callable<T> {
+    private interface Callable<T> {
         T call() throws Throwable;
     }
 
     /** 在 UI 线程同步执行（JS 桥跑在后台线程；宿主数据与动作都要求主线程）。 */
-    <T> T onUiSync(final Callable<T> fn, T fallback) {
+    private <T> T onUiSync(final Callable<T> fn, T fallback) {
         try {
             if (fn == null) return fallback;
             if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
@@ -1250,7 +1261,7 @@ public final class PluginBridge {
         }
     }
 
-    static String ns(String s) {
+    private static String ns(String s) {
         return s == null ? "" : s;
     }
 
@@ -1564,176 +1575,1409 @@ public final class PluginBridge {
         }
     }
 
-    /** 资源广场目录摘要：总数 / 本周精选 / 投稿地址（目录走缓存优先，过期才联网）。 */
-    @JavascriptInterface
-    public String hostPlaza() { return plaza().hostPlaza(); }
+    private static volatile boolean plazaRefreshing = false;
+    private static volatile long plazaRefreshedAt = 0L;
+    private static volatile String plazaRefreshError = "";
 
+    /** 资源广场目录摘要与元数据：总数 / 分类 / 精选 / 排行榜 / 创作者 / 合集 / 推荐 / 收藏 / 可更新。 */
     @JavascriptInterface
-    public String hostPlazaCats() { return plaza().hostPlazaCats(); }
+    public String hostPlaza() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            boolean enabled = false;
+            boolean allowCloud = false;
+            try {
+                enabled = com.mineways.plaza.PlazaFlags.on();
+                allowCloud = com.mineways.plaza.PlazaFlags.allowCloud();
+            } catch (Throwable ignored) {
+            }
+            o.put("enabled", enabled);
+            o.put("allowCloud", allowCloud);
+            String submit = "";
+            try {
+                submit = ns(com.mineways.plaza.PlazaFlags.submitUrl());
+            } catch (Throwable ignored) {
+            }
+            o.put("submitUrl", submit);
+            o.put("refreshing", plazaRefreshing);
+            o.put("refreshedAt", plazaRefreshedAt);
+            o.put("refreshError", ns(plazaRefreshError));
+            JSONObject flags = new JSONObject();
+            try {
+                flags.put("featured", com.mineways.plaza.PlazaFlags.featured());
+                flags.put("recommend", com.mineways.plaza.PlazaFlags.recommend());
+                flags.put("rankings", com.mineways.plaza.PlazaFlags.rankings());
+                flags.put("collections", com.mineways.plaza.PlazaFlags.collections());
+                flags.put("creators", com.mineways.plaza.PlazaFlags.creators());
+                flags.put("categories", com.mineways.plaza.PlazaFlags.categories());
+                flags.put("library", com.mineways.plaza.PlazaFlags.library());
+                flags.put("updates", com.mineways.plaza.PlazaFlags.updates());
+                flags.put("detail", com.mineways.plaza.PlazaFlags.detail());
+                flags.put("detailSpecs", com.mineways.plaza.PlazaFlags.detailSpecs());
+                flags.put("detailProtocol", com.mineways.plaza.PlazaFlags.detailProtocol());
+            } catch (Throwable ignored) {
+            }
+            o.put("flags", flags);
 
+            JSONArray categories = new JSONArray();
+            JSONArray featured = new JSONArray();
+            JSONArray rankings = new JSONArray();
+            JSONArray creators = new JSONArray();
+            JSONArray collections = new JSONArray();
+            JSONArray recommends = new JSONArray();
+            JSONArray favoriteIds = new JSONArray();
+            JSONArray updateIds = new JSONArray();
+            try {
+                for (String fid : com.mineways.plaza.PlazaFavorites.ids(act)) favoriteIds.put(fid);
+            } catch (Throwable ignored) {
+            }
+            String featuredTitle = "";
+            int count = 0;
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            if (snap != null) {
+                o.put("version", ns(snap.version));
+                o.put("updatedAt", ns(snap.updatedAt));
+                if (snap.items != null) count = snap.items.size();
+                if (snap.featured != null && snap.featured.ids != null) {
+                    featuredTitle = ns(snap.featured.title);
+                    o.put("featuredWeek", ns(snap.featured.week));
+                    for (int i = 0; i < snap.featured.ids.size() && featured.length() < 9; i++) {
+                        com.mineways.plaza.PlazaItem it = snap.byId.get(snap.featured.ids.get(i));
+                        if (it == null) continue;
+                        if (!allowCloud && it.isCloud()) continue;
+                        featured.put(plazaItemJson(it, false));
+                    }
+                }
+                if (snap.search != null && snap.search.categories != null) {
+                    for (com.mineways.plaza.PlazaCategory c : snap.search.categories) {
+                        JSONObject co = new JSONObject();
+                        co.put("id", ns(c.id));
+                        co.put("label", ns(c.label));
+                        co.put("type", ns(c.type));
+                        co.put("tag", ns(c.tag));
+                        co.put("level", ns(c.level));
+                        co.put("parent", ns(c.parent));
+                        categories.put(co);
+                    }
+                }
+                if (snap.rankings != null) {
+                    for (com.mineways.plaza.PlazaRanking rk : snap.rankings) {
+                        JSONObject ro = new JSONObject();
+                        ro.put("id", ns(rk.id));
+                        ro.put("title", ns(rk.title));
+                        ro.put("kind", ns(rk.kind));
+                        ro.put("window", ns(rk.window));
+                        JSONArray ents = new JSONArray();
+                        for (com.mineways.plaza.PlazaRanking.Entry en : rk.entries) {
+                            if (en == null) continue;
+                            com.mineways.plaza.PlazaItem it = snap.byId.get(en.id);
+                            if (it == null) continue;
+                            if (!allowCloud && it.isCloud()) continue;
+                            JSONObject eo = plazaItemJson(it, false);
+                            eo.put("rank", en.rank);
+                            eo.put("delta", en.delta);
+                            ents.put(eo);
+                        }
+                        ro.put("entries", ents);
+                        rankings.put(ro);
+                    }
+                }
+                if (snap.creators != null) {
+                    for (com.mineways.plaza.PlazaCreator cr : snap.creators) {
+                        JSONObject co = new JSONObject();
+                        co.put("id", ns(cr.id));
+                        co.put("name", ns(cr.name));
+                        co.put("avatar", ns(cr.avatar));
+                        co.put("bio", ns(cr.bio));
+                        co.put("github", ns(cr.github));
+                        co.put("homepage", ns(cr.homepage));
+                        co.put("official", cr.official);
+                        int cc = 0;
+                        if (snap.items != null) {
+                            for (com.mineways.plaza.PlazaItem it : snap.items) {
+                                if (cr.id.equals(it.creatorId)) cc++;
+                            }
+                        }
+                        co.put("count", cc);
+                        creators.put(co);
+                    }
+                }
+                if (snap.collections != null) {
+                    for (com.mineways.plaza.PlazaCollection cl : snap.collections) {
+                        JSONObject co = new JSONObject();
+                        co.put("id", ns(cl.id));
+                        co.put("title", ns(cl.title));
+                        co.put("summary", ns(cl.summary));
+                        co.put("kind", ns(cl.kind));
+                        co.put("creatorId", ns(cl.creatorId));
+                        co.put("cover", ns(cl.cover));
+                        co.put("official", cl.official);
+                        co.put("isCreator", cl.isCreator());
+                        co.put("count", cl.items == null ? 0 : cl.items.size());
+                        collections.put(co);
+                    }
+                }
+                try {
+                    if (com.mineways.plaza.PlazaFlags.recommend()) {
+                        List<com.mineways.plaza.PlazaItem> rec = new com.mineways.plaza.PlazaSearchIndex(snap)
+                                .recommendFor(com.mineways.plaza.PlazaUsage.recent(act), 6);
+                        if (rec != null) {
+                            for (com.mineways.plaza.PlazaItem it : rec) {
+                                if (it == null) continue;
+                                if (!allowCloud && it.isCloud()) continue;
+                                recommends.put(plazaItemJson(it, false));
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+                try {
+                    if (com.mineways.plaza.PlazaFlags.updates() && snap.items != null) {
+                        for (com.mineways.plaza.PlazaItem it : snap.items) {
+                            if (com.mineways.plaza.PlazaLibrary.hasUpdate(act, it)) updateIds.put(ns(it.id));
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            o.put("count", count);
+            o.put("featuredTitle", featuredTitle);
+            o.put("featured", featured);
+            o.put("categories", categories);
+            o.put("rankings", rankings);
+            o.put("creators", creators);
+            o.put("collections", collections);
+            o.put("recommends", recommends);
+            o.put("favoriteIds", favoriteIds);
+            o.put("updateIds", updateIds);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    private com.mineways.plaza.PlazaCatalog.Snapshot plazaSnap() {
+        try {
+            return com.mineways.plaza.PlazaCatalog.loadCached(act);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private JSONObject plazaItemJson(com.mineways.plaza.PlazaItem it, boolean detail) throws org.json.JSONException {
+        JSONObject o = new JSONObject();
+        o.put("id", ns(it.id));
+        o.put("title", ns(it.title));
+        o.put("summary", ns(it.summary));
+        o.put("author", ns(it.author));
+        o.put("creatorId", ns(it.creatorId));
+        o.put("cover", ns(it.previewCover));
+        o.put("type", ns(it.type));
+        o.put("typeLabel", ns(it.typeLabel()));
+        o.put("sizeText", ns(it.sizeText()));
+        o.put("version", ns(it.version));
+        o.put("category", ns(it.category));
+        o.put("updatedAt", ns(it.updatedAt));
+        o.put("official", it.isOfficial());
+        o.put("favorite", com.mineways.plaza.PlazaFavorites.isFavorite(act, it.id));
+        if (detail) {
+            o.put("license", ns(it.licenseLabel()));
+            o.put("licenseName", ns(it.licenseName));
+            o.put("licenseUrl", ns(it.licenseUrl));
+            o.put("attribution", ns(it.attribution));
+            o.put("thirdParty", it.thirdParty);
+            o.put("tags", new JSONArray(it.tags));
+            o.put("gallery", new JSONArray(it.gallery));
+            o.put("downloadUrl", ns(it.downloadUrl()));
+            o.put("downloaded", com.mineways.plaza.PlazaDownloader.downloaded(act, it) != null);
+            o.put("hasUpdate", com.mineways.plaza.PlazaFlags.updates()
+                    && com.mineways.plaza.PlazaLibrary.hasUpdate(act, it));
+            o.put("protocolName", ns(it.modelProtocolName));
+            o.put("protocolUrl", ns(it.modelProtocolUrl));
+            o.put("usage", ns(it.modelUsage));
+            o.put("format", ns(it.modelFormat));
+            o.put("software", ns(it.modelSoftware));
+            o.put("polygons", it.modelPolygons);
+            o.put("bones", it.modelBones);
+            o.put("animations", it.modelAnimations);
+            o.put("allowCommercial", it.allowCommercial);
+            o.put("allowModify", it.allowModify);
+            o.put("requireCredit", it.requireCredit);
+            o.put("provider", ns(it.provider));
+            o.put("source", ns(it.source));
+            o.put("cloudNote", ns(it.cloudNote));
+            o.put("releaseTag", ns(it.releaseTag));
+        }
+        return o;
+    }
+
+    /** 目录同步状态：插件页轮询它判断强制刷新是否结束。 */
+    @JavascriptInterface
+    public String hostPlazaState() {
+        try {
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("refreshing", plazaRefreshing);
+            r.put("refreshedAt", plazaRefreshedAt);
+            r.put("error", ns(plazaRefreshError));
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            r.put("count", snap == null || snap.items == null ? 0 : snap.items.size());
+            r.put("version", snap == null ? "" : ns(snap.version));
+            r.put("updatedAt", snap == null ? "" : ns(snap.updatedAt));
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 资源广场强制联网刷新目录缓存（后台执行，完成后列表/详情接口即可读到最新目录）。 */
+    @JavascriptInterface
+    public String hostPlazaRefresh() {
+        try {
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("queued", true);
+            if (plazaRefreshing) {
+                r.put("already", true);
+                return r.toString();
+            }
+            plazaRefreshing = true;
+            plazaRefreshError = "";
+            synchronized (hostCache) {
+                hostCache.remove("plaza");
+            }
+            final Context app = act.getApplicationContext();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        com.mineways.plaza.PlazaCatalog.load(app, true);
+                        plazaRefreshedAt = System.currentTimeMillis();
+                        plazaRefreshError = "";
+                    } catch (Throwable t) {
+                        plazaRefreshError = String.valueOf(t.getMessage());
+                    } finally {
+                        plazaRefreshing = false;
+                    }
+                }
+            }, "aff-plaza-refresh").start();
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 资源广场分类（供插件页顶部 tab）。 */
+    @JavascriptInterface
+    public String hostPlazaCats() {
+        try {
+            JSONArray out = new JSONArray();
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            if (snap != null && snap.search != null && snap.search.categories != null) {
+                for (com.mineways.plaza.PlazaCategory c : snap.search.categories) {
+                    if (!c.isBig()) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("id", ns(c.id));
+                    o.put("label", ns(c.label));
+                    o.put("type", ns(c.type));
+                    out.put(o);
+                }
+            }
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("items", out);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    private static boolean plazaMatchesCat(com.mineways.plaza.PlazaItem it,
+                                           com.mineways.plaza.PlazaCatalog.Snapshot snap, String cid) {
+        if (cid == null || cid.isEmpty()) return true;
+        if (it.hasCategory(cid) || it.hasSubcategory(cid)) return true;
+        if (snap.search == null || snap.search.categories == null) return false;
+        for (com.mineways.plaza.PlazaCategory c : snap.search.categories) {
+            if (!cid.equals(c.id)) continue;
+            boolean typeOk = c.type == null || c.type.isEmpty() || "all".equals(c.type) || c.type.equals(it.type);
+            boolean tagOk = c.tag == null || c.tag.isEmpty() || (it.tags != null && it.tags.contains(c.tag));
+            return typeOk && tagOk;
+        }
+        return false;
+    }
+
+    /** 资源广场列表（分类多选 / 类型 / 收藏过滤，30 条一页）。 */
+    @JavascriptInterface
+    public String hostPlazaList(String query, String catsCsv, String type, boolean favOnly, int page) {
+        try {
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            JSONArray out = new JSONArray();
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            if (snap == null || snap.items == null) {
+                r.put("items", out);
+                r.put("hasMore", false);
+                r.put("total", 0);
+                return r.toString();
+            }
+            boolean allowCloud = com.mineways.plaza.PlazaFlags.allowCloud();
+            String q = query == null ? "" : query.trim();
+            String tp = type == null || type.isEmpty() ? "all" : type.trim();
+            List<String> cats = new ArrayList<>();
+            if (catsCsv != null && !catsCsv.trim().isEmpty()) {
+                for (String c : catsCsv.split(",")) {
+                    String t = c == null ? "" : c.trim();
+                    if (!t.isEmpty()) cats.add(t);
+                }
+            }
+            List<com.mineways.plaza.PlazaItem> base;
+            if (!q.isEmpty()) {
+                base = new com.mineways.plaza.PlazaSearchIndex(snap).search(q, tp);
+            } else {
+                base = new ArrayList<>();
+                base.addAll(snap.items);
+            }
+            List<com.mineways.plaza.PlazaItem> matched = new ArrayList<>();
+            for (com.mineways.plaza.PlazaItem it : base) {
+                if (it == null) continue;
+                if (!allowCloud && it.isCloud()) continue;
+                if (!"all".equals(tp) && !tp.equals(it.type)) continue;
+                if (!cats.isEmpty()) {
+                    boolean ok = false;
+                    for (String cid : cats) {
+                        if (plazaMatchesCat(it, snap, cid)) { ok = true; break; }
+                    }
+                    if (!ok) continue;
+                }
+                if (favOnly && !com.mineways.plaza.PlazaFavorites.isFavorite(act, it.id)) continue;
+                matched.add(it);
+            }
+            if (q.isEmpty()) {
+                java.util.Collections.sort(matched, new java.util.Comparator<com.mineways.plaza.PlazaItem>() {
+                    @Override
+                    public int compare(com.mineways.plaza.PlazaItem a, com.mineways.plaza.PlazaItem b) {
+                        String x = a.updatedAt == null ? "" : a.updatedAt;
+                        String y = b.updatedAt == null ? "" : b.updatedAt;
+                        return y.compareTo(x);
+                    }
+                });
+            }
+            int from = Math.max(0, page) * 30;
+            for (int i = from; i < matched.size() && i < from + 30; i++) {
+                out.put(plazaItemJson(matched.get(i), false));
+            }
+            r.put("items", out);
+            r.put("hasMore", from + 30 < matched.size());
+            r.put("total", matched.size());
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 资源广场列表（旧接口：query 搜索，category 分类，page 从 0 起，每页 30 条）。 */
     @JavascriptInterface
     public String hostPlazaItems(String query, String category, int page) {
-        return plaza().hostPlazaItems(query, category, page);
+        return hostPlazaList(query, category == null ? "" : category, "all", false, page);
     }
 
+    /** 资源详情。 */
     @JavascriptInterface
-    public String hostPlazaItem(String id) { return plaza().hostPlazaItem(id); }
-
-    @JavascriptInterface
-    public String hostPlazaFav(String id) { return plaza().hostPlazaFav(id); }
-
-    @JavascriptInterface
-    public String hostPlazaDownload(final String id) { return plaza().hostPlazaDownload(id); }
-
-    @JavascriptInterface
-    public String hostPlazaOpen(String id) { return plaza().hostPlazaOpen(id); }
-
-    // ---------------------------------------------------------------- 本机工具页接管桥（安全守护 / 稀疏文件 / 文件保险箱）
-
-    @JavascriptInterface
-    public String hostGuard() { return guard().state().toString(); }
-
-    @JavascriptInterface
-    public String hostGuardAct(String action, String arg) { return guard().act(action, arg).toString(); }
-
-    @JavascriptInterface
-    public String hostGuardAuditPick() {
-        guard().pickAudit();
-        return "{\"ok\":true}";
+    public String hostPlazaItem(String id) {
+        try {
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            com.mineways.plaza.PlazaItem it = snap == null || id == null ? null : snap.byId.get(id.trim());
+            if (it == null) return err("NOT_FOUND");
+            JSONObject r = plazaItemJson(it, true);
+            r.put("ok", true);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
+    /** 收藏切换。 */
     @JavascriptInterface
-    public String hostSparse() { return sparse().state().toString(); }
-
-    @JavascriptInterface
-    public String hostSparseCreate(String name, String ext, String size, int unit, int target) {
-        return sparse().create(name, ext, size, unit, target).toString();
+    public String hostPlazaFav(String id) {
+        try {
+            boolean on = com.mineways.plaza.PlazaFavorites.toggle(act, id);
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("favorite", on);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
+    /** 下载资源（后台线程，立即返回 {"ok":true,"queued":true}）。 */
     @JavascriptInterface
-    public String hostSparseCopy() { return sparse().copy().toString(); }
-
-    @JavascriptInterface
-    public String hostSparseShare() { return sparse().share().toString(); }
-
-    @JavascriptInterface
-    public String hostSparseDelete() { return sparse().delete().toString(); }
-
-    @JavascriptInterface
-    public String hostVault() { return vault().state().toString(); }
-
-    @JavascriptInterface
-    public String hostVaultPickFiles() {
-        vault().pickFiles();
-        return "{\"ok\":true}";
+    public String hostPlazaDownload(final String id) {
+        try {
+            if (id == null || id.trim().isEmpty()) return err("BAD_ID");
+            final com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            final com.mineways.plaza.PlazaItem it = snap == null ? null : snap.byId.get(id.trim());
+            if (it == null) return err("NOT_FOUND");
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        java.io.File f = com.mineways.plaza.PlazaDownloader.download(act, it, null, null);
+                        if (com.mineways.plaza.PlazaPluginInstall.isPlugin(it)) {
+                            com.mineways.plaza.PlazaPluginInstall.afterDownload(act, it, f);
+                        } else {
+                            act.runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    toast("已下载 " + it.title);
+                                }
+                            });
+                        }
+                    } catch (Throwable t) {
+                        final String msg = String.valueOf(t.getMessage());
+                        act.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                toast("下载失败：" + msg);
+                            }
+                        });
+                    }
+                }
+            }, "aff-plaza-dl").start();
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("queued", true);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
+    /** 打开已下载资源。 */
     @JavascriptInterface
-    public String hostVaultClearFiles() {
-        vault().clearFiles();
-        return "{\"ok\":true}";
+    public String hostPlazaOpen(String id) {
+        try {
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            com.mineways.plaza.PlazaItem it = snap == null || id == null ? null : snap.byId.get(id.trim());
+            if (it == null) return err("NOT_FOUND");
+            java.io.File f = com.mineways.plaza.PlazaDownloader.downloaded(act, it);
+            if (f == null || !f.isFile()) return err("NOT_DOWNLOADED");
+            if (com.mineways.plaza.PlazaPluginInstall.openOrInstall(act, it, f)) {
+                JSONObject r = new JSONObject();
+                r.put("ok", true);
+                r.put("installing", true);
+                return r.toString();
+            }
+            Uri u = androidx.core.content.FileProvider.getUriForFile(
+                    act, act.getPackageName() + ".fileprovider", f);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(u, "application/zip");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            act.startActivity(i);
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
+    /** 合集详情（标题 / 简介 / 资源列表）。 */
     @JavascriptInterface
-    public String hostVaultStrength(boolean strong) {
-        vault().setStrength(strong);
-        return "{\"ok\":true}";
+    public String hostPlazaCollection(String id) {
+        try {
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            com.mineways.plaza.PlazaCollection col = null;
+            if (snap != null && snap.collections != null && id != null) {
+                for (com.mineways.plaza.PlazaCollection c : snap.collections) {
+                    if (id.trim().equals(c.id)) { col = c; break; }
+                }
+            }
+            if (col == null) return err("NOT_FOUND");
+            boolean allowCloud = com.mineways.plaza.PlazaFlags.allowCloud();
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("id", ns(col.id));
+            r.put("title", ns(col.title));
+            r.put("summary", ns(col.summary));
+            r.put("official", col.official);
+            JSONArray arr = new JSONArray();
+            for (com.mineways.plaza.PlazaItem it : snap.collectionItems(col)) {
+                if (it == null) continue;
+                if (!allowCloud && it.isCloud()) continue;
+                arr.put(plazaItemJson(it, false));
+            }
+            r.put("items", arr);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
+    /** 创作者详情（资料 + 名下资源）。 */
     @JavascriptInterface
-    public String hostVaultKey(String op, String text) { return vault().keyOp(op, text).toString(); }
-
-    @JavascriptInterface
-    public String hostVaultKeyImportFile() {
-        vault().pickKeyImport();
-        return "{\"ok\":true}";
+    public String hostPlazaCreator(String id) {
+        try {
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            com.mineways.plaza.PlazaCreator cr = null;
+            if (snap != null && snap.creators != null && id != null) {
+                for (com.mineways.plaza.PlazaCreator c : snap.creators) {
+                    if (id.trim().equals(c.id)) { cr = c; break; }
+                }
+            }
+            if (cr == null) return err("NOT_FOUND");
+            boolean allowCloud = com.mineways.plaza.PlazaFlags.allowCloud();
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            JSONObject co = new JSONObject();
+            co.put("id", ns(cr.id));
+            co.put("name", ns(cr.name));
+            co.put("avatar", ns(cr.avatar));
+            co.put("bio", ns(cr.bio));
+            co.put("github", ns(cr.github));
+            co.put("homepage", ns(cr.homepage));
+            co.put("official", cr.official);
+            r.put("creator", co);
+            JSONArray arr = new JSONArray();
+            if (snap.items != null) {
+                for (com.mineways.plaza.PlazaItem it : snap.items) {
+                    if (it == null || !cr.id.equals(it.creatorId)) continue;
+                    if (!allowCloud && it.isCloud()) continue;
+                    arr.put(plazaItemJson(it, false));
+                }
+            }
+            r.put("items", arr);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
+    /** 资源管家：已下载资源列表与可更新标记。 */
     @JavascriptInterface
-    public String hostVaultKeyExportFile() {
-        vault().pickKeyExport();
-        return "{\"ok\":true}";
+    public String hostPlazaLibrary() {
+        try {
+            com.mineways.plaza.PlazaCatalog.Snapshot snap = plazaSnap();
+            JSONArray out = new JSONArray();
+            long total = 0;
+            for (com.mineways.plaza.PlazaLibrary.Entry e : com.mineways.plaza.PlazaLibrary.list(act)) {
+                JSONObject o = new JSONObject();
+                com.mineways.plaza.PlazaItem it = snap == null ? null : snap.byId.get(e.id);
+                o.put("id", ns(e.id));
+                o.put("title", ns(e.title));
+                o.put("type", ns(e.type));
+                o.put("size", e.size);
+                o.put("sizeText", com.mineways.plaza.PlazaRepo.humanSize(e.size));
+                o.put("releaseTag", ns(e.releaseTag));
+                o.put("path", ns(e.path));
+                o.put("downloadedAt", e.downloadedAt);
+                if (it != null) {
+                    o.put("version", ns(it.version));
+                    o.put("cover", ns(it.previewCover));
+                    o.put("typeLabel", ns(it.typeLabel()));
+                    o.put("hasUpdate", com.mineways.plaza.PlazaFlags.updates()
+                            && com.mineways.plaza.PlazaLibrary.hasUpdate(act, it));
+                }
+                total += Math.max(0, e.size);
+                out.put(o);
+            }
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("items", out);
+            r.put("totalSize", total);
+            r.put("sizeText", com.mineways.plaza.PlazaRepo.humanSize(total));
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
+    /** 从资源管家删除已下载资源。 */
     @JavascriptInterface
-    public String hostVaultStart(String mode, String pass1, String pass2) {
-        return vault().start(mode, pass1, pass2).toString();
+    public String hostPlazaRemove(String id) {
+        try {
+            if (id == null || id.trim().isEmpty()) return err("BAD_ID");
+            com.mineways.plaza.PlazaLibrary.remove(act, id.trim());
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
+    /** 广场缓存占用统计。 */
     @JavascriptInterface
-    public String hostVaultShare(int index) { return vault().share(index).toString(); }
-
-    private PluginBridgeGuard guardHolder;
-    private PluginBridgeSparse sparseHolder;
-    private PluginBridgeVault vaultHolder;
-
-    private PluginBridgeGuard guard() {
-        if (guardHolder == null) guardHolder = new PluginBridgeGuard(this);
-        return guardHolder;
+    public String hostPlazaCacheStats() {
+        try {
+            com.mineways.plaza.PlazaCache.Stats st = com.mineways.plaza.PlazaCache.stats(act);
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("cover", st.cover);
+            r.put("preview", st.preview);
+            r.put("models", st.models);
+            r.put("total", st.total());
+            r.put("totalText", com.mineways.plaza.PlazaRepo.humanSize(st.total()));
+            r.put("coverText", com.mineways.plaza.PlazaRepo.humanSize(st.cover));
+            r.put("previewText", com.mineways.plaza.PlazaRepo.humanSize(st.preview));
+            r.put("modelsText", com.mineways.plaza.PlazaRepo.humanSize(st.models));
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
-    private PluginBridgeSparse sparse() {
-        if (sparseHolder == null) sparseHolder = new PluginBridgeSparse(this);
-        return sparseHolder;
+    /** 清理广场缓存：scope = preview / library / all。 */
+    @JavascriptInterface
+    public String hostPlazaCacheClear(String scope) {
+        try {
+            String s = scope == null ? "" : scope.trim();
+            long freed = 0;
+            if ("preview".equals(s) || "all".equals(s)) {
+                freed += com.mineways.plaza.PlazaCache.clearPreview(act);
+            }
+            if ("library".equals(s) || "all".equals(s)) {
+                long before = com.mineways.plaza.PlazaLibrary.totalSize(act);
+                for (com.mineways.plaza.PlazaLibrary.Entry e : com.mineways.plaza.PlazaLibrary.list(act)) {
+                    com.mineways.plaza.PlazaLibrary.remove(act, e.id);
+                }
+                freed += before;
+            }
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            r.put("freed", freed);
+            r.put("freedText", com.mineways.plaza.PlazaRepo.humanSize(freed));
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
-    private PluginBridgeVault vault() {
-        if (vaultHolder == null) vaultHolder = new PluginBridgeVault(this);
-        return vaultHolder;
+    // ---------------------------------------------------------------- 页面接管：任务 / 消息 / 插件 / 存储（Stage 6）
+
+    private static JSONObject jobJson(com.mineways.jobs.Job j) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("id", ns(j.id));
+            o.put("kind", ns(j.kind));
+            o.put("title", ns(j.title));
+            o.put("detail", ns(j.detail));
+            o.put("state", ns(j.state));
+            o.put("stateLabel", ns(j.stateLabel()));
+            o.put("message", ns(j.message));
+            o.put("result", ns(j.result));
+            o.put("error", ns(j.error));
+            o.put("percent", j.percent());
+            o.put("active", j.active());
+            o.put("createdAt", j.createdAt);
+            o.put("updatedAt", j.updatedAt);
+            o.put("startedAt", j.startedAt);
+            o.put("finishedAt", j.finishedAt);
+            boolean retry = false;
+            try { retry = com.mineways.jobs.JobCenter.canRetry(j.id); } catch (Throwable ignored) {}
+            o.put("canRetry", retry);
+        } catch (Throwable ignored) {
+        }
+        return o;
     }
 
-    private PluginBridgePlaza plazaHolder;
-
-    private PluginBridgePlaza plaza() {
-        if (plazaHolder == null) plazaHolder = new PluginBridgePlaza(this);
-        return plazaHolder;
+    /** 关闭当前插件页 / 返回上一级（微信风格导航栏返回键）。 */
+    @JavascriptInterface
+    public String hostBack() {
+        try {
+            if (act instanceof PluginHostActivity) {
+                ((PluginHostActivity) act).hostBack();
+            } else {
+                act.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        act.finish();
+                    }
+                });
+            }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
+    /** 直接关闭当前插件页。 */
     @JavascriptInterface
-    public String hostBack() { return centers().hostBack(); }
-    @JavascriptInterface
-    public String hostFinish() { return centers().hostFinish(); }
-    @JavascriptInterface
-    public String hostOpenNative(String target) { return centers().hostOpenNative(target); }
-    @JavascriptInterface
-    public String hostJobs() { return centers().hostJobs(); }
-    @JavascriptInterface
-    public String hostJobCancel(String id) { return centers().hostJobCancel(id); }
-    @JavascriptInterface
-    public String hostJobRetry(String id) { return centers().hostJobRetry(id); }
-    @JavascriptInterface
-    public String hostJobRemove(String id) { return centers().hostJobRemove(id); }
-    @JavascriptInterface
-    public String hostJobClear() { return centers().hostJobClear(); }
-    @JavascriptInterface
-    public String hostJobSelftest() { return centers().hostJobSelftest(); }
-    @JavascriptInterface
-    public String hostInbox() { return centers().hostInbox(); }
-    @JavascriptInterface
-    public String hostPlugins() { return centers().hostPlugins(); }
-    @JavascriptInterface
-    public String hostPluginToggle(String id, boolean on) { return centers().hostPluginToggle(id, on); }
-    @JavascriptInterface
-    public String hostPluginUninstall(String id) { return centers().hostPluginUninstall(id); }
-    @JavascriptInterface
-    public String hostPluginSettings(String id) { return centers().hostPluginSettings(id); }
-    @JavascriptInterface
-    public String hostPluginImport() { return centers().hostPluginImport(); }
-    @JavascriptInterface
-    public String hostThemeSelect(String pluginId, String file) { return centers().hostThemeSelect(pluginId, file); }
-    @JavascriptInterface
-    public String hostThemeClear() { return centers().hostThemeClear(); }
-    @JavascriptInterface
-    public String hostStorage() { return centers().hostStorage(); }
-    @JavascriptInterface
-    public String hostStorageRescan() { return centers().hostStorageRescan(); }
-    @JavascriptInterface
-    public String hostStorageClear() { return centers().hostStorageClear(); }
-    private PluginBridgeCenters centersHolder;
+    public String hostFinish() {
+        try {
+            act.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    act.finish();
+                }
+            });
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
 
-    private PluginBridgeCenters centers() {
-        if (centersHolder == null) centersHolder = new PluginBridgeCenters(this);
-        return centersHolder;
+    /** 打开原生页面（绕过页面接管）：jobs / inbox / plugins / storage。 */
+    @JavascriptInterface
+    public String hostOpenNative(String target) {
+        try {
+            boolean ok = PluginHostActivity.openNative(act, target);
+            if (ok && act instanceof PluginHostActivity) {
+                // 插件页切到原生页后关闭自己：返回键直接回上一级，不再回到被替换的插件页
+                final Activity a = act;
+                a.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try { a.finish(); } catch (Throwable ignored) {}
+                    }
+                });
+            }
+            JSONObject o = new JSONObject();
+            o.put("ok", ok);
+            if (!ok) o.put("code", "UNKNOWN_TARGET");
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    // ---- 任务中心
+
+    /** 任务中心：任务列表（进行中 + 历史）与计数。 */
+    @JavascriptInterface
+    public String hostJobs() {
+        if (!allowed("jobs.read")) return err("PERM_DENIED");
+        try {
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            boolean enabled = false;
+            try { enabled = com.mineways.jobs.JobFlags.on(); } catch (Throwable ignored) {}
+            r.put("enabled", enabled);
+            JSONArray arr = new JSONArray();
+            int running = 0, queued = 0, history = 0;
+            if (enabled) {
+                List<com.mineways.jobs.Job> all = com.mineways.jobs.JobCenter.list();
+                for (int i = 0; i < all.size(); i++) {
+                    com.mineways.jobs.Job j = all.get(i);
+                    if (j == null) continue;
+                    if (com.mineways.jobs.Job.RUNNING.equals(j.state)) running++;
+                    else if (com.mineways.jobs.Job.QUEUED.equals(j.state)) queued++;
+                    else history++;
+                    arr.put(jobJson(j));
+                }
+            }
+            r.put("jobs", arr);
+            r.put("running", running);
+            r.put("queued", queued);
+            r.put("history", history);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 取消进行中的任务。 */
+    @JavascriptInterface
+    public String hostJobCancel(String id) {
+        if (!allowed("jobs.write")) return err("PERM_DENIED");
+        try {
+            boolean ok = com.mineways.jobs.JobCenter.cancel(id == null ? "" : id.trim());
+            JSONObject o = new JSONObject();
+            o.put("ok", ok);
+            if (!ok) o.put("code", "FAILED");
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 重试可重试的历史任务。 */
+    @JavascriptInterface
+    public String hostJobRetry(String id) {
+        if (!allowed("jobs.write")) return err("PERM_DENIED");
+        try {
+            String nid = com.mineways.jobs.JobCenter.retry(id == null ? "" : id.trim());
+            JSONObject o = new JSONObject();
+            o.put("ok", nid != null);
+            o.put("id", nid == null ? "" : nid);
+            if (nid == null) o.put("code", "NOT_RETRYABLE");
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 移除一条历史任务。 */
+    @JavascriptInterface
+    public String hostJobRemove(String id) {
+        if (!allowed("jobs.write")) return err("PERM_DENIED");
+        try {
+            boolean ok = com.mineways.jobs.JobCenter.remove(id == null ? "" : id.trim());
+            JSONObject o = new JSONObject();
+            o.put("ok", ok);
+            if (!ok) o.put("code", "FAILED");
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 清空全部已完成 / 已结束的历史任务。 */
+    @JavascriptInterface
+    public String hostJobClear() {
+        if (!allowed("jobs.write")) return err("PERM_DENIED");
+        try {
+            int n = com.mineways.jobs.JobCenter.clearFinished();
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("cleared", n);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 提交一个自检任务（只走队列 / 进度 / 通知 / 取消，不改动任何文件）。 */
+    @JavascriptInterface
+    public String hostJobSelftest() {
+        if (!allowed("jobs.write")) return err("PERM_DENIED");
+        try {
+            String id = com.mineways.jobs.JobSelftest.start();
+            JSONObject o = new JSONObject();
+            o.put("ok", id != null);
+            o.put("id", id == null ? "" : id);
+            if (id == null) o.put("code", "DISABLED");
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    // ---- 消息中心
+
+    /** 消息中心：公告（含已读状态）+ 最近任务动态 + 更新闸门状态。只读，不改已读标记。 */
+    @JavascriptInterface
+    public String hostInbox() {
+        if (!allowed("inbox.read")) return err("PERM_DENIED");
+        try {
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            boolean enabled = false;
+            try { enabled = com.mineways.InboxFlags.on(); } catch (Throwable ignored) {}
+            r.put("enabled", enabled);
+            if (!enabled) return r.toString();
+            JSONObject data = com.mineways.InboxData.build(act);
+            java.util.Iterator<String> it = data.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                r.put(k, data.opt(k));
+            }
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    // ---- 插件中心
+
+    /** 插件中心：已安装插件 / 主题包 / 页面接管条数 / 云端下架与黑名单。 */
+    @JavascriptInterface
+    public String hostPlugins() {
+        if (!allowed("plugins.read")) return err("PERM_DENIED");
+        try {
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            boolean systemOn = false, centerOn = false;
+            try { systemOn = PluginManager.systemOn(); } catch (Throwable ignored) {}
+            try { centerOn = PluginManager.centerOn(); } catch (Throwable ignored) {}
+            r.put("systemOn", systemOn);
+            r.put("centerOn", centerOn);
+            r.put("max", PluginManager.MAX_PLUGINS);
+            PluginManager mgr = PluginManager.get(act);
+            List<PluginPackage> all = mgr.all();
+            JSONArray arr = new JSONArray();
+            for (int i = 0; i < all.size(); i++) {
+                PluginPackage p = all.get(i);
+                if (p == null) continue;
+                JSONObject o = new JSONObject();
+                o.put("id", ns(p.id));
+                o.put("name", ns(p.name));
+                o.put("version", ns(p.version));
+                o.put("builtin", p.builtin);
+                o.put("enabled", p.enabled);
+                o.put("autoDisabled", p.autoDisabled);
+                boolean active = false;
+                try { active = mgr.enabled(p); } catch (Throwable ignored) {}
+                o.put("active", active);
+                o.put("self", m != null && m.id.equals(p.id));
+                int crashes = 0;
+                try { crashes = mgr.crashCount(p.id); } catch (Throwable ignored) {}
+                o.put("crashes", crashes);
+                String desc = "";
+                String author = p.author == null ? "" : p.author;
+                JSONArray perms = new JSONArray();
+                if (p.manifest != null) {
+                    desc = p.manifest.description == null ? "" : p.manifest.description;
+                    if (p.manifest.authorName != null && !p.manifest.authorName.isEmpty()) {
+                        author = p.manifest.authorName;
+                    }
+                    for (int k = 0; k < p.manifest.permissions.size(); k++) {
+                        perms.put(ns(p.manifest.permissions.get(k)));
+                    }
+                }
+                o.put("desc", ns(desc));
+                o.put("author", ns(author));
+                o.put("permissions", perms);
+                int settingsCount = 0;
+                try { settingsCount = PluginSettings.itemsFor(act, p.id).size(); } catch (Throwable ignored) {}
+                o.put("settingsCount", settingsCount);
+                o.put("hasSettings", settingsCount > 0);
+                arr.put(o);
+            }
+            r.put("plugins", arr);
+            r.put("installed", all.size());
+            // 主题包
+            JSONArray themes = new JSONArray();
+            PluginThemes.Theme cur = null;
+            try { cur = PluginThemes.selected(act); } catch (Throwable ignored) {}
+            List<PluginThemes.Theme> tl = PluginThemes.listThemes(act);
+            for (int i = 0; i < tl.size(); i++) {
+                PluginThemes.Theme th = tl.get(i);
+                if (th == null) continue;
+                JSONObject o = new JSONObject();
+                o.put("pluginId", ns(th.pluginId));
+                String pname = "";
+                try {
+                    PluginPackage pp = mgr.find(th.pluginId);
+                    if (pp != null) pname = ns(pp.name);
+                } catch (Throwable ignored) {}
+                o.put("pluginName", pname);
+                o.put("name", ns(th.name));
+                o.put("file", ns(th.file));
+                boolean active = cur != null && cur.pluginId != null && cur.pluginId.equals(th.pluginId)
+                        && cur.file != null && cur.file.equals(th.file);
+                o.put("active", active);
+                JSONObject fest = null;
+                try { fest = PluginThemes.readFestival(act, th); } catch (Throwable ignored) {}
+                o.put("hasFestival", fest != null);
+                String ft = "";
+                if (fest != null) {
+                    ft = fest.has("style") ? fest.optString("style") : "crimson";
+                    if (fest.has("intensity")) ft += " · 强度 " + fest.optInt("intensity", 100);
+                }
+                o.put("festivalText", ft);
+                themes.put(o);
+            }
+            r.put("themes", themes);
+            int ov = 0;
+            try { ov = PluginPages.rules(act).size(); } catch (Throwable ignored) {}
+            r.put("overrideCount", ov);
+            JSONArray removed = new JSONArray();
+            try { removed = new JSONArray(mgr.cloudRemovedNotes()); } catch (Throwable ignored) {}
+            r.put("cloudRemoved", removed);
+            JSONArray blocked = new JSONArray();
+            try { blocked = new JSONArray(mgr.blockedIds()); } catch (Throwable ignored) {}
+            r.put("blocked", blocked);
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 启用 / 停用插件；停用的是当前插件自身时，立刻关闭当前页并回落原生插件中心。 */
+    @JavascriptInterface
+    public String hostPluginToggle(String id, boolean on) {
+        if (!allowed("plugins.manage")) return err("PERM_DENIED");
+        try {
+            String pid = id == null ? "" : id.trim();
+            if (pid.isEmpty()) return err("BAD_ID");
+            final PluginManager mgr = PluginManager.get(act);
+            PluginPackage p = mgr.find(pid);
+            if (p == null) return err("NOT_FOUND");
+            final boolean self = m != null && pid.equals(m.id);
+            mgr.setEnabled(pid, on);
+            clearHostCache();
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("enabled", on);
+            o.put("self", self);
+            String out = o.toString();
+            if (self && !on) {
+                act.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            if (act instanceof PluginHostActivity) {
+                                ((PluginHostActivity) act).fallbackToNativeCenter();
+                            } else {
+                                PluginHostActivity.openNative(act, "PluginCenterActivity");
+                                act.finish();
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+            }
+            return out;
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 卸载插件（内置插件不可卸载）；卸载的是当前插件自身时回落原生插件中心。 */
+    @JavascriptInterface
+    public String hostPluginUninstall(String id) {
+        if (!allowed("plugins.manage")) return err("PERM_DENIED");
+        try {
+            String pid = id == null ? "" : id.trim();
+            if (pid.isEmpty()) return err("BAD_ID");
+            final PluginManager mgr = PluginManager.get(act);
+            PluginPackage p = mgr.find(pid);
+            if (p == null) return err("NOT_FOUND");
+            if (p.builtin) return err("BUILTIN");
+            final boolean self = m != null && pid.equals(m.id);
+            boolean ok = mgr.uninstall(pid, true);
+            clearHostCache();
+            JSONObject o = new JSONObject();
+            o.put("ok", ok);
+            o.put("self", self);
+            if (!ok) o.put("code", "FAILED");
+            String out = o.toString();
+            if (ok && self) {
+                act.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            if (act instanceof PluginHostActivity) {
+                                ((PluginHostActivity) act).fallbackToNativeCenter();
+                            } else {
+                                PluginHostActivity.openNative(act, "PluginCenterActivity");
+                                act.finish();
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+            }
+            return out;
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 打开某个插件的设置页（原生 PluginSettingsActivity，不在接管名单内）。 */
+    @JavascriptInterface
+    public String hostPluginSettings(String id) {
+        if (!allowed("plugins.manage")) return err("PERM_DENIED");
+        try {
+            String pid = id == null ? "" : id.trim();
+            if (pid.isEmpty()) return err("BAD_ID");
+            final PluginPackage p = PluginManager.get(act).find(pid);
+            if (p == null) return err("NOT_FOUND");
+            act.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        act.startActivity(PluginSettingsActivity.intent(act, p.id));
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 打开系统文件选择器导入插件 zip，并等待安装结果（阻塞桥线程，最长 600s）。 */
+    @JavascriptInterface
+    public String hostPluginImport() {
+        if (!allowed("plugins.manage")) return err("PERM_DENIED");
+        try {
+            pluginImportResult = null;
+            final CountDownLatch latch = new CountDownLatch(1);
+            pluginImportLatch = latch;
+            act.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        i.setType("*/*");
+                        act.startActivityForResult(i, REQ_PLUGIN_IMPORT);
+                    } catch (Throwable t) {
+                        pluginImportResult = err("PICK_FAILED");
+                        latch.countDown();
+                    }
+                }
+            });
+            boolean done = latch.await(600, TimeUnit.SECONDS);
+            if (!done) return err("TIMEOUT");
+            String res = pluginImportResult;
+            return res == null ? err("CANCELLED") : res;
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 原生页导入插件 zip：直接按已授权的 content Uri 安装（无需 onActivityResult 转发；请在子线程调用）。 */
+    @JavascriptInterface
+    public String importPluginUri(String uriString) {
+        if (!allowed("plugins.manage")) return err("PERM_DENIED");
+        try {
+            if (uriString == null || uriString.trim().isEmpty()) return err("NO_URI");
+            final Uri uri = Uri.parse(uriString.trim());
+            final Context app = act.getApplicationContext();
+            PluginInstaller.Result r = PluginManager.get(app).install(app, uri, false);
+            JSONObject o = new JSONObject();
+            o.put("ok", r.ok);
+            o.put("message", r.message == null ? "" : r.message);
+            if (r.pkg != null) {
+                o.put("id", ns(r.pkg.id));
+                o.put("name", ns(r.pkg.name));
+                o.put("version", ns(r.pkg.version));
+            }
+            return o.toString();
+        } catch (Throwable t) {
+            return err("INSTALL_FAILED");
+        }
+    }
+
+    /** 切换主题包（准备背景图 → 选择 → 节庆覆盖 → 立刻把新令牌推给当前插件页）。 */
+    @JavascriptInterface
+    public String hostThemeSelect(String pluginId, String file) {
+        if (!allowed("plugins.manage")) return err("PERM_DENIED");
+        try {
+            String pid = pluginId == null ? "" : pluginId.trim();
+            String f = file == null ? "" : file.trim();
+            PluginThemes.Theme th = null;
+            List<PluginThemes.Theme> tl = PluginThemes.listThemes(act);
+            for (int i = 0; i < tl.size(); i++) {
+                PluginThemes.Theme t = tl.get(i);
+                if (t != null && pid.equals(t.pluginId) && f.equals(t.file)) {
+                    th = t;
+                    break;
+                }
+            }
+            if (th == null) return err("NOT_FOUND");
+            try {
+                PluginThemes.prepareBackground(act.getApplicationContext(), th);
+            } catch (Throwable ignored) {
+            }
+            final PluginThemes.Theme sel = th;
+            Boolean ok = onUiSync(new Callable<Boolean>() {
+                @Override
+                public Boolean call() throws Throwable {
+                    PluginThemes.select(act, sel);
+                    PluginThemes.applyFestival(act, sel);
+                    if (act instanceof PluginHostActivity) {
+                        ((PluginHostActivity) act).pushThemeNow();
+                    }
+                    return Boolean.TRUE;
+                }
+            }, Boolean.FALSE);
+            if (ok == null || !ok) return err("FAILED");
+            clearHostCache();
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("name", ns(th.name));
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 取消当前主题包（回到默认 / 节庆主题），并把新令牌推给当前插件页。 */
+    @JavascriptInterface
+    public String hostThemeClear() {
+        if (!allowed("plugins.manage")) return err("PERM_DENIED");
+        try {
+            Boolean ok = onUiSync(new Callable<Boolean>() {
+                @Override
+                public Boolean call() throws Throwable {
+                    PluginThemes.select(act, null);
+                    PluginThemes.applyFestival(act, null);
+                    if (act instanceof PluginHostActivity) {
+                        ((PluginHostActivity) act).pushThemeNow();
+                    }
+                    return Boolean.TRUE;
+                }
+            }, Boolean.FALSE);
+            if (ok == null || !ok) return err("FAILED");
+            clearHostCache();
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    // ---- 存储中心
+
+    private static JSONObject storageItemJson(com.mineways.storage.StorageCenter.Item it) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("label", ns(it.label));
+            o.put("rawName", ns(it.rawName));
+            o.put("bytes", it.bytes);
+            o.put("bytesText", com.mineways.storage.StorageCenter.format(it.bytes));
+            o.put("files", it.files);
+            o.put("cache", it.cache);
+        } catch (Throwable ignored) {
+        }
+        return o;
+    }
+
+    private static JSONObject storageReportJson(com.mineways.storage.StorageCenter.Report sr) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("cacheBytes", sr.cacheBytes);
+            o.put("dataBytes", sr.dataBytes);
+            o.put("freeBytes", sr.freeBytes);
+            o.put("totalBytes", sr.totalBytes);
+            o.put("cacheText", com.mineways.storage.StorageCenter.format(sr.cacheBytes));
+            o.put("dataText", com.mineways.storage.StorageCenter.format(sr.dataBytes));
+            o.put("freeText", com.mineways.storage.StorageCenter.format(sr.freeBytes));
+            o.put("totalText", com.mineways.storage.StorageCenter.format(sr.totalBytes));
+            JSONArray ca = new JSONArray();
+            if (sr.cache != null) {
+                for (int i = 0; i < sr.cache.size(); i++) {
+                    ca.put(storageItemJson(sr.cache.get(i)));
+                }
+            }
+            JSONArray da = new JSONArray();
+            if (sr.data != null) {
+                for (int i = 0; i < sr.data.size(); i++) {
+                    da.put(storageItemJson(sr.data.get(i)));
+                }
+            }
+            o.put("cache", ca);
+            o.put("data", da);
+            o.put("scannedAt", sr.scannedAt);
+        } catch (Throwable ignored) {
+        }
+        return o;
+    }
+
+    /**
+     * 存储中心：首次 / 过期 / 清理后返回 scanning=true 并在后台扫描，页面轮询到 ready=true。
+     * 结果缓存 15 秒，避免每次轮询都重扫磁盘。
+     */
+    @JavascriptInterface
+    public String hostStorage() {
+        if (!allowed("storage.read")) return err("PERM_DENIED");
+        try {
+            JSONObject r = new JSONObject();
+            r.put("ok", true);
+            boolean enabled = false;
+            try { enabled = com.mineways.storage.StorageFlags.on(); } catch (Throwable ignored) {}
+            r.put("enabled", enabled);
+            if (!enabled) return r.toString();
+            long now = System.currentTimeMillis();
+            boolean scanning = storageScanning;
+            JSONObject rep = storageReport;
+            if (!scanning && !storageClearing && (rep == null || now - storageReportAt > 15000L)) {
+                storageScanning = true;
+                scanning = true;
+                final Context app = act.getApplicationContext();
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            com.mineways.storage.StorageCenter.Report sr =
+                                    com.mineways.storage.StorageCenter.scan(app);
+                            storageReport = storageReportJson(sr);
+                            storageReportAt = System.currentTimeMillis();
+                        } catch (Throwable t) {
+                            storageReport = null;
+                        } finally {
+                            storageScanning = false;
+                        }
+                    }
+                }, "aff-storage-scan").start();
+            }
+            r.put("clearing", storageClearing);
+            r.put("scanning", scanning || storageClearing);
+            if (rep != null && !storageClearing) {
+                r.put("ready", true);
+                java.util.Iterator<String> it = rep.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    r.put(k, rep.opt(k));
+                }
+            } else {
+                r.put("ready", false);
+            }
+            return r.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 强制重新扫描存储占用（清掉 15 秒缓存后立即返回 scanning=true，页面继续轮询 hostStorage）。 */
+    @JavascriptInterface
+    public String hostStorageRescan() {
+        if (!allowed("storage.read")) return err("PERM_DENIED");
+        try {
+            storageReport = null;
+            storageReportAt = 0L;
+            return hostStorage();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
+    }
+
+    /** 清理缓存（后台线程；完成后清掉扫描缓存，页面下次 hostStorage() 会自动重扫）。 */
+    @JavascriptInterface
+    public String hostStorageClear() {
+        if (!allowed("storage.write")) return err("PERM_DENIED");
+        try {
+            JSONObject o = new JSONObject();
+            if (storageClearing) {
+                o.put("ok", true);
+                o.put("busy", true);
+                return o.toString();
+            }
+            storageClearing = true;
+            final Context app = act.getApplicationContext();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    long freed = 0;
+                    try {
+                        freed = com.mineways.storage.StorageCenter.clearCache(app);
+                    } catch (Throwable ignored) {
+                    }
+                    storageReport = null;
+                    storageReportAt = 0L;
+                    storageClearing = false;
+                    final long f = freed;
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                toast(f > 0 ? "已释放 " + com.mineways.storage.StorageCenter.format(f)
+                                        : "没有可清理的缓存");
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
+                }
+            }, "aff-storage-clear").start();
+            o.put("ok", true);
+            o.put("queued", true);
+            return o.toString();
+        } catch (Throwable t) {
+            return err("ERROR");
+        }
     }
 
     // ---------------------------------------------------------------- 云控（仅自己前缀）

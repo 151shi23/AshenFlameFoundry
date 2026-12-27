@@ -150,6 +150,9 @@ public class PrismActivity extends AppCompatActivity {
         } catch (Throwable ignored) {
         }
         setContentView(buildSkeleton());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "棱镜玩机", "按设备能力管理系统工具与授权状态");
         // 搜索框固定在顶部，不主动抢焦点，避免一进页面就弹出键盘挡住列表。
         getWindow().setSoftInputMode(
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);

@@ -31,6 +31,10 @@ public final class PoseSolver {
         public final java.util.Set<String> fallback = new java.util.HashSet<String>();
         /** 这一帧远端与近端关节都不可见、只能用上一帧姿态顶着的骨。 */
         public final java.util.Set<String> missing = new java.util.HashSet<String>();
+        /** 被遮挡时用对侧肢体镜像补全出来的骨（不是实测，质量报告里单独标出）。 */
+        public final java.util.Set<String> inferred = new java.util.HashSet<String>();
+        /** 髋中点归一化坐标（x 左右 / y 上下 / z 前后，单位=躯干长度）：根位移用。 */
+        public double hipXNorm = Double.NaN, hipZNorm = Double.NaN;
     }
 
     /** 高置信可见度门限：直接信这颗关节的坐标。 */
@@ -292,6 +296,8 @@ public final class PoseSolver {
         fr.tMs = p.tMs;
         fr.torsoPx = torsoPx;
         fr.hipYNorm = hipMid.y;
+        fr.hipXNorm = hipMid.x;
+        fr.hipZNorm = hipMid.z;
         fr.side = side;
         fr.up = up;
         fr.fwd = fwd;
@@ -369,7 +375,78 @@ public final class PoseSolver {
                 side, up, fwd, 0.985, 100.0, 35.0, p.tMs, false, torsoPx);
         solveLimb(fr, P, ok, strong, "legR", Pose33.R_HIP, Pose33.R_ANKLE, Pose33.R_KNEE,
                 side, up, fwd, 0.985, 100.0, 35.0, p.tMs, false, torsoPx);
+
+        // 5b) 遮挡补全：一侧手臂/腿整段不可见时，用对侧肢体的镜像姿态顶上（标 inferred），
+        //     比一直冻结上一帧更接近真实动作（走路摆臂、侧身遮挡时尤其明显）。
+        completeOccluded(fr, "leftArm", "rightArm");
+        completeOccluded(fr, "rightArm", "leftArm");
+        completeOccluded(fr, "leftLeg", "rightLeg");
+        completeOccluded(fr, "rightLeg", "leftLeg");
+
+        // 6) 脚 / 脚趾（可选骨架）：脚跟→脚尖定脚底朝向，脚趾俯仰单独一骨。
+        solveFeet(fr, P, ok, side, up, fwd, torsoPx);
         return fr;
+    }
+
+    /** 对侧镜像补全：只在目标骨本帧完全缺失、且对侧有实测（非 missing）时才做。 */
+    private void completeOccluded(Frame fr, String target, String other) {
+        if (!fr.missing.contains(target)) return;
+        if (fr.missing.contains(other)) return;
+        double[] oe = fr.rotDeg.get(other);
+        if (oe == null) return;
+        // 左右镜像：绕躯干竖轴翻面 → x 不变、y/z 取反
+        double[] me = {oe[0], -oe[1], -oe[2]};
+        fr.rotDeg.put(target, me);
+        fr.missing.remove(target);
+        fr.inferred.add(target);
+        lastE.put(target, me.clone());
+    }
+
+    /** 脚底朝向 + 脚趾俯仰：kind=footL/footR/toeL/toeR 的骨才解。 */
+    private void solveFeet(Frame fr, double[][] P, boolean[] ok, Vec3 side, Vec3 up, Vec3 fwd,
+                           double torsoPx) {
+        for (int s = 0; s < 2; s++) {
+            boolean left = s == 0;
+            RigConfig.Bone foot = rig.byKind(left ? "footL" : "footR");
+            RigConfig.Bone toe = rig.byKind(left ? "toeL" : "toeR");
+            if (foot == null && toe == null) continue;
+            int ankle = left ? Pose33.L_ANKLE : Pose33.R_ANKLE;
+            int heel = left ? 29 : 30;
+            int tip = left ? 31 : 32;
+            if (!(ok[ankle] && ok[heel] && ok[tip])) continue;
+            Vec3 a = pt(P, ankle), h = pt(P, heel), t = pt(P, tip);
+            Vec3 heelToe = Vec3.sub(t, h);
+            Vec3 ankleToe = Vec3.sub(t, a);
+            if (heelToe.len() < MIN_SEG || ankleToe.len() < MIN_SEG) continue;
+            Vec3 tgt = Vec3.norm(Vec3.scale(comp(heelToe, side, up, fwd), 1.0 / torsoPx));
+            double[] e = fitDirection(new Vec3(0, 0, 1), tgt,
+                    new double[]{-Math.asin(clamp(tgt.y, -1, 1)), 0, -Math.asin(clamp(tgt.x, -1, 1))},
+                    new boolean[]{true, false, true}, lastE.get(left ? "leftFoot" : "rightFoot"));
+            if (foot != null && foot.animated) {
+                fr.rotDeg.put(foot.name, e);
+                lastE.put(foot.name, e.clone());
+            }
+            if (toe != null && toe.animated) {
+                Vec3 t2 = Vec3.norm(Vec3.scale(comp(ankleToe, side, up, fwd), 1.0 / torsoPx));
+                double[] fm = EulerBedrock.toMatrix(e[0], e[1], e[2]);
+                Vec3 rel = new Vec3(
+                        fm[0] * t2.x + fm[3] * t2.y + fm[6] * t2.z,
+                        fm[1] * t2.x + fm[4] * t2.y + fm[7] * t2.z,
+                        fm[2] * t2.x + fm[5] * t2.y + fm[8] * t2.z);
+                if (rel.len() >= MIN_SEG) {
+                    rel = Vec3.norm(rel);
+                    double[] te = fitDirection(new Vec3(0, 0, 1), rel,
+                            new double[]{-Math.asin(clamp(rel.y, -1, 1)), 0, -Math.asin(clamp(rel.x, -1, 1))},
+                            new boolean[]{true, false, true}, lastE.get(toe.name));
+                    // 脚趾只允许俯仰 ±60°，侧摆锁 0
+                    te[0] = clamp(te[0], -60, 60);
+                    te[1] = 0;
+                    te[2] = clamp(te[2], -25, 25);
+                    fr.rotDeg.put(toe.name, te);
+                    lastE.put(toe.name, te.clone());
+                }
+            }
+        }
     }
 
     /**

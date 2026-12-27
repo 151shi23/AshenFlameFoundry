@@ -80,6 +80,9 @@ public class RealWorldActivity extends Activity {
         TEXT = com.mineways.ui.MwViews.text(this);
         DIM = com.mineways.ui.MwViews.text2(this);
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.FORM,
+                "真实世界生成", "设置范围与数据源，在本机生成 Minecraft 世界");
     }
 
     // ------------------------------------------------------------------ 界面
@@ -89,13 +92,9 @@ public class RealWorldActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
 
-        TextView title = new TextView(this);
-        title.setText("真实世界生成");
-        title.setTextSize(20);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(TEXT);
-        title.setPadding(dp(20), dp(18), dp(20), dp(2));
-        root.addView(title);
+        root.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.FORM,
+                "真实世界生成", "设置范围与数据源，在本机生成 Minecraft 世界"));
 
         // ---- 参数区（可滚动，卡片式，留足间距）----
         ScrollView scroll = new ScrollView(this);

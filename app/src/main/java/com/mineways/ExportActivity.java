@@ -244,6 +244,9 @@ public class ExportActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.FORM,
+                "存档导出", "选择世界、转换格式并导出模型");
 
         // 防泄密水印：纯装饰叠加层，不改布局、不拦触摸，异常全吞（见 WatermarkView）
         WatermarkView.attach(this);
@@ -382,6 +385,7 @@ public class ExportActivity extends AppCompatActivity {
 
     /** 选项面板里显示"当前资源包"的那一行。 */
     private TextView matPackLabel;
+    private LinearLayout bodyRef;
 
     private final ActivityResultLauncher<String[]> pickMatPackLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
@@ -2555,123 +2559,46 @@ public class ExportActivity extends AppCompatActivity {
         }
     }
 
-    private TextView optTitle(String text) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setPadding(0, (int) (16 * getResources().getDisplayMetrics().density), 0, 4);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
-        return tv;
-    }
+    // ======================== 导出选项弹窗（重构版） ========================
+    // 设计原则：
+    // 1. 参数声明式描述，逐项与旧面板一一对应，不丢任何参数与功能；
+    // 2. 所有改动即时写入 SharedPreferences（开关、单选、数字、文本一致），无「保存才写回」的暗状态；
+    // 3. 全选/全不选/恢复默认原地刷新当前面板内容，不 dismiss 重开、不丢输入、不闪弹窗；
+    // 4. matPackLabel 仍为实例字段，供 pickMatPack 回调直接更新。
 
-    private android.widget.CheckBox optSwitch(final String key, String label, boolean def) {
-        final android.content.SharedPreferences sp = exportOpts();
-        android.widget.CheckBox cb = new android.widget.CheckBox(this);
-        cb.setText(label);
-        cb.setChecked(sp.getBoolean(key, def));
-        cb.setOnCheckedChangeListener((v, checked) -> {
-            sp.edit().putBoolean(key, checked).apply();
-            // 「面数简化」在导出页还有一个同名开关：两边保持同步，避免各说各话、看着"点了没用"
-            if ("decimate".equals(key)) {
-                MaterialSwitch sw = findViewById(R.id.sw_decimate);
-                if (sw != null) sw.setChecked(checked);
-            }
-        });
-        return cb;
-    }
-
-    /** 单选组里"不选（用默认）"的存储值（与 {@link ExportOptionSelector} 共用常量）。 */
     private static final int OPT_NONE = ExportOptionSelector.NONE;
+    private static final String[] OPT_RADIO_KEYS = {"mat", "rotate", "scale", "units", "physmat", "dim"};
+    private static final int[] OPT_RADIO_DEFAULTS = {4, 0, 2, 0, 1, 0};
+    private static final Object[][] OPT_BOOL_KEYS = {
+            {"p3d", true}, {"texrgb", true}, {"texa", true}, {"texrgba", true}, {"matpack_on", false},
+            {"zup", false}, {"center", false},
+            {"decimate", false}, {"borderfaces", true}, {"leaves", false}, {"septypes", true},
+            {"split", true}, {"groups", true}, {"indiv", false}, {"custommtl", true}, {"fam", true},
+            {"fatten", false}, {"doubled", false}, {"mergeflat", false},
+            {"hollow", false}, {"superhollow", false}, {"sealentrances", false}, {"sealtunnels", false},
+            {"fillbubbles", false}, {"meltsnow", false}, {"connectparts", false},
+            {"connectcorners", false}, {"connectalledges", false}, {"deletefloaters", false},
+            {"compositeoverlay", false},
+            {"dbggroups", false}, {"dbgwelds", false}, {"showparts", false}, {"showwelds", false},
+            {"exportall", true}, {"mdl", false}, {"biome", false}, {"cremodel", true}, {"zip", true},
+            {"modconvert", false},
+    };
 
-    /**
-     * 生成一组互斥单选按钮并接好"读/存"，同时支持**随时不选**。
-     * <p>
-     * 交互约定（三种状态都能随时切）：
-     * <ul>
-     *   <li><b>多选</b>：开关（CheckBox）随便勾，互不影响；</li>
-     *   <li><b>单选</b>：单选组内互斥，点谁是谁；</li>
-     *   <li><b>不选</b>：每组第一项固定为「不选（用默认）」；<b>再点一次已选中的那一项也会回到「不选」</b>。
-     *       "不选"以 {@link #OPT_NONE} 存盘，导出时按该键默认值发送，行为与"从未设置"一致。</li>
-     * </ul>
-     * 另外两个实现要点：程序化创建的 {@code RadioButton} **必须显式 setId()**（RadioGroup 靠 id 记住
-     * 当前选中项，否则无法互斥、点已选项还会取消不掉）；初始选中必须在 {@code addView} **之后**设置。
-     *
-     * @param key      存储键（putInt）
-     * @param values   每个选项对应的存储值，**第一项应为 {@link #OPT_NONE}**（可与下标不同，如 0/90/180/270）
-     * @param labels   选项文案，与 values 一一对应
-     * @param defValue 缺省值（"不选"时回退到它）
-     */
-    private android.widget.RadioGroup optRadioGroup(final String key, final int[] values, String[] labels,
-                                                    int defValue, boolean horizontal,
-                                                    final android.content.SharedPreferences sp) {
-        android.widget.RadioGroup group = new android.widget.RadioGroup(this);
-        group.setOrientation(horizontal
-                ? android.widget.RadioGroup.HORIZONTAL : android.widget.RadioGroup.VERTICAL);
-        int stored = sp.getInt(key, defValue);
-        // 预选/取值规则全部走 ExportOptionSelector（与单元测试共用同一份实现）
-        int checkedIndex = ExportOptionSelector.indexForStored(values, stored, defValue);
-        final int noneIndex = ExportOptionSelector.noneIndex(values);
-        for (int i = 0; i < labels.length && i < values.length; i++) {
-            final android.widget.RadioButton rb = new android.widget.RadioButton(this);
-            rb.setId(android.view.View.generateViewId());   // ★ 唯一 id：RadioGroup 靠它互斥
-            rb.setText(labels[i]);
-            // "再点一次已选中项 = 取消（回到不选）"：用按下瞬间的状态判断，避免刚选中就被撤掉
-            final boolean[] wasChecked = new boolean[1];
-            rb.setOnTouchListener((v, ev) -> {
-                if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-                    wasChecked[0] = rb.isChecked();
-                }
-                return false;
-            });
-            rb.setOnClickListener(v -> {
-                if (!wasChecked[0] || noneIndex < 0) return;
-                android.view.View none = group.getChildAt(noneIndex);
-                if (none instanceof android.widget.RadioButton) {
-                    ((android.widget.RadioButton) none).setChecked(true);   // → 存 OPT_NONE
-                }
-            });
-            group.addView(rb);
-        }
-        if (checkedIndex >= 0 && checkedIndex < group.getChildCount()) {
-            ((android.widget.RadioButton) group.getChildAt(checkedIndex)).setChecked(true);
-        }
-        group.setOnCheckedChangeListener((g, checkedId) -> {
-            int idx = g.indexOfChild(g.findViewById(checkedId));
-            int value = ExportOptionSelector.valueAt(values, idx);
-            if (idx >= 0 && idx < values.length) {
-                sp.edit().putInt(key, value).apply();
-            }
-        });
-        return group;
-    }
-
-    /** 单选键取值：为负（不选）时用默认值，等价于"从未设置"。 */
     private static int radioOrDefault(android.content.SharedPreferences sp, String key, int def) {
         return ExportOptionSelector.valueOrDefault(sp.getInt(key, def), def);
     }
 
-    /** 单选键 → 默认值（供「不选」回退与全选使用）。 */
-    private static final String[] OPT_RADIO_KEYS = {"mat", "rotate", "scale", "units", "physmat", "dim"};
-    private static final int[] OPT_RADIO_DEFAULTS = {4, 0, 2, 0, 1, 0};
+    private static float clampOptionValue(String key, float v) {
+        if (Float.isNaN(v)) return 1f;
+        if ("modelheight".equals(key))  return Math.max(0.5f, Math.min(1000f, v));
+        if ("blocksize".equals(key))    return Math.max(0.1f, Math.min(10000f, v));
+        if ("cost".equals(key))         return Math.max(1f, Math.min(1000000f, v));
+        if ("hollowthick".equals(key))  return Math.max(0.1f, Math.min(1000f, v));
+        if ("floatercount".equals(key)) return Math.max(0f, Math.min(1000000f, v));
+        return v;
+    }
 
-    /** 开关键 → 默认值（true 的键在「全选」时打开、"全不选"时关闭）。 */
-    private static final Object[][] OPT_BOOL_KEYS = {
-            {"texrgb", true}, {"texa", true}, {"texrgba", true}, {"zup", false}, {"center", false},
-            {"decimate", false}, {"borderfaces", true}, {"leaves", false}, {"septypes", true},
-            {"p3d", true},
-            {"split", true}, {"groups", true}, {"indiv", false}, {"custommtl", true}, {"fam", true},
-            {"fatten", false}, {"doubled", false}, {"mergeflat", false}, {"hollow", false},
-            {"superhollow", false}, {"sealentrances", false}, {"sealtunnels", false},
-            {"fillbubbles", false}, {"meltsnow", false}, {"connectparts", false},
-            {"connectcorners", false}, {"connectalledges", false}, {"deletefloaters", false},
-            {"compositeoverlay", false}, {"dbggroups", false}, {"dbgwelds", false},
-            {"showparts", false}, {"showwelds", false}, {"exportall", true}, {"mdl", false},
-            {"biome", false}, {"cremodel", true}, {"zip", true}, {"modconvert", false},
-    };
-
-    /**
-     * 选项预设：0=全不选（开关全关、单选全不选）、1=全选（开关全开、单选取默认）、2=恢复默认。
-     * 数字行不参与"全不选/全选"（它们是数值不是选择项），"恢复默认"会一并复位。
-     */
+    /** 选项预设：0=全不选、1=全选、2=恢复默认（清空偏好回到出厂默认）。 */
     private void applyOptionPreset(android.content.SharedPreferences sp, int mode) {
         android.content.SharedPreferences.Editor ed = sp.edit();
         if (mode == 2) {
@@ -2688,271 +2615,438 @@ public class ExportActivity extends AppCompatActivity {
         ed.apply();
     }
 
-    /** 预设改完后重开面板，让界面立刻反映新状态。 */
-    private void reopenOptionsPanel(final androidx.appcompat.app.AlertDialog[] box) {
-        try {
-            if (box[0] != null) box[0].dismiss();
-        } catch (Throwable ignored) {
+    private static final int OPT_KIND_SW = 0, OPT_KIND_RADIO = 1, OPT_KIND_NUM = 2, OPT_KIND_TEXT = 3, OPT_KIND_ACT = 4;
+
+    private static final class OptSpec {
+        int kind;
+        String key, label, defStr, actTag;
+        boolean defBool;
+        float defFloat;
+        int[] values;
+        String[] labels;
+        int defInt;
+
+        static OptSpec sw(String k, String l, boolean d) {
+            OptSpec o = new OptSpec(); o.kind = OPT_KIND_SW; o.key = k; o.label = l; o.defBool = d; return o;
         }
-        showExportOptionsDialog();
+        static OptSpec radio(String k, int[] v, String[] l, int d) {
+            OptSpec o = new OptSpec(); o.kind = OPT_KIND_RADIO; o.key = k; o.values = v; o.labels = l; o.defInt = d; return o;
+        }
+        static OptSpec num(String k, String l, float d) {
+            OptSpec o = new OptSpec(); o.kind = OPT_KIND_NUM; o.key = k; o.label = l; o.defFloat = d; return o;
+        }
+        static OptSpec text(String k, String l, String d) {
+            OptSpec o = new OptSpec(); o.kind = OPT_KIND_TEXT; o.key = k; o.label = l; o.defStr = d; return o;
+        }
+        static OptSpec act(String tag, String l) {
+            OptSpec o = new OptSpec(); o.kind = OPT_KIND_ACT; o.actTag = tag; o.label = l; return o;
+        }
     }
 
-    /** 数字选项行：收起时统一在「保存」里写回 SharedPreferences。 */
-    private final java.util.List<EditText> optNumberFields = new java.util.ArrayList<>();
-    private final java.util.List<String> optNumberKeys = new java.util.ArrayList<>();
-
-    private android.widget.LinearLayout optNumberRow(final String key, String label, float def) {
-        final android.content.SharedPreferences sp = exportOpts();
-        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        TextView lb = new TextView(this);
-        lb.setText(label);
-        row.addView(lb);
-        EditText et = new EditText(this);
-        et.setText(optNumberText(sp.getFloat(key, def)));
-        et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
-                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        et.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
-                0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(et);
-        optNumberFields.add(et);
-        optNumberKeys.add(key);
-        return row;
+    private static final class OptTabSpec {
+        final String title;
+        final java.util.List<OptSpec> items = new java.util.ArrayList<>();
+        OptTabSpec(String t) { title = t; }
+        OptTabSpec add(OptSpec o) { items.add(o); return this; }
     }
 
-    private static String optNumberText(float f) {
+    /** 全部分组与参数声明：零重复、全量覆盖（含 40 布尔 / 6 单选 / 5 数字 / 目录名 / 材质包 / 模组按钮）。 */
+    private java.util.List<OptTabSpec> buildExportTabs() {
+        java.util.List<OptTabSpec> t = new java.util.ArrayList<>();
+        t.add(new OptTabSpec("常用")
+                .add(OptSpec.radio("dim", new int[]{OPT_NONE, 0, 1, 2},
+                        new String[]{"不选（用默认：主世界）", "主世界（Overworld）", "下界（Nether）", "末地（The End）"}, 0))
+                .add(OptSpec.radio("rotate", new int[]{OPT_NONE, 0, 90, 180, 270},
+                        new String[]{"不选（用默认 0°）", "0°", "90°", "180°", "270°"}, 0))
+                .add(OptSpec.sw("decimate", "简化网格（合并共面，面数大幅减少）", false))
+                .add(OptSpec.sw("zip", "导出后打包 ZIP 到「下载/MinewaysMobile」", true))
+                .add(OptSpec.sw("zup", "将 Z 设为向上方向（而不是 Y）", false))
+                .add(OptSpec.sw("center", "围绕原点居中模型", false)));
+
+        t.add(new OptTabSpec("材质")
+                .add(OptSpec.radio("mat", new int[]{OPT_NONE, 0, 1, 2, 3, 4},
+                        new String[]{"不选（用默认：整幅大图 3 张马赛克）", "不导出材质", "实体材质颜色",
+                                "带颜色噪点纹理（大图）", "整幅大图（3 张马赛克）", "单独纹理（每个方块一张 PNG）"}, 4))
+                .add(OptSpec.sw("p3d", "适配 Prisma3D（防过曝材质参数）", true))
+                .add(OptSpec.sw("texrgb", "纹理输出 RGB", true))
+                .add(OptSpec.sw("texa", "纹理输出 Alpha", true))
+                .add(OptSpec.sw("texrgba", "纹理输出 RGBA", true))
+                .add(OptSpec.text("tiledir", "单独纹理目录名", "tex"))
+                .add(OptSpec.sw("matpack_on", "使用自定义材质包（同名贴图覆盖）", false))
+                .add(OptSpec.act("matpack", "材质包文件")));
+
+        t.add(new OptTabSpec("几何分块")
+                .add(OptSpec.sw("borderfaces", "在边界处创建块面", true))
+                .add(OptSpec.sw("leaves", "实心树叶（少一些多边形）", false))
+                .add(OptSpec.sw("septypes", "导出不同的类型（按方块类型分开）", true))
+                .add(OptSpec.sw("split", "按方块类型分割", true))
+                .add(OptSpec.sw("groups", "创建分组对象", true))
+                .add(OptSpec.sw("indiv", "导出单个块", false))
+                .add(OptSpec.sw("custommtl", "自定义材质", true))
+                .add(OptSpec.sw("fam", "每个系列的材料", true))
+                .add(OptSpec.sw("fatten", "肥大块（相邻同类合并成大块）", false))
+                .add(OptSpec.sw("doubled", "花草/告示牌翻倍（正反各一面）", false))
+                .add(OptSpec.sw("mergeflat", "合并平面块（草径等平顶块）", false)));
+
+        t.add(new OptTabSpec("打印·尺寸")
+                .add(OptSpec.radio("scale", new int[]{OPT_NONE, 0, 1, 2, 3},
+                        new String[]{"不选（用默认：每个区块毫米）", "按高度（厘米）",
+                                "根据材料壁厚最小化尺寸", "每个区块（毫米）", "目标成本"}, 2))
+                .add(OptSpec.num("modelheight", "模型高度（厘米）", 100f))
+                .add(OptSpec.num("blocksize", "每个区块（毫米）", DEFAULT_BLOCK_MM))
+                .add(OptSpec.num("cost", "目标成本", 25f))
+                .add(OptSpec.radio("units", new int[]{OPT_NONE, 0, 1, 2, 3},
+                        new String[]{"不选（用默认：米）", "米", "厘米", "毫米", "英寸"}, 0))
+                .add(OptSpec.radio("physmat", new int[]{OPT_NONE, 0, 1, 13},
+                        new String[]{"不选（用默认：彩色砂岩）", "白色强韧材料", "彩色砂岩（默认）", "自定义材料"}, 1)));
+
+        t.add(new OptTabSpec("打印·结构")
+                .add(OptSpec.sw("hollow", "掏空模型底部（省料）", false))
+                .add(OptSpec.sw("superhollow", "超中空（更激进地掏空）", false))
+                .add(OptSpec.num("hollowthick", "掏空壁厚（毫米）", 2f))
+                .add(OptSpec.sw("sealentrances", "封闭入口", false))
+                .add(OptSpec.sw("sealtunnels", "填充模型基础中孤立的隧道", false))
+                .add(OptSpec.sw("fillbubbles", "填充气泡", false))
+                .add(OptSpec.sw("meltsnow", "融化雪块（使结构坚固）", false))
+                .add(OptSpec.sw("connectparts", "连接共享一条边的零件", false))
+                .add(OptSpec.sw("connectcorners", "连接转角提示", false))
+                .add(OptSpec.sw("connectalledges", "焊接所有共享边（最激进）", false))
+                .add(OptSpec.sw("deletefloaters", "删除浮动对象（树和过小的块）", false))
+                .add(OptSpec.num("floatercount", "浮动对象最小方块数", 16f))
+                .add(OptSpec.sw("compositeoverlay", "创建复合叠加面", false)));
+
+        t.add(new OptTabSpec("导出与调试")
+                .add(OptSpec.sw("exportall", "导出较少、详细的块（小装饰方块）", true))
+                .add(OptSpec.sw("mdl", "导出 MDL（额外生成 .mdl 文件）", false))
+                .add(OptSpec.sw("biome", "在出口区域的中心使用生物群系", false))
+                .add(OptSpec.sw("cremodel", "只创建文件本身（保留 .obj/.mtl）", true))
+                .add(OptSpec.sw("modconvert", "开启模组转换（仅支持绝对坐标 OBJ）", false))
+                .add(OptSpec.act("modjar", "模组文件"))
+                .add(OptSpec.sw("dbggroups", "调试：不同颜色显示浮动部件", false))
+                .add(OptSpec.sw("dbgwelds", "调试：明亮颜色显示焊接块", false))
+                .add(OptSpec.sw("showparts", "调试：用颜色标出零件", false))
+                .add(OptSpec.sw("showwelds", "调试：用颜色标出焊接块", false)));
+        return t;
+    }
+
+    private static String formatOptNumber(float f) {
         if (f == Math.round(f)) return String.valueOf((long) f);
         return String.valueOf(f);
     }
 
-    /**
-     * 数字选项的安全区间（与原生 jni_export.cpp 的 optFloatRange/optIntRange 保持一致）。
-     * <p>
-     * 原因：核心把「模型高度 / 每个区块毫米」换算成统一缩放系数（ObjFileManip.cpp:17712/17737），
-     * 0 会导致后续除法产生 NaN；掏空壁厚有 assert(&gt;0) 且参与除法（:17913/:17914）。
-     * 界面允许手输，所以在这里把越界值夹到安全区间；区间内的正常值（含各默认值）一律不变。
-     */
-    private static float clampOptionValue(String key, float v) {
-        if (Float.isNaN(v)) return 1f;
-        if ("modelheight".equals(key))  return Math.max(0.5f, Math.min(1000f, v));      // 厘米
-        if ("blocksize".equals(key))    return Math.max(0.1f, Math.min(10000f, v));     // 毫米
-        if ("cost".equals(key))         return Math.max(1f, Math.min(1000000f, v));
-        if ("hollowthick".equals(key))  return Math.max(0.1f, Math.min(1000f, v));      // 毫米
-        if ("floatercount".equals(key)) return Math.max(0f, Math.min(1000000f, v));     // 个
-        return v;
+    /** 顶部胶囊分段条 */
+    private void renderExportTabsBar(LinearLayout bar, java.util.List<OptTabSpec> tabs, int[] sel,
+                                     Runnable onSwitch, android.content.SharedPreferences sp, LinearLayout body) {
+        bar.removeAllViews();
+        boolean weui = "weui".equalsIgnoreCase(com.mineways.plugin.PluginUi.styleStr(this, "dialog", "style", ""));
+        int accent = weui ? dlgColorToken("accent", 0xFF07C160) : com.mineways.ui.MwViews.accent(this);
+        int fg = com.mineways.ui.MwViews.isDark(this) ? 0xFFDDDDDD : 0xFF333333;
+        int idleBg = com.mineways.ui.MwViews.isDark(this) ? 0xFF2C2C2C : 0xFFF2F2F2;
+        int padV = (int) (8 * getResources().getDisplayMetrics().density);
+        int padH = (int) (14 * getResources().getDisplayMetrics().density);
+        for (int i = 0; i < tabs.size(); i++) {
+            final int idx = i;
+            boolean on = (i == sel[0]);
+            TextView tv = new TextView(this);
+            tv.setText(tabs.get(i).title);
+            tv.setTextSize(13);
+            tv.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            tv.setGravity(android.view.Gravity.CENTER);
+            tv.setTextColor(on ? android.graphics.Color.WHITE : fg);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(on ? accent : idleBg);
+            g.setCornerRadius(16 * getResources().getDisplayMetrics().density);
+            tv.setBackground(g);
+            tv.setPadding(padH, padV, padH, padV);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = (int) (6 * getResources().getDisplayMetrics().density);
+            bar.addView(tv, lp);
+            tv.setOnClickListener(v -> {
+                sel[0] = idx;
+                renderExportTabsBar(bar, tabs, sel, onSwitch, sp, body);
+                onSwitch.run();
+            });
+        }
     }
 
-    /** 导出选项面板：改动即写入 SharedPreferences，下次导出生效。 */
-    private void showExportOptionsDialog() {
-        final android.content.SharedPreferences sp = exportOpts();
-        ScrollView sv = new ScrollView(this);
-        android.widget.LinearLayout root = new android.widget.LinearLayout(this);
-        root.setOrientation(android.widget.LinearLayout.VERTICAL);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        // 底部多留一段：面板很长，末尾选项不会被系统手势条/屏幕边缘遮住
-        root.setPadding(pad, pad, pad, (int) (32 * getResources().getDisplayMetrics().density));
-        sv.addView(root);
+    private int dlgColorToken(String key, int def) {
+        try {
+            String s = com.mineways.plugin.PluginUi.styleStr(this, "dialog", key, "");
+            return s == null || s.isEmpty() ? def : android.graphics.Color.parseColor(s);
+        } catch (Throwable t) { return def; }
+    }
 
-        // 顶部快捷区：随时「全不选 / 全选 / 恢复默认」。配合每组里的「不选（用默认）」
-        // 以及"再点一次已选中项即取消"，多选 / 单选 / 不选三种状态都能随时切。
-        final androidx.appcompat.app.AlertDialog[] box = new androidx.appcompat.app.AlertDialog[1];
-        android.widget.LinearLayout quick = new android.widget.LinearLayout(this);
-        quick.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        String[] quickLabels = {"全不选", "全选", "恢复默认"};
-        float dp = getResources().getDisplayMetrics().density;
-        for (int qi = 0; qi < quickLabels.length; qi++) {
-            final int mode = qi;
-            com.google.android.material.button.MaterialButton qb =
-                    new com.google.android.material.button.MaterialButton(this);
-            qb.setText(quickLabels[qi]);
-            qb.setTextSize(12);
-            qb.setMinHeight(0);
-            android.widget.LinearLayout.LayoutParams qlp = new android.widget.LinearLayout.LayoutParams(
-                    0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            if (qi < quickLabels.length - 1) qlp.setMarginEnd((int) (6 * dp));
-            qb.setLayoutParams(qlp);
-            qb.setOnClickListener(v -> {
-                applyOptionPreset(sp, mode);
-                reopenOptionsPanel(box);
-            });
-            quick.addView(qb);
+    /** 渲染当前选中分组的内容卡片 */
+    private void renderExportTabBody(LinearLayout body, OptTabSpec tab, android.content.SharedPreferences sp) {
+        body.removeAllViews();
+        boolean weui = "weui".equalsIgnoreCase(com.mineways.plugin.PluginUi.styleStr(this, "dialog", "style", ""));
+        int fg = weui ? (com.mineways.ui.MwViews.isDark(this) ? 0xFFE5E5E5 : 0xFF191919) : com.mineways.ui.MwViews.text(this);
+        int sub = weui ? (com.mineways.ui.MwViews.isDark(this) ? 0xFF9A9A9A : 0xFF808080) : com.mineways.ui.MwViews.text2(this);
+        int accent = dlgColorToken("accent", 0xFF07C160);
+        int padH = (int) (14 * getResources().getDisplayMetrics().density);
+
+        LinearLayout card = com.mineways.ui.MwViews.card(this);
+        card.setPadding(padH, 0, padH, 0);
+        for (int i = 0; i < tab.items.size(); i++) {
+            if (i > 0) {
+                View line = new View(this);
+                line.setBackgroundColor(com.mineways.ui.MwViews.hairline(this));
+                card.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
+            }
+            card.addView(buildExportOptRow(tab.items.get(i), sp, fg, sub, accent, body));
         }
-        root.addView(quick);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = (int) (8 * getResources().getDisplayMetrics().density);
+        body.addView(card, clp);
+    }
 
-        root.addView(optTitle("材质与纹理"));
-        final String[] mats = {"不选（用默认：整幅大图 3 张马赛克）", "不导出材质", "实体材质颜色",
-                "带颜色噪点纹理（大图）", "整幅大图（3 张马赛克）", "单独纹理（每个方块一张 PNG）"};
-        root.addView(optRadioGroup("mat", new int[]{OPT_NONE, 0, 1, 2, 3, 4}, mats, 4, false, sp));
-
-        // 适配 Prisma3D（P3D）：只改导出材质参数、不动几何。参照 Prisma3D 2.0.8 自带的 OBJ 材质模板
-        // （illum 4 / Ka 0 0 0 / Kd 1 1 1 / 无 map_Ka / 无自发光 Ke），专治"模型导入 P3D 后过曝"。
-        root.addView(optSwitch("p3d",
-                "适配 Prisma3D（P3D 2.0 与 3.x）：Ka 0 / 无环境贴图 / 无自发光 / illum 4（防过曝）", true));
-        root.addView(optSwitch("texrgb", "纹理输出 RGB", true));
-        root.addView(optSwitch("texa", "纹理输出 Alpha", true));
-        root.addView(optSwitch("texrgba", "纹理输出 RGBA", true));
-
-        android.widget.LinearLayout rowDir = new android.widget.LinearLayout(this);
-        rowDir.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        TextView lbDir = new TextView(this);
-        lbDir.setText("单独纹理目录名：");
-        rowDir.addView(lbDir);
-        final EditText etTileDir = new EditText(this);
-        etTileDir.setText(sp.getString("tiledir", "tex"));
-        etTileDir.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
-                0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        rowDir.addView(etTileDir);
-        root.addView(rowDir);
-
-        // 自定义材质包：导出后用包里的 block 贴图覆盖 tex/ 同名贴图（OBJ/MTL 不用改）
-        root.addView(optSwitch("matpack_on", "使用自定义材质包：把自己的资源包贴图用到导出的 OBJ 上", false));
-        android.widget.LinearLayout rowPack = new android.widget.LinearLayout(this);
-        rowPack.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        rowPack.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        matPackLabel = new TextView(this);
-        String packName0 = sp.getString("matpack_name", "");
-        matPackLabel.setText(packName0.length() == 0 ? "未选择资源包" : ("当前：" + packName0));
-        matPackLabel.setTextSize(12);
-        matPackLabel.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
-                0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        rowPack.addView(matPackLabel);
-        com.google.android.material.button.MaterialButton btnPickPack =
-                new com.google.android.material.button.MaterialButton(this);
-        btnPickPack.setText("选择资源包(.zip)");
-        btnPickPack.setTextSize(12);
-        btnPickPack.setMinHeight(0);
-        btnPickPack.setOnClickListener(v -> pickMatPack());
-        rowPack.addView(btnPickPack);
-        root.addView(rowPack);
-        TextView packHint = new TextView(this);
-        packHint.setText("同名贴图覆盖，对不上保持原版。");
-        packHint.setTextSize(11);
-        packHint.setTextColor(0xFF8A9099);
-        root.addView(packHint);
-
-        root.addView(optTitle("朝向（3D 打印 / Blender 常用）"));
-        // 注意：这里原来横排（horizontal=true）。横排项数多时总宽会超出屏幕，
-        // 右侧按钮被裁掉、点不到（用户反馈"有几个选项根本选不了，溢出到屏幕外"），
-        // 除极短标签外一律竖排。
-        root.addView(optRadioGroup("rotate", new int[]{OPT_NONE, 0, 90, 180, 270},
-                new String[]{"不选（用默认 0°）", "0°", "90°", "180°", "270°"}, 0, false, sp));
-        root.addView(optSwitch("zup", "将 Z 设为向上方向（而不是 Y）", false));
-        root.addView(optSwitch("center", "围绕原点居中模型", false));
-
-        // 维度：桌面版从地图视图切维度，安卓端此前没有这个开关 → 建筑在下界/末地时
-        // 导出的永远是主世界地形（"地图转 OBJ 货不对版"的头号原因）。
-        root.addView(optTitle("维度（地图在哪一层）"));
-        root.addView(optRadioGroup("dim", new int[]{OPT_NONE, 0, 1, 2},
-                new String[]{"不选（用默认：主世界）", "主世界（Overworld）",
-                        "下界（Nether）", "末地（The End）"}, 0, false, sp));
-
-        root.addView(optTitle("网格与分块"));
-        root.addView(optSwitch("decimate", "简化网格（合并共面，面数大幅减少）", false));
-        root.addView(optSwitch("borderfaces", "在边界处创建块面", true));
-        root.addView(optSwitch("leaves", "实心树叶（少一些多边形）", false));
-        root.addView(optSwitch("septypes", "导出不同的类型（按方块类型分开）", true));
-        root.addView(optSwitch("split", "按方块类型分割", true));
-        root.addView(optSwitch("groups", "创建分组对象", true));
-        root.addView(optSwitch("indiv", "导出单个块", false));
-        root.addView(optSwitch("custommtl", "自定义材质", true));
-        root.addView(optSwitch("fam", "每个系列的材料", true));
-        root.addView(optSwitch("fatten", "肥大块（相邻同类合并成大块，面数更少）", false));
-        root.addView(optSwitch("doubled", "花草/告示牌翻倍（正反各画一面，Unity 等单面渲染器用）", false));
-        root.addView(optSwitch("mergeflat", "合并平面块（草径等平顶块压到下方；桌面默认开，这里默认关以保持既有结果）", false));
-
-        root.addView(optTitle("3D 打印：尺寸"));
-        optNumberFields.clear();
-        optNumberKeys.clear();
-        root.addView(optRadioGroup("scale", new int[]{OPT_NONE, 0, 1, 2, 3},
-                new String[]{"不选（用默认：每个区块毫米）", "按高度（厘米）",
-                        "根据材料壁厚最小化尺寸", "每个区块（毫米）", "目标成本"},
-                2, false, sp));
-        root.addView(optNumberRow("modelheight", "模型高度（厘米）：", 100f));
-        root.addView(optNumberRow("blocksize", "每个区块（毫米）：", DEFAULT_BLOCK_MM));   // 1000=1方块1单位；桌面那个 2 毫米是 3D 打印档
-        root.addView(optNumberRow("cost", "目标成本：", 25f));
-
-        root.addView(optTitle("3D 打印：单位与材料"));
-        root.addView(optRadioGroup("units", new int[]{OPT_NONE, 0, 1, 2, 3},
-                new String[]{"不选（用默认：米）", "米", "厘米", "毫米", "英寸"}, 0, false, sp));
-        root.addView(optRadioGroup("physmat", new int[]{OPT_NONE, 0, 1, 13},
-                new String[]{"不选（用默认：彩色砂岩）", "白色强韧材料", "彩色砂岩（默认）", "自定义材料"},
-                1, false, sp));
-
-        root.addView(optTitle("3D 打印：掏空与结构"));
-        root.addView(optSwitch("hollow", "掏空模型底部（省料）", false));
-        root.addView(optSwitch("superhollow", "超中空（更激进地掏空）", false));
-        root.addView(optNumberRow("hollowthick", "掏空壁厚（毫米）：", 2f));   // 桌面对话框默认 2 毫米（原 1000 是 1 米，明显不合理）
-        root.addView(optSwitch("sealentrances", "封闭入口", false));
-        root.addView(optSwitch("sealtunnels", "填充模型基础中孤立的隧道", false));
-        root.addView(optSwitch("fillbubbles", "填充气泡", false));
-        root.addView(optSwitch("meltsnow", "融化雪块（与掏空/密封配合使结构坚固）", false));
-        root.addView(optSwitch("connectparts", "连接共享一条边的零件", false));
-        root.addView(optSwitch("connectcorners", "连接转角提示", false));
-        root.addView(optSwitch("connectalledges", "焊接所有共享边（最激进）", false));
-        root.addView(optSwitch("deletefloaters", "删除浮动对象（树和过小的块）", false));
-        root.addView(optNumberRow("floatercount", "浮动对象最小方块数：", 16f));
-        root.addView(optSwitch("compositeoverlay", "创建复合叠加面", false));
-
-        root.addView(optTitle("调试"));
-        root.addView(optSwitch("dbggroups", "用不同颜色显示浮动部件", false));
-        root.addView(optSwitch("dbgwelds", "用明亮的颜色显示焊接块", false));
-        root.addView(optSwitch("showparts", "用颜色标出零件（核心调试显示）", false));
-        root.addView(optSwitch("showwelds", "用颜色标出焊接块（核心调试显示）", false));
-
-        root.addView(optTitle("导出范围与附加文件"));
-        root.addView(optSwitch("exportall", "导出较少、详细的块（小装饰方块；桌面这个对话框里是关的）", true));
-        root.addView(optSwitch("mdl", "导出 MDL（额外生成 .mdl 文件）", false));
-        root.addView(optSwitch("biome", "在出口区域的中心使用生物群系", false));
-        root.addView(optSwitch("cremodel", "只创建文件本身（导出后保留 .obj/.mtl；关掉会在导出结束时删除它们）", true));
-
-        root.addView(optTitle("输出"));
-        root.addView(optSwitch("zip", "导出后打包 ZIP 到「下载/MinewaysMobile」", true));
-
-        root.addView(optTitle("模组转换（实验性，默认关）"));
-        root.addView(optSwitch("modconvert", "开启模组转换：选区内的模组方块按上传的模组文件生成几何与贴图（仅支持绝对坐标 OBJ）", false));
-        {
-            int n = modUriCount();
-            com.google.android.material.button.MaterialButton btnMod =
-                    new com.google.android.material.button.MaterialButton(this);
-            btnMod.setText("选择模组文件（jar/资源包，已选 " + n + " 个）");
-            btnMod.setTextSize(12);
-            btnMod.setOnClickListener(v -> {
-                try {
-                    pickModLauncher.launch(new String[]{"*/*"});
-                } catch (Throwable t) {
-                    Toast.makeText(this, "打不开文件选择器：" + t, Toast.LENGTH_SHORT).show();
+    private View buildExportOptRow(final OptSpec item, final android.content.SharedPreferences sp,
+                                   int fg, int sub, int accent, final LinearLayout body) {
+        int dpV = (int) (10 * getResources().getDisplayMetrics().density);
+        if (item.kind == OPT_KIND_SW) {
+            final LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dpV, 0, dpV);
+            TextView tv = new TextView(this);
+            tv.setText(item.label);
+            tv.setTextSize(14);
+            tv.setTextColor(fg);
+            tv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(tv);
+            final android.widget.Switch sw = new android.widget.Switch(this);
+            sw.setChecked(sp.getBoolean(item.key, item.defBool));
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            slp.leftMargin = dpV;
+            row.addView(sw, slp);
+            sw.setOnCheckedChangeListener((v, c) -> {
+                sp.edit().putBoolean(item.key, c).apply();
+                if ("decimate".equals(item.key)) {
+                    MaterialSwitch msw = findViewById(R.id.sw_decimate);
+                    if (msw != null) msw.setChecked(c);
                 }
             });
-            root.addView(btnMod);
-            TextView modHint = new TextView(this);
-            modHint.setTextSize(12);
-            modHint.setTextColor(0xFF9AA0A6);
-            modHint.setText("支持 Forge/Fabric jar；先导出看模组方块清单。");
-            root.addView(modHint);
+            row.setOnClickListener(v -> sw.performClick());
+            return row;
+        }
+        if (item.kind == OPT_KIND_RADIO) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dpV, 0, dpV);
+            TextView tv = new TextView(this);
+            tv.setText(item.label);
+            tv.setTextSize(14);
+            tv.setTextColor(fg);
+            row.addView(tv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            final TextView valTv = new TextView(this);
+            valTv.setTextSize(13);
+            valTv.setTextColor(accent);
+            int stored = sp.getInt(item.key, item.defInt);
+            int curIdx = ExportOptionSelector.indexForStored(item.values, stored, item.defInt);
+            valTv.setText(curIdx >= 0 && curIdx < item.labels.length ? item.labels[curIdx] : item.labels[0]);
+            row.addView(valTv);
+            TextView arrow = new TextView(this);
+            arrow.setText(" ›");
+            arrow.setTextSize(16);
+            arrow.setTextColor(sub);
+            row.addView(arrow);
+
+            row.setClickable(true);
+            row.setOnClickListener(v -> {
+                // WeUI 风格单选列表：直接列出全部选项，选中即写盘
+                String[] labels = item.labels;
+                int checkedNow = ExportOptionSelector.indexForStored(item.values, sp.getInt(item.key, item.defInt), item.defInt);
+                androidx.appcompat.app.AlertDialog pick = new MaterialAlertDialogBuilder(this)
+                        .setTitle(item.label)
+                        .setSingleChoiceItems(labels, Math.max(0, checkedNow), (d, which) -> {
+                            if (which >= 0 && which < item.values.length) {
+                                sp.edit().putInt(item.key, ExportOptionSelector.valueAt(item.values, which)).apply();
+                                valTv.setText(labels[which]);
+                            }
+                            d.dismiss();
+                        })
+                        .setNegativeButton("取消", null)
+                        .create();
+                pick.show();
+                try { com.mineways.ui.MwViews.styleDialog(pick); } catch (Throwable ignored) {}
+            });
+            return row;
+        }
+        if (item.kind == OPT_KIND_NUM || item.kind == OPT_KIND_TEXT) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dpV, 0, dpV);
+            TextView tv = new TextView(this);
+            tv.setText(item.label);
+            tv.setTextSize(14);
+            tv.setTextColor(fg);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            tlp.rightMargin = dpV;
+            row.addView(tv, tlp);
+            final EditText et = new EditText(this);
+            et.setSingleLine(true);
+            et.setTextSize(14);
+            if (item.kind == OPT_KIND_NUM) {
+                et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+                et.setText(formatOptNumber(sp.getFloat(item.key, item.defFloat)));
+            } else {
+                et.setText(sp.getString(item.key, item.defStr));
+            }
+            et.setSelection(et.getText().length());
+            et.addTextChangedListener(new android.text.TextWatcher() {
+                public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+                public void onTextChanged(CharSequence s, int a, int b, int c) {}
+                public void afterTextChanged(android.text.Editable e) {
+                    if (item.kind == OPT_KIND_NUM) {
+                        try {
+                            float v = Float.parseFloat(e.toString().trim());
+                            sp.edit().putFloat(item.key, clampOptionValue(item.key, v)).apply();
+                        } catch (Throwable ignored) {}
+                    } else {
+                        sp.edit().putString(item.key, e.toString()).apply();
+                    }
+                }
+            });
+            row.addView(et, new LinearLayout.LayoutParams((int) (104 * getResources().getDisplayMetrics().density),
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+            return row;
+        }
+        if ("matpack".equals(item.actTag)) {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(0, dpV, 0, dpV);
+            LinearLayout r = new LinearLayout(this);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            matPackLabel = new TextView(this);
+            String pn = sp.getString("matpack_name", "");
+            matPackLabel.setText(pn.length() == 0 ? "未选择资源包" : ("当前：" + pn));
+            matPackLabel.setTextSize(13);
+            matPackLabel.setTextColor(sub);
+            matPackLabel.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            r.addView(matPackLabel);
+            android.widget.Button bp = new android.widget.Button(this);
+            bp.setText("选择资源包");
+            bp.setTextSize(12.5f);
+            bp.setAllCaps(false);
+            bp.setOnClickListener(v -> pickMatPack());
+            r.addView(bp);
+            box.addView(r);
+            TextView hint = new TextView(this);
+            hint.setText("同名贴图覆盖，对不上保持原版");
+            hint.setTextSize(11.5f);
+            hint.setTextColor(sub);
+            box.addView(hint);
+            return box;
+        }
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dpV, 0, dpV);
+        final TextView label = new TextView(this);
+        label.setText("模组文件（已选 " + modUriCount() + " 个）");
+        label.setTextSize(14);
+        label.setTextColor(fg);
+        row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.Button bm = new android.widget.Button(this);
+        bm.setText("选择文件");
+        bm.setTextSize(12.5f);
+        bm.setAllCaps(false);
+        bm.setOnClickListener(v -> {
+            try { pickModLauncher.launch(new String[]{"*/*"}); }
+            catch (Throwable t) { Toast.makeText(this, "打不开文件选择器：" + t, Toast.LENGTH_SHORT).show(); }
+        });
+        row.addView(bm);
+        return row;
+    }
+
+    /** 导出选项（更多配置）弹窗：分段页签 + 紧凑卡片行 + 即时写盘，全参数保留。 */
+    private void showExportOptionsDialog() {
+        fixLegacyBlockSize(exportOpts());
+        normalizeOptionTypes(exportOpts());
+        final android.content.SharedPreferences sp = exportOpts();
+        final java.util.List<OptTabSpec> tabs = buildExportTabs();
+        final int[] sel = {0};
+
+        android.widget.ScrollView tabsScroll = new android.widget.ScrollView(this);
+        tabsScroll.setHorizontalScrollBarEnabled(false);
+        final LinearLayout tabsBar = new LinearLayout(this);
+        tabsBar.setOrientation(LinearLayout.HORIZONTAL);
+        final android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(this);
+        hsv.setHorizontalScrollBarEnabled(false);
+        hsv.addView(tabsBar);
+
+        LinearLayout quick = new LinearLayout(this);
+        quick.setOrientation(LinearLayout.HORIZONTAL);
+        quick.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        String[] ql = {"全不选", "全选", "恢复默认"};
+        for (int i = 0; i < ql.length; i++) {
+            final int mode = i;
+            android.widget.Button b = new android.widget.Button(this);
+            b.setText(ql[i]);
+            b.setTextSize(12);
+            b.setAllCaps(false);
+            b.setMinHeight(0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = (int) (6 * getResources().getDisplayMetrics().density);
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> {
+                applyOptionPreset(sp, mode);
+                renderExportTabBody(bodyRef, tabs.get(sel[0]), sp);
+                Toast.makeText(this, mode == 2 ? "已恢复默认" : (mode == 1 ? "已全选" : "已全不选"), Toast.LENGTH_SHORT).show();
+            });
+            quick.addView(b);
         }
 
-        box[0] = new MaterialAlertDialogBuilder(this)
-                .setTitle("导出选项（改动即保存，下次导出生效）")
-                .setView(sv)
-                .setPositiveButton("保存", (d, w) -> {
-                    String t = etTileDir.getText().toString().trim();
-                    sp.edit().putString("tiledir", t.isEmpty() ? "tex" : t).apply();
-                    for (int i = 0; i < optNumberFields.size(); i++) {
-                        try {
-                            float v = Float.parseFloat(optNumberFields.get(i).getText().toString().trim());
-                            String key = optNumberKeys.get(i);
-                            sp.edit().putFloat(key, clampOptionValue(key, v)).apply();
-                        } catch (Throwable ignored) {
-                        }
-                    }
-                    Toast.makeText(this, "已保存，下次导出生效", Toast.LENGTH_SHORT).show();
-                })
-                .setNeutralButton("恢复默认", (d, w) -> {
-                    applyOptionPreset(sp, 2);
-                    Toast.makeText(this, "已恢复默认，下次导出生效", Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton("取消", null)
-                .show();
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        bodyRef = body;
+        renderExportTabBody(body, tabs.get(sel[0]), sp);
+        renderExportTabsBar(tabsBar, tabs, sel, () -> renderExportTabBody(body, tabs.get(sel[0]), sp), sp, body);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (10 * getResources().getDisplayMetrics().density);
+        root.setPadding(pad, pad / 2, pad, pad);
+        hsv.setPadding(pad, 0, pad, 0);
+        root.addView(hsv);
+        LinearLayout qwrap = new LinearLayout(this);
+        qwrap.setPadding(pad, (int) (6 * getResources().getDisplayMetrics().density), pad, 0);
+        qwrap.addView(quick);
+        root.addView(qwrap);
+        final android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setPadding(pad, 0, pad, 0);
+        sv.addView(body);
+        root.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int) (360 * getResources().getDisplayMetrics().density)));
+
+        androidx.appcompat.app.AlertDialog d = new MaterialAlertDialogBuilder(this)
+                .setTitle("导出选项")
+                .setView(root)
+                .setPositiveButton("完成", null)
+                .setNegativeButton("恢复默认", null)
+                .create();
+        d.setOnShowListener(dlg -> {
+            android.widget.Button ok = d.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE);
+            android.widget.Button neu = d.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE);
+            if (ok != null) ok.setOnClickListener(v -> {
+                d.dismiss();
+                Toast.makeText(this, "已保存，下次导出生效", Toast.LENGTH_SHORT).show();
+            });
+            if (neu != null) neu.setOnClickListener(v -> {
+                applyOptionPreset(sp, 2);
+                renderExportTabBody(body, tabs.get(sel[0]), sp);
+                Toast.makeText(this, "已恢复默认", Toast.LENGTH_SHORT).show();
+            });
+        });
+        d.show();
+        try { com.mineways.ui.MwViews.styleDialog(d); } catch (Throwable ignored) {}
     }
 
     /** 应用版本号（失败返回 ?）。 */

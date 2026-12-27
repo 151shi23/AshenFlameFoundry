@@ -46,6 +46,9 @@ public class InboxActivity extends Activity implements JobCenter.Listener {
             return;
         }
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.LIST,
+                "消息中心", "公告、任务与更新提示");
         refresh();
     }
 

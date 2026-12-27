@@ -46,6 +46,9 @@ public class StorageCenterActivity extends Activity {
             return;
         }
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.LIST,
+                "存储中心", "本机占用与缓存管理");
         rescan();
     }
 

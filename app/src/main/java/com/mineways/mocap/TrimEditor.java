@@ -59,6 +59,24 @@ public final class TrimEditor {
         return s;
     }
 
+    /** 直接对编辑器 Clip 执行保留区间剪辑（旋转/位移/缩放三个通道一起，时长更新）。 */
+    public static Plan trimClip(AnimJson.Clip c, double[][] ranges) {
+        Plan plan = new Plan();
+        if (c == null || ranges == null || ranges.length == 0) return plan;
+        Map<String, List<KeyframeDecimator.Sample>> rb = trim(c.bones, ranges, plan);
+        Map<String, List<KeyframeDecimator.Sample>> rp = trim(c.positions, ranges, plan);
+        Map<String, List<KeyframeDecimator.Sample>> rs = trim(c.scales, ranges, plan);
+        c.bones.clear();
+        c.bones.putAll(rb);
+        c.positions.clear();
+        c.positions.putAll(rp);
+        c.scales.clear();
+        c.scales.putAll(rs);
+        c.length = newLength(ranges);
+        plan.newLen[0] = c.length;
+        return plan;
+    }
+
     /** 对动画关键帧执行保留区间剪辑。返回剪辑后的逐骨键帧。 */
     public static Map<String, List<KeyframeDecimator.Sample>> trim(
             Map<String, List<KeyframeDecimator.Sample>> bones, double[][] ranges, Plan plan) {

@@ -739,7 +739,7 @@ public final class PluginUi {
 
     private static void walk(View v, JSONObject find, JSONObject set, String icon,
                              JSONObject rule, int depth) {
-        if (depth > 60) {
+        if (depth > 60 || v.getTag(com.mineways.R.id.native_page_holder) != null) {
             return;
         }
         if (matches(v, find)) {

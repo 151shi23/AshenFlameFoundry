@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicText
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedCornerStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
@@ -55,10 +56,24 @@ object MwLoginBus {
     /** Java 侧（关于页那一行 / 「需要登录」弹窗）只改这一个值，面板自己跟着动。 */
     @JvmField
     val open = mutableStateOf(false)
+    /**
+     * 当前是否有 Compose 关于页的登录面板在组合树里（>0 表示可以走玻璃面板）。
+     *
+     * <p>插件把「关于」页签整页替换成自己的页面时，原生关于页不在组合里，
+     * 这时置 open=true 没有任何 Composer 观察它 —— 表现就是点了登录没反应。
+     * Java 侧据此回退到 [com.mineways.LoginDialog]（通用逻辑，不挑插件）。
+     */
+    @JvmField
+    val attached = java.util.concurrent.atomic.AtomicInteger(0)
 }
 
 @Composable
 fun MwLoginSheet(host: MwUiHost, spec: MwTokens.Spec, tier: MwTier, bd: Backdrop, tilt: MwTilt?) {
+    // 只要关于页在组合里就登记；提前 return 之前必须已经登记，否则面板关着的时候计数会是 0
+    DisposableEffect(Unit) {
+        MwLoginBus.attached.incrementAndGet()
+        onDispose { MwLoginBus.attached.decrementAndGet() }
+    }
     val dark = MwTokens.syncComposeTheme()
     val ctx = LocalContext.current
     val act = ctx as? Activity

@@ -159,6 +159,9 @@ public class BrandScrubActivity extends Activity {
         TEXT = com.mineways.ui.MwViews.text(this);
         DIM = com.mineways.ui.MwViews.text2(this);
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "剪辑标识清除", "批量清理视频元数据并导出到本机");
         refreshSettings();
         updateCounts();
         android.net.Uri open = com.mineways.open.OpenInbox.take(this);
@@ -173,6 +176,9 @@ public class BrandScrubActivity extends Activity {
         final LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
+        root.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "剪辑标识清除", "清理视频元数据，画面与音频不重新编码。"));
         root.addView(topBar());
 
         final ScrollView scroll = new ScrollView(this);
@@ -193,18 +199,10 @@ public class BrandScrubActivity extends Activity {
     private View topBar() {
         final LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(12), dp(12), dp(14), dp(6));
 
-        // 顶栏原来还有一枚单独的「←」（点了就 finish）：系统返回键在手，它只是白占一格又容易误触，
-        // 已经去掉，顶栏直接从标题开始。
-
-        final TextView title = new TextView(this);
-        title.setText("剪辑标识清除");
-        title.setTextColor(TEXT);
-        title.setTextSize(19f);
-        bar.addView(title, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // 页头已经统一承载标题；这里仅保留添加视频这一项操作。
 
         final TextView add = ghost("＋ 添加");
         add.setOnClickListener(v -> pick());

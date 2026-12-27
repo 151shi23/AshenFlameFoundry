@@ -64,3 +64,7 @@
 -keep class com.ysm.parser.** { *; }
 
 # ---- 资源按名查找：见 res/raw/keep.xml ----
+
+# 原生页插件 SPI：插件 dex 编译时按这些接口与方法签名链接，宿主侧不得混淆改名
+-keep class aff.api.** { *; }
+-keepnames class aff.api.** { *; }

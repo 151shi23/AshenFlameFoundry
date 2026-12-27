@@ -71,6 +71,9 @@ public class ColorCodeActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(build());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "颜色代码", "Java / 基岩版颜色、格式与真彩色代码");
         refreshPreview();
         refreshOut();
     }
@@ -83,12 +86,9 @@ public class ColorCodeActivity extends AppCompatActivity {
         col.setPadding(dp(16), dp(20), dp(16), dp(28));
         sv.addView(col);
 
-        TextView title = new TextView(this);
-        title.setText("颜色代码");
-        title.setTextSize(22);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(TEXT);
-        col.addView(title);
+        col.addView(com.mineways.ui.MwSecondaryPageShell.header(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "颜色代码", "Java / 基岩版颜色、格式与真彩色代码"));
 
         // 预览
         col.addView(section("预览"));

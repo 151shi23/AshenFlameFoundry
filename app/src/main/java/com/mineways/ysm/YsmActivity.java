@@ -61,6 +61,9 @@ public class YsmActivity extends Activity {
         // YSM 解析 JNI 不随 APK 分发：先确保下载到 filesDir，再预加载并反射内核类。
         if (!com.mineways.assets.NativePacks.ready(this, "ysm-engine", "libYSMParserJNI.so")) {
             setContentView(waitView());
+            com.mineways.ui.MwSecondaryPageShell.install(this,
+                    com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                    "YSM 解密", "正在准备本机解析内核");
             com.mineways.assets.NativePacks.ensure(this, "ysm-engine",
                     "libYSMParserJNI.so", "YSM 解析内核", () -> recreate());
             return;
@@ -72,6 +75,9 @@ public class YsmActivity extends Activity {
         }
         nativeReady = nativeReady();
         setContentView(buildUi());
+        com.mineways.ui.MwSecondaryPageShell.install(this,
+                com.mineways.ui.MwSecondaryPageShell.Kind.TOOL,
+                "YSM 解密", "还原 .ysm 工程并打包分享");
         if (!nativeReady) {
             tvState.setText("当前设备不支持（仅 arm64-v8a）");
         }

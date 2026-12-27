@@ -132,9 +132,15 @@ public final class PluginInstaller {
                 return Result.fail(err);
             }
 
-            // 6. 原子落位：删旧目录 → 改名
+            // 6. 原子落位：删旧目录 → 改名（所有插件共用，不针对任何特定插件）
             File target = new File(pluginsRoot, PluginManifest.flagId(m.id));
-            if (target.exists()) deleteTree(target);
+            if (target.exists()) {
+                deleteTree(target);
+                if (target.exists()) {
+                    deleteTree(tmp);
+                    return Result.fail("旧插件目录无法清除，请检查目录权限：" + target.getName());
+                }
+            }
             if (!tmp.renameTo(target)) {
                 // 跨卷/被占用兜底：复制再删
                 if (!copyTree(tmp, target)) {
@@ -295,6 +301,12 @@ public final class PluginInstaller {
 
     public static void deleteTree(File f) {
         if (f == null || !f.exists()) return;
+        // 目录缺 x 位时 listFiles()/delete() 会静默失败，先补齐 rwx（对任意插件目录通用自愈）
+        try {
+            f.setWritable(true, false);
+            f.setReadable(true, false);
+            f.setExecutable(true, false);
+        } catch (Throwable ignored) {}
         File[] cs = f.listFiles();
         if (cs != null) {
             for (File c : cs) deleteTree(c);
@@ -306,6 +318,11 @@ public final class PluginInstaller {
         try {
             if (src.isDirectory()) {
                 if (!dst.mkdirs() && !dst.isDirectory()) return false;
+                try {
+                    dst.setWritable(true, false);
+                    dst.setReadable(true, false);
+                    dst.setExecutable(true, false);
+                } catch (Throwable ignored) {}
                 File[] cs = src.listFiles();
                 if (cs != null) {
                     for (File c : cs) {

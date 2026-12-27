@@ -60,6 +60,23 @@ public class PoseCaptureBridge {
     private int imgW = 1280, imgH = 720;
     private OverlayView overlay;          // 实时标注层（见下）
     private boolean frontCamera = true;   // 前摄画面默认镜像
+    /** 分析目标分辨率（可调：640x480 / 960x720 / 1280x720；竖屏由旋转决定实际宽高）。 */
+    private int targetW = 960, targetH = 720;
+    /** 模型档位偏好：null=自动（heavy→full→lite），否则 "heavy"/"full"/"lite" 优先。 */
+    private String modelPref;
+    /** 暂停/续录：暂停期间不记帧，时间轴扣掉暂停总时长，续录后连续。 */
+    private volatile boolean paused = false;
+    private long pauseStartMs = 0, pausedTotalMs = 0;
+    /** 单段录制时长上限（默认 120 秒）：到点自动停并置 maxReached，UI 提示并生成。 */
+    private long maxRecordMs = 120000L;
+    private volatile boolean maxReached = false;
+    /** 实时角度/可见度读数（LiveMetrics 生成，UI 直接显示）。 */
+    private volatile String liveText = "";
+    /** 帧复用池：每帧不再新建 2 张 960x720 Bitmap（原始 RGBA 一张 + 旋转后一张，双缓冲轮换）。 */
+    private final Bitmap[] rawPool = new Bitmap[3];
+    private final Bitmap[] rotPool = new Bitmap[3];
+    private int poolIdx = 0;
+    private final java.util.concurrent.atomic.AtomicLong droppedFrames = new java.util.concurrent.atomic.AtomicLong();
     /** 录制中的帧：本地解算直接吃内存对象，省一次 CSV 往返（CSV 仍然照写，留作复算）。 */
     private final List<Pose33> frames = new ArrayList<Pose33>();
     private volatile boolean recording = false;
@@ -103,7 +120,7 @@ public class PoseCaptureBridge {
         Preview preview = new Preview.Builder().build();
         preview.setSurfaceProvider(view.getSurfaceProvider());
         final ImageAnalysis analysis = new ImageAnalysis.Builder()
-                .setTargetResolution(new Size(960, 720))
+                .setTargetResolution(new Size(targetW, targetH))
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .build();
@@ -130,7 +147,15 @@ public class PoseCaptureBridge {
         //    表现出来就是"模型没加载"。逐档降级，成功后立刻开始分析。
         new Thread(() -> {
             Throwable last = null;
-            for (String name : MODELS) {
+            String[] order = MODELS;
+            if (modelPref != null && !modelPref.trim().isEmpty()) {
+                String first = "pose_landmarker_" + modelPref.trim() + ".task";
+                order = new String[MODELS.length];
+                order[0] = first;
+                int k = 1;
+                for (String m : MODELS) if (!m.equals(first)) order[k++] = m;
+            }
+            for (String name : order) {
                 if (stopped) {
                     return;
                 }
@@ -166,9 +191,9 @@ public class PoseCaptureBridge {
     }
 
     /** 精度优先的模型档位。 */
-    private static final String[] MODELS = {
+    static final String[] MODELS = {
             "pose_landmarker_heavy.task", "pose_landmarker_full.task", "pose_landmarker_lite.task"};
-    private static final String HAND_MODEL = "hand_landmarker.task";
+    static final String HAND_MODEL = "hand_landmarker.task";
 
     /**
      * 手部模型（21 点/手）。只在超高精度模式下加载；失败不影响身体动捕，原因显示在页面上。
@@ -227,9 +252,10 @@ public class PoseCaptureBridge {
     /** 手部结果：按时间戳对回同一帧，填进 21 点。 */
     private void onHands(HandLandmarkerResult r) {
         handResultFrames.incrementAndGet();
-        if (!recording || r == null) {
+        if (r == null) {
             return;
         }
+        // 手部结果不再只在录制中回填：实时预览 / 回放 / 录制后都能拿到最新一帧的手部 21 点
         Pose33 p = recentFrames.get(r.timestampMs());
         if (p == null) {
             return;
@@ -256,7 +282,7 @@ public class PoseCaptureBridge {
         }
     }
 
-    private static boolean assetExists(Context ctx, String name) {
+    static boolean assetExists(Context ctx, String name) {
         // 兼容两种形态：下载到 filesDir/assets/mocap-models/，或仍内置在 APK assets。
         return com.mineways.assets.NativePacks.ready(ctx, "mocap-models", name);
     }
@@ -266,7 +292,7 @@ public class PoseCaptureBridge {
     }
 
     /** 用内存映射把下载的 .task 交给 MediaPipe，避免再复制一份 30MB。 */
-    private static BaseOptions baseFor(Context ctx, String name) throws IOException {
+    static BaseOptions baseFor(Context ctx, String name) throws IOException {
         File f = modelFile(ctx, name);
         if (!f.isFile()) {
             // 内置版：模型还在 assets 根目录，走 MediaPipe 的 asset 路径。
@@ -280,7 +306,7 @@ public class PoseCaptureBridge {
     }
 
     /** MediaPipe 的 .task 是一个 zip：最后 22 字节必须是 EOCD（"PK\x05\x06"）。截断的包会缺它。 */
-    private static boolean taskBundleComplete(Context ctx, String name) {
+    static boolean taskBundleComplete(Context ctx, String name) {
         File f = modelFile(ctx, name);
         if (!f.isFile()) {
             // 内置 assets 的模型由打包流程校验过，这里直接放行。
@@ -330,7 +356,7 @@ public class PoseCaptureBridge {
         return modelAsset == null ? "?" : modelAsset;
     }
 
-    /** 一帧分析：RGBA_8888 → Bitmap → MediaPipe（时间戳必须严格递增）。 */
+    /** 一帧分析：RGBA_8888 → 复用 Bitmap → MediaPipe（时间戳必须严格递增）。 */
     private void analyze(ImageProxy proxy) {
         inFrames.incrementAndGet();
         try {
@@ -340,10 +366,15 @@ public class PoseCaptureBridge {
             java.nio.ByteBuffer buf = plane.getBuffer();
             int rowStride = plane.getRowStride();
             int pixelStride = plane.getPixelStride();
-            Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            int slot = poolIdx;
+            Bitmap raw = rawPool[slot];
+            if (raw == null || raw.getWidth() != w || raw.getHeight() != h || raw.isRecycled()) {
+                raw = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                rawPool[slot] = raw;
+            }
             if (pixelStride == 4 && rowStride == w * 4) {
                 buf.rewind();
-                bmp.copyPixelsFromBuffer(buf);
+                raw.copyPixelsFromBuffer(buf);
             } else if (pixelStride >= 4) {
                 // 行填充 / 像素跨距：直接 copyPixelsFromBuffer 会抛 BufferUnderflow，
                 // 而那个异常被 catch 吞掉 —— 表现就是"相机帧在涨、检测帧永远是 0"。
@@ -363,17 +394,31 @@ public class PoseCaptureBridge {
                         px[y * w + x] = (a << 24) | (r << 16) | (g << 8) | b;
                     }
                 }
-                bmp.setPixels(px, 0, w, 0, 0, w, h);
+                raw.setPixels(px, 0, w, 0, 0, w, h);
             } else {
                 buf.rewind();
-                bmp.copyPixelsFromBuffer(buf);
+                raw.copyPixelsFromBuffer(buf);
             }
             int rotation = proxy.getImageInfo().getRotationDegrees();
+            Bitmap bmp = raw;
             if (rotation != 0) {
+                int rw = rotation == 90 || rotation == 270 ? h : w;
+                int rh = rotation == 90 || rotation == 270 ? w : h;
+                Bitmap rot = rotPool[slot];
+                if (rot == null || rot.getWidth() != rw || rot.getHeight() != rh || rot.isRecycled()) {
+                    rot = Bitmap.createBitmap(rw, rh, Bitmap.Config.ARGB_8888);
+                    rotPool[slot] = rot;
+                }
+                android.graphics.Canvas cv = new android.graphics.Canvas(rot);
                 android.graphics.Matrix m = new android.graphics.Matrix();
                 m.postRotate(rotation);
-                bmp = Bitmap.createBitmap(bmp, 0, 0, w, h, m, false);
+                android.graphics.RectF rf = new android.graphics.RectF(0, 0, w, h);
+                m.mapRect(rf);
+                m.postTranslate(-rf.left, -rf.top);
+                cv.drawBitmap(raw, m, null);
+                bmp = rot;
             }
+            poolIdx = (slot + 1) % rawPool.length;
             imgW = bmp.getWidth();
             imgH = bmp.getHeight();
             PoseLandmarker lm = landmarker;
@@ -385,13 +430,14 @@ public class PoseCaptureBridge {
                     ts = lastTimestampMs + 1;
                 }
                 lastTimestampMs = ts;
+                // 同一帧只构建一次 MPImage，Pose 与 Hand 共用（省掉每帧两次包装 + 两份 Bitmap）
+                com.google.mediapipe.framework.image.MPImage img = new BitmapImageBuilder(bmp).build();
                 if (lm != null) {
-                    lm.detectAsync(new BitmapImageBuilder(bmp).build(), ts);
+                    lm.detectAsync(img, ts);
                     detectedFrames.incrementAndGet();
                 }
                 if (hl != null) {
-                    // 同一帧、同一时间戳送手部模型：结果回来靠 ts 对回这一帧
-                    hl.detectAsync(new BitmapImageBuilder(bmp).build(), ts);
+                    hl.detectAsync(img, ts);
                 }
             }
         } catch (Throwable e) {
@@ -502,13 +548,103 @@ public class PoseCaptureBridge {
         seq = 0;
         recordStartMs = 0L;
         lastPose = null;      // 上一段的姿态不能带到新录制里
+        paused = false;
+        pauseStartMs = 0;
+        pausedTotalMs = 0;
+        maxReached = false;
         recording = true;
     }
 
     /** 停止录制并交回帧（Activity 拿去本地解算）。 */
     public List<Pose33> stopRecording() {
+        if (paused) resumeRecording();
         recording = false;
         return new ArrayList<Pose33>(frames);
+    }
+
+    /** 暂停录制（继续录不丢时间轴：暂停期间不记帧，时间扣掉暂停总长）。 */
+    public void pauseRecording() {
+        if (!recording || paused) return;
+        paused = true;
+        pauseStartMs = android.os.SystemClock.elapsedRealtime();
+    }
+
+    /** 续录。 */
+    public void resumeRecording() {
+        if (!recording || !paused) return;
+        pausedTotalMs += Math.max(0, android.os.SystemClock.elapsedRealtime() - pauseStartMs);
+        paused = false;
+    }
+
+    public boolean isPaused() {
+        return paused;
+    }
+
+    /** 是否因超过时长上限被自动停止。 */
+    public boolean maxReached() {
+        return maxReached;
+    }
+
+    public void setMaxDurationMs(long ms) {
+        maxRecordMs = Math.max(5000L, ms);
+    }
+
+    public long maxDurationMs() {
+        return maxRecordMs;
+    }
+
+    /** 已录时长（毫秒，含暂停扣除）。 */
+    public long recordedMs() {
+        if (!recording) {
+            List<Pose33> f = frames;
+            return f.isEmpty() ? 0 : (long) f.get(f.size() - 1).tMs;
+        }
+        if (recordStartMs == 0L) return 0;
+        long now = android.os.SystemClock.elapsedRealtime();
+        long extra = paused ? Math.max(0, now - pauseStartMs) : 0;
+        return Math.max(0, now - recordStartMs - pausedTotalMs - extra);
+    }
+
+    /** 录制中的帧拷贝（回放用）。 */
+    public List<Pose33> previewFrames() {
+        return new ArrayList<Pose33>(frames);
+    }
+
+    /** 实时角度/可见度读数（没帧时为空串）。 */
+    public String liveText() {
+        return liveText;
+    }
+
+    public void setFrontCamera(boolean front) {
+        frontCamera = front;
+    }
+
+    public boolean isFrontCamera() {
+        return frontCamera;
+    }
+
+    public void setTargetResolution(int w, int h) {
+        if (w > 0 && h > 0) {
+            targetW = w;
+            targetH = h;
+        }
+    }
+
+    public int targetWidth() {
+        return targetW;
+    }
+
+    public int targetHeight() {
+        return targetH;
+    }
+
+    /** 模型档位偏好："heavy"/"full"/"lite"；null 或空 = 自动。 */
+    public void setModelPreference(String pref) {
+        modelPref = pref == null || pref.trim().isEmpty() ? null : pref.trim();
+    }
+
+    public String modelPreference() {
+        return modelPref;
     }
 
     public boolean isRecording() {
@@ -638,7 +774,7 @@ public class PoseCaptureBridge {
         if (recordStartMs == 0L) {
             recordStartMs = now;
         }
-        long t = now - recordStartMs;
+        long t = Math.max(0, now - recordStartMs - pausedTotalMs);
         Pose33 p = new Pose33();
         p.tMs = t;
         for (int i = 0; i < 33; i++) {
@@ -653,10 +789,21 @@ public class PoseCaptureBridge {
         }
         lastPose = p;
         lastPoseMs = now;
-        if (recording) {
+        // 最近帧索引始终维护：手部结果任何时候回来都能对上这一帧
+        recentFrames.put(r.timestampMs(), p);
+        // 实时角度 / 可见度读数（不依赖是否在录制）
+        try {
+            liveText = LiveMetrics.compute(p, imgW, imgH).text;
+        } catch (Throwable ignored) {
+        }
+        if (recording && !paused) {
             frames.add(p);
-            recentFrames.put(r.timestampMs(), p);
             writeCsv(p);
+            if (maxRecordMs > 0 && t >= maxRecordMs) {
+                // 到时长上限：自动停录（不丢已录帧），由 UI 提示并进入生成
+                maxReached = true;
+                recording = false;
+            }
         }
         if (overlay != null) {
             overlay.setLandmarks(lm, frontCamera, imgW, imgH, t); // 实时关节标注（与预览同一 FIT_CENTER 几何）
@@ -671,11 +818,11 @@ public class PoseCaptureBridge {
      * “保持上一姿态”，既保住时间连续，也不会凭空造出新动作。
      */
     private void holdLastPose() {
-        if (!recording || lastPose == null) return;
+        if (!recording || paused || lastPose == null) return;
         long now = android.os.SystemClock.elapsedRealtime();
         if (now - lastPoseMs > HOLD_MAX_MS) return;
         if (recordStartMs == 0L) recordStartMs = now;
-        long t = now - recordStartMs;
+        long t = Math.max(0, now - recordStartMs - pausedTotalMs);
         if (!frames.isEmpty() && t - (long) frames.get(frames.size() - 1).tMs < 15) return;
         Pose33 q = copyPose(lastPose, t);
         frames.add(q);

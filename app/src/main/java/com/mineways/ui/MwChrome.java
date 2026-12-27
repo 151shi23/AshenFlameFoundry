@@ -84,6 +84,8 @@ public final class MwChrome implements Application.ActivityLifecycleCallbacks {
                     applySystemBars(act, dark);
                     MwViews.Style st = MwViews.style(act);
                     if (st.restyle) {
+                        // 二级页统一进骨架；插件宿主、WebView、门槛页和自绘页由安全名单跳过。
+                        MwSecondaryPageShell.install(act);
                         MwViews.restyle(act);
                         inject(act);
                     }

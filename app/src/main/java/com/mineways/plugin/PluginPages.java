@@ -75,12 +75,6 @@ public final class PluginPages {
             {"storagecenter", "StorageCenterActivity"},
             {"storage-center", "StorageCenterActivity"},
             {"storage_center", "StorageCenterActivity"},
-            {"guard", "GuardLinkActivity"},
-            {"guardlink", "GuardLinkActivity"},
-            {"guard_link", "GuardLinkActivity"},
-            {"sparse", "SparseFileActivity"},
-            {"sparsefile", "SparseFileActivity"},
-            {"vault", "VaultActivity"},
     };
 
     /** 把一个目标名（全类名 / 简单类名 / 别名）归一化成小写的简单类名。 */
@@ -111,6 +105,12 @@ public final class PluginPages {
         public String entry;
         public String mode = "override";
         public int priority = 0;
+        /** "web"（HTML WebView 接管，默认）或 "native"（插件 dex 原生 View 原位替换）。 */
+        public String type = "web";
+        /** type=native 时的插件入口类全名（需继承 aff.api.NativePage 且有公开无参构造）。 */
+        public String className = "";
+        /** type=native 时 dex 文件在插件目录内的相对路径，默认 classes.dex。 */
+        public String dex = "classes.dex";
 
         public JSONObject toJson() {
             JSONObject o = new JSONObject();
@@ -121,6 +121,9 @@ public final class PluginPages {
                 o.put("entry", entry);
                 o.put("mode", mode);
                 o.put("priority", priority);
+                o.put("type", type);
+                if (className != null && !className.isEmpty()) o.put("class", className);
+                if (dex != null && !dex.isEmpty()) o.put("dex", dex);
             } catch (Throwable ignored) {
             }
             return o;
@@ -130,10 +133,17 @@ public final class PluginPages {
     private static boolean isProtected(String target) {
         if (target == null) return true;
         String t = target.trim();
+        String canon = canonicalTarget(t);
         for (String p : PROTECTED) {
             if (p.equalsIgnoreCase(t) || t.endsWith("." + p)) return true;
+            if (canonicalTarget(p).equals(canon)) return true;
         }
         return false;
+    }
+
+    /** 目标是否属于不允许插件接管的保护页面（供原生接管器与 openNative 校验）。 */
+    public static boolean isProtectedTarget(String target) {
+        return isProtected(target);
     }
 
     /** 全部启用插件声明的页面接管规则，按 priority 降序。 */
@@ -151,13 +161,27 @@ public final class PluginPages {
                     if (o == null) continue;
                     String target = o.optString("target", "").trim();
                     String entry = o.optString("entry", "").trim();
-                    if (target.isEmpty() || entry.isEmpty()) continue;
+                    String type = o.optString("type", "").trim().toLowerCase(java.util.Locale.ROOT);
+                    String clsName = o.optString("class", o.optString("nativeClass", "")).trim();
+                    if (type.isEmpty()) type = clsName.isEmpty() ? "web" : "native";
+                    if (target.isEmpty()) continue;
+                    if ("native".equals(type)) {
+                        if (clsName.isEmpty()) continue;
+                    } else {
+                        type = "web";
+                        if (entry.isEmpty()) continue;
+                    }
                     if (isProtected(target)) continue;
                     Rule r = new Rule();
                     r.pluginId = p.id;
                     r.pluginName = p.name;
                     r.target = target;
                     r.entry = entry;
+                    r.type = type;
+                    r.className = clsName;
+                    String dexRel = PluginManifest.cleanRel(o.optString("dex", "classes.dex").trim());
+                    if (dexRel.isEmpty() || dexRel.contains("..")) dexRel = "classes.dex";
+                    r.dex = dexRel;
                     r.mode = o.optString("mode", "override").trim().toLowerCase();
                     r.priority = o.optInt("priority", 0);
                     out.add(r);
@@ -176,7 +200,24 @@ public final class PluginPages {
         if (want.isEmpty()) return null;
         for (Rule r : rules(c)) {
             if (!"override".equals(r.mode)) continue;
+            if (!"web".equals(r.type)) continue;
             if (r.target == null) continue;
+            if (canonicalTarget(r.target).equals(want)) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    /** 目标页面命中的最高优先级原生 Java 接管规则（type=native）；没有返回 null。 */
+    public static Rule nativeOverrideFor(Context c, String target) {
+        if (target == null || target.isEmpty()) return null;
+        String want = canonicalTarget(target);
+        if (want.isEmpty()) return null;
+        for (Rule r : rules(c)) {
+            if (!"override".equals(r.mode) || !"native".equals(r.type)) continue;
+            if (r.target == null) continue;
+            if (isProtected(r.target)) continue;
             if (canonicalTarget(r.target).equals(want)) {
                 return r;
             }

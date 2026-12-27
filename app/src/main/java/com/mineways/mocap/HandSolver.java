@@ -27,8 +27,13 @@ public final class HandSolver {
 
     public static final class Result {
         public double[] hand;
-        /** 指名（Thumb…）→ 欧拉（度，相对手掌）。 */
+        /** 指名（Thumb…）→ 欧拉（度，相对手掌）：兼容旧的「每指一根骨」，值等于近端节。 */
         public final java.util.Map<String, double[]> fingers = new java.util.LinkedHashMap<String, double[]>();
+        /**
+         * 三节指骨：键为 {@code 指名 + 1/2/3}（1=近端、2=中节、3=远端，均相对父骨），
+         * 例：{@code Index1/Index2/Index3}。骨骼名 {@code leftIndex1/leftIndex2/leftIndex3}。
+         */
+        public final java.util.Map<String, double[]> segments = new java.util.LinkedHashMap<String, double[]>();
         /** 手指点缺失时的提示（哪根指没解出来）。 */
         public final java.util.Set<String> missing = new java.util.HashSet<String>();
     }
@@ -57,30 +62,63 @@ public final class HandSolver {
         double[] m = EulerBedrock.toMatrix(r.hand[0], r.hand[1], r.hand[2]);
         // 手骨局部 = R^T · 世界（R 是手→世界的旋转）
         for (int f = 0; f < CHAIN.length; f++) {
-            Vec3 mcp = pts[CHAIN[f][0]];
-            Vec3 pip = pts[CHAIN[f][1]];
-            Vec3 dW = Vec3.norm(Vec3.sub(pip, mcp));
-            if (dW.len() < MIN_SEG) {
-                r.missing.add(FINGER_NAMES[f]);
-                continue;
+            int[] chain = CHAIN[f];
+            boolean ok = true;
+            double[] parentE = null;
+            double[] proxE = null;
+            for (int seg = 0; seg < 3; seg++) {
+                Vec3 a = pts[chain[seg]];
+                Vec3 b = pts[chain[seg + 1]];
+                Vec3 dW = Vec3.norm(Vec3.sub(b, a));
+                if (dW.len() < MIN_SEG) {
+                    ok = false;
+                    break;
+                }
+                Vec3 dT = comp(dW, side, up, fwd);
+                // 换到手掌局部（R^T · 世界）
+                Vec3 local = new Vec3(
+                        m[0] * dT.x + m[3] * dT.y + m[6] * dT.z,
+                        m[1] * dT.x + m[4] * dT.y + m[7] * dT.z,
+                        m[2] * dT.x + m[5] * dT.y + m[8] * dT.z);
+                if (local.len() < MIN_SEG) {
+                    ok = false;
+                    break;
+                }
+                Vec3 tgt = Vec3.norm(local);
+                if (seg > 0 && parentE != null) {
+                    // 子节相对父节：把方向转进父骨局部（M_parent^T · d）
+                    double[] pm = EulerBedrock.toMatrix(parentE[0], parentE[1], parentE[2]);
+                    Vec3 rel = new Vec3(
+                            pm[0] * tgt.x + pm[3] * tgt.y + pm[6] * tgt.z,
+                            pm[1] * tgt.x + pm[4] * tgt.y + pm[7] * tgt.z,
+                            pm[2] * tgt.x + pm[5] * tgt.y + pm[8] * tgt.z);
+                    if (rel.len() < MIN_SEG) {
+                        ok = false;
+                        break;
+                    }
+                    tgt = Vec3.norm(rel);
+                }
+                double[] e = fitSingle(tgt);
+                r.segments.put(FINGER_NAMES[f] + (seg + 1), e);
+                if (seg == 0) {
+                    proxE = e;
+                    r.fingers.put(FINGER_NAMES[f], e);
+                }
+                parentE = e;
             }
-            Vec3 dT = comp(dW, side, up, fwd);
-            Vec3 local = new Vec3(
-                    m[0] * dT.x + m[3] * dT.y + m[6] * dT.z,
-                    m[1] * dT.x + m[4] * dT.y + m[7] * dT.z,
-                    m[2] * dT.x + m[5] * dT.y + m[8] * dT.z);
-            if (local.len() < MIN_SEG) {
+            if (!ok) {
                 r.missing.add(FINGER_NAMES[f]);
-                continue;
             }
-            Vec3 tgt = Vec3.norm(local);
-            double[] e = EulerFit.solveMask(
-                    new EulerFit.Problem(new Vec3[]{new Vec3(0, -1, 0)}, new Vec3[]{tgt}),
-                    new double[]{-Math.asin(clamp(tgt.z, -1, 1)), 0, Math.asin(clamp(tgt.x, -1, 1))},
-                    new boolean[]{true, false, true});
-            r.fingers.put(FINGER_NAMES[f], e);
         }
         return r;
+    }
+
+    /** 单方向、y 扭转锁定 0 的拟合（手指屈伸只需 x/z 两自由度）。 */
+    private static double[] fitSingle(Vec3 tgt) {
+        return EulerFit.solveMask(
+                new EulerFit.Problem(new Vec3[]{new Vec3(0, -1, 0)}, new Vec3[]{tgt}),
+                new double[]{-Math.asin(clamp(tgt.z, -1, 1)), 0, Math.asin(clamp(tgt.x, -1, 1))},
+                new boolean[]{true, false, true});
     }
 
     public static String boneName(boolean left, String finger) {
