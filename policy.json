@@ -2,6 +2,21 @@
   "_comment": "启动闸门的备用策略源（raw 静态，规避 GitHub API 限流/被墙）。格式与 GitHub Releases API 一致：{\"releases\":[…]}；正文里的关键词规则与最新版 Release 正文保持同步。",
   "releases": [
     {
+      "tag": "v5.90",
+      "name": "AshenFlame Foundry 5.90",
+      "published_at": "2027-01-02T02:27:14Z",
+      "published_at_ms": 1798856834000,
+      "draft": false,
+      "url": "https://github.com/151shi23/AshenFlameFoundry/releases/tag/v5.90",
+      "assets": [
+        {
+          "name": "AshenFlameFoundry-5.90.apk",
+          "browser_download_url": "https://github.com/151shi23/AshenFlameFoundry/releases/download/v5.90/AshenFlameFoundry-5.90.apk"
+        }
+      ],
+      "body": "更新 全部\n日志 全部\n离线 放行\n缓存 7\n重试 3\n超时 12\n标题: AshenFlame Foundry 5.90 已发布\n公告: 本版仅提示更新，可选择继续使用旧版本。不强制升级。\n按钮: 下载 5.90\n链接: https://gh-proxy.com/https://github.com/151shi23/AshenFlameFoundry/releases/download/v5.90/AshenFlameFoundry-5.90.apk\n备用链接: https://ghproxy.net/https://github.com/151shi23/ashenflamefoundry/releases/download/v5.90/AshenFlameFoundry-5.90.apk\nSHA256: 55568111710fc01b8880bba7636c71e6d9beac820421c739579b9a9bae6ecdb8\n大小: 226,835,492 字节\n\nAshenFlame Foundry 5.90 · versionCode 599 · ARM64\n\n一、工作流中心改为离线网页编辑器。支持图片缩放与转换、文件编号与清单、P3D 工程批量处理，以及 Java 版和基岩版之间的存档转换。\n\n二、本地封面编辑器基于 Goatamos-oss 的 AThumbNail v0.6.13 编译集成。上游地址：https://github.com/Goatamos-oss/AThumbNail/tree/v0.6.13 。保留 MIT 许可与署名。空白画布无需联网；3D 布景需加载原版材质或导入支持的本机 Java 客户端 JAR。\n\n三、修复更新按钮打开发布页的问题。安装包可用主镜像和备用镜像下载。\n\n安装包沿用上一版发布证书。本次发布不强制更新。\n"
+    },
+    {
       "tag": "v5.86",
       "name": "AshenFlame Foundry 5.86",
       "published_at": "2026-12-25T10:00:00Z",
