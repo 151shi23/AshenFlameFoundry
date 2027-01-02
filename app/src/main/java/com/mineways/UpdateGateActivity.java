@@ -178,7 +178,7 @@ public class UpdateGateActivity extends Activity {
     private int timeoutMs = DEFAULT_TIMEOUT * 1000;
 
     private TextView tvTitle, tvDesc, tvNotice, tvMsg, tvContent, tvCountdown, tvRule;
-    private TextView btnMain, btnGh, btnCopy, btnRetry, btnKeep, btnQq;
+    private TextView btnMain, btnMirror, btnGh, btnCopy, btnRetry, btnKeep, btnQq;
 
     private Decision decision;
     private int countdownLeft;
@@ -433,7 +433,7 @@ public class UpdateGateActivity extends Activity {
             d.countdown = 0;
             d.link = to.page;
             d.backupLink = null;
-            d.code = null;
+            d.code = d.sha = d.size = null;
             d.rule = joinRule(d.rule, "云控 update_hold " + curVer);
             UpdateState.save(ctx, UpdateState.HOLD, to.tag);
             return;
@@ -630,10 +630,15 @@ public class UpdateGateActivity extends Activity {
         actLp.topMargin = dp(14);
         actions.setLayoutParams(actLp);
 
-        btnMain = com.mineways.ui.MwViews.pillButton(this, "前往下载更新", true,
-                v -> openUrl(decision != null ? decision.downloadTarget() : PAGE));
+        btnMain = com.mineways.ui.MwViews.pillButton(this, "下载更新", true,
+                v -> openDownload(decision == null ? null : decision.downloadTarget()));
         btnMain.setVisibility(View.GONE);
         actions.addView(btnMain, blockParams(0));
+
+        btnMirror = link("备用镜像下载", v -> openDownload(decision == null ? null
+                : UpdateDownload.alternate(decision.downloadTarget())));
+        btnMirror.setVisibility(View.GONE);
+        actions.addView(btnMirror, blockParams(8));
 
         btnCopy = com.mineways.ui.MwViews.pillButton(this, "复制提取码", false, v -> {
             if (decision != null && decision.code != null) {
@@ -651,6 +656,7 @@ public class UpdateGateActivity extends Activity {
         btnRetry = com.mineways.ui.MwViews.pillButton(this, "重试检查", false, v -> {
             btnRetry.setVisibility(View.GONE);
             btnMain.setVisibility(View.GONE);
+            btnMirror.setVisibility(View.GONE);
             tvContent.setVisibility(View.GONE);
             tvRule.setVisibility(View.GONE);
             tvNotice.setVisibility(View.GONE);
@@ -702,6 +708,18 @@ public class UpdateGateActivity extends Activity {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Throwable ignored) {
+        }
+    }
+
+    private void openDownload(String url) {
+        if (url == null) {
+            toast("没有可用的安装包直链，请查看 GitHub Release 页面");
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException error) {
+            toast("未找到浏览器，无法打开下载直链");
         }
     }
 
@@ -841,7 +859,7 @@ public class UpdateGateActivity extends Activity {
             d.countdown = 0;
             d.link = to.page;                     // 不能再用坏版本那个下载地址
             d.backupLink = null;
-            d.code = null;
+            d.code = d.sha = d.size = null;
             d.rule = joinRule(d.rule, "云控 update_hold " + currentVersion);
             UpdateState.save(this, UpdateState.HOLD, to.tag);
             return;
@@ -1097,6 +1115,7 @@ public class UpdateGateActivity extends Activity {
         tvRule.setVisibility(View.GONE);
         tvContent.setVisibility(View.GONE);
         btnMain.setVisibility(View.GONE);
+        btnMirror.setVisibility(View.GONE);
         btnCopy.setVisibility(View.GONE);
         btnKeep.setVisibility(View.GONE);
 
@@ -1109,8 +1128,8 @@ public class UpdateGateActivity extends Activity {
             tvNotice.setText(d.notice);
             tvNotice.setVisibility(View.VISIBLE);
         }
-        btnMain.setText(d.button != null ? d.button
-                : (d.downloadTarget().equals(PAGE) ? "去 GitHub Release 页面" : "前往下载更新"));
+        String download = d.downloadTarget();
+        btnMain.setText(d.button != null ? d.button : "下载更新");
 
         // 状态文案
         StringBuilder sb = new StringBuilder();
@@ -1159,8 +1178,12 @@ public class UpdateGateActivity extends Activity {
             tvRule.setVisibility(View.VISIBLE);
         }
 
-        if (d.target != null) {
+        if (download != null) {
             btnMain.setVisibility(View.VISIBLE);
+            btnMirror.setVisibility(UpdateDownload.alternate(download) == null ? View.GONE : View.VISIBLE);
+        } else if (d.target != null) {
+            tvMsg.append("\n未找到 APK 下载直链，请查看 GitHub Release 页面。");
+            btnRetry.setVisibility(View.VISIBLE);
         }
         if (!d.forced && d.target != null) {
             btnKeep.setVisibility(View.VISIBLE);
@@ -1457,6 +1480,8 @@ public class UpdateGateActivity extends Activity {
         String tag = "";
         String body = "";
         String page = "";
+        String asset;
+        boolean assetsKnown;
         long publishedAt;
     }
 
@@ -1517,13 +1542,8 @@ public class UpdateGateActivity extends Activity {
         int countdown;
 
         String downloadTarget() {
-            if (link != null && !link.isEmpty()) {
-                return link;
-            }
-            if (backupLink != null && !backupLink.isEmpty()) {
-                return backupLink;
-            }
-            return target != null && target.page != null && !target.page.isEmpty() ? target.page : PAGE;
+            return target == null ? null : UpdateDownload.target(target.tag, link, backupLink,
+                    target.asset, target.page, target.assetsKnown);
         }
     }
 
@@ -1536,7 +1556,21 @@ public class UpdateGateActivity extends Activity {
         r.tag = o.optString("tag", o.optString("tag_name", ""));
         r.ver = code(r.tag);
         r.body = o.optString("body", "");
-        r.page = o.optString("url", o.optString("html_url", ""));
+        r.page = o.optString("html_url", o.optString("url", ""));
+        r.publishedAt = o.optLong("published_at_ms", 0L);
+        JSONArray assets = o.optJSONArray("assets");
+        r.assetsKnown = assets != null;
+        int best = 0;
+        for (int i = 0; assets != null && i < assets.length(); i++) {
+            JSONObject item = assets.optJSONObject(i);
+            if (item == null) continue;
+            String url = item.optString("browser_download_url");
+            int rank = UpdateDownload.assetRank(item.optString("name"), r.tag.replaceFirst("^v", ""));
+            if (rank > best && UpdateDownload.direct(url, r.tag) != null) {
+                r.asset = url;
+                best = rank;
+            }
+        }
         return r;
     }
 
@@ -1564,18 +1598,8 @@ public class UpdateGateActivity extends Activity {
                 if (o == null || o.optBoolean("draft", false)) {
                     continue;
                 }
-                String tag = o.optString("tag", o.optString("tag_name", ""));
-                int v = code(tag);
-                if (v <= 0) {
-                    continue;
-                }
-                Rel r = new Rel();
-                r.ver = v;
-                r.tag = tag;
-                r.body = o.optString("body", "");
-                r.page = o.optString("url", o.optString("html_url", ""));
-                r.publishedAt = o.optLong("published_at_ms", 0L);
-                out.add(r);
+                Rel r = relOf(o);
+                if (r.ver > 0) out.add(r);
             }
         } catch (Throwable ignored) {
         }
@@ -1725,11 +1749,11 @@ public class UpdateGateActivity extends Activity {
         d.desc = firstNonEmpty(d.policy.desc, np == null ? null : np.desc);
         d.button = firstNonEmpty(d.policy.button, np == null ? null : np.button);
         d.notice = firstNonEmpty(d.policy.notice, np == null ? null : np.notice);
-        d.link = firstNonEmpty(d.policy.link, np == null ? null : np.link);
-        d.backupLink = firstNonEmpty(d.policy.backupLink, np == null ? null : np.backupLink);
-        d.code = firstNonEmpty(d.policy.code, np == null ? null : np.code);
-        d.sha = firstNonEmpty(d.policy.sha, np == null ? null : np.sha);
-        d.size = firstNonEmpty(d.policy.size, np == null ? null : np.size);
+        d.link = d.policy.link;
+        d.backupLink = d.policy.backupLink;
+        d.code = d.policy.code;
+        d.sha = d.policy.sha;
+        d.size = d.policy.size;
 
         StringBuilder chain = new StringBuilder();
         for (Rel x : higher) {
@@ -2121,20 +2145,12 @@ public class UpdateGateActivity extends Activity {
         Matcher m = RE_MAIN_LINK.matcher(body);
         while (m.find()) {
             String u = cleanUrl(m.group(1));
-            if (u.contains("github.com/151shi23/AshenFlameFoundry")) {
-                continue;   // 仓库自身链接只作兜底入口
-            }
-            if (isBackupLine(body, m.start())) {
-                continue;   // 备用链接单独解析
-            }
-            return u;
+            if (UpdateDownload.isApk(u) && !isBackupLine(body, m.start())) return u;
         }
         m = RE_ANY_LINK.matcher(body);
         while (m.find()) {
             String u = cleanUrl(m.group(1));
-            if (!u.contains("github.com/151shi23/AshenFlameFoundry")) {
-                return u;
-            }
+            if (UpdateDownload.isProjectAsset(u) && !isBackupLine(body, m.start())) return u;
         }
         return null;
     }

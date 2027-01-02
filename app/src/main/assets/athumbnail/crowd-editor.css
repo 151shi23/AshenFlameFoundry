@@ -1,0 +1,47 @@
+/* The drawing tools live beside the asset browser. The inspector edits
+   the selected team's appearance and is independent of the current brush. */
+#space-editor [data-shelf="team"]{color:#91ead9}
+#space-editor .team-shelf,#space-editor .team-inspector{font-size:12px;color:#d9e2f5}
+#space-editor .team-shelf button,#space-editor .team-inspector button{min-width:0;justify-content:center;padding:5px 7px;font-size:12px}
+#space-editor .team-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:9px 0 8px;height:26px}
+#space-editor .team-top b{font-size:13px;color:var(--text,#ebefff)}
+.team-top small,.team-line small{color:#99e8d9;font-size:11px}
+.team-note{margin-top:5px;color:#f6d7a0;line-height:1.5}
+#space-editor .team-top button{height:26px;background:#22373e;border-color:#33635f;color:#91ead9}
+.team-list{display:grid;gap:4px;margin-bottom:12px}
+.team-row{display:flex;gap:1px;align-items:center;background:#171e2b;border-radius:7px;border:1px solid #364055;padding:2px;min-width:0}
+.team-row[aria-current=true]{border-color:#55b9af;background:#193139}
+#space-editor .team-row button{padding:4px;height:26px;background:transparent;border:0;flex:none;color:#b1c6e3}
+#space-editor .team-row button:hover{background:#384862}
+#space-editor .team-row button[aria-pressed=true]{color:#f8ce8c}
+#space-editor .team-row button:first-child{flex:1;color:#f2f6ff;justify-content:start;gap:6px}
+.team-row i{width:8px;height:8px;border-radius:2px;flex:none}
+.team-row small{margin-left:auto;color:#aec1d6;font-size:11px;white-space:nowrap}
+.team-brushes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#space-editor .team-brushes button{display:flex;flex-direction:column;gap:5px;align-items:center;height:62px;background:#1b2330;border-color:#344058;border-radius:7px}
+#space-editor .team-brushes button:hover{border-color:#879fde}
+#space-editor .team-shelf button[data-team-mode][aria-pressed=true],#space-editor .team-inspector button[data-team-mode][aria-pressed=true]{background:#193e45;border-color:#55cfc2;color:#a0f6eb}
+.team-brushes svg{width:30px;height:23px;color:#aac1f9}
+.team-brushes [aria-pressed=true] svg{color:#84ebdd}
+.team-caption{line-height:1.6;margin:9px 0 5px;color:#a9bad5}
+.team-range{display:grid;align-items:center;grid-template-columns:max-content 1fr minmax(35px,max-content);font-size:12px;color:#cad6ea;margin:7px 0;gap:7px;min-height:23px}
+.team-range input{min-width:0;width:100%;margin:0}
+.team-range output{text-align:right;font-size:11px;font-variant-numeric:tabular-nums}
+#space-editor .team-overview{width:100%;margin-top:9px;min-height:30px}
+.team-inspector fieldset{min-width:0;border:0;padding:0;margin:0}
+.team-inspector fieldset[disabled]{opacity:.55}
+.team-inspector input[type=text]{min-width:0;width:0;flex:1;background:#111823;color:inherit;border-radius:6px;border:1px solid #364258;height:30px;padding:0 8px}
+.team-line{display:flex;align-items:center;gap:5px;margin:8px 0}
+.team-line button{flex:1;min-height:29px}
+.team-line[data-team-preset] button:last-child{flex:0 0 auto}
+.team-line .team-danger{color:#ffaba8}
+.team-inspector details{background:#19202d;padding:0 9px;border:1px solid #354158;border-radius:7px;margin-top:8px}
+.team-inspector summary{cursor:pointer;line-height:33px;color:#e7edfa;font-weight:600}
+.team-inspector details[open]{padding-bottom:9px}
+.team-inspector details[open] summary{color:#95f3e3}
+.team-checks,.team-skins{display:flex;gap:5px 10px;flex-wrap:wrap;align-items:center;margin:8px 0 0}
+.team-skins{max-height:140px;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.team-checks label,.team-skins label{display:flex;align-items:center;gap:4px;cursor:pointer;min-height:22px;overflow-wrap:anywhere}
+.team-skins input,.team-checks input{margin:0}
+#space-editor #stage-tools button[data-stage-tool=team][aria-pressed=true]{background:#205256;color:#acf5ea}
+@media(max-width:1220px){#space-editor #space-instruction{display:none}#space-editor .team-shelf button{padding-inline:3px}.team-range{gap:5px}.team-row small{display:none}}

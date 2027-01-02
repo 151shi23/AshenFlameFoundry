@@ -1,0 +1,52 @@
+/* Editing only. Keep targets a consistent size as the preview zooms. */
+#edit-pins,.edit-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#edit-pins{z-index:2}
+.edit-lines{stroke-width:1.25;filter:drop-shadow(0 1px 1px #101833d0)}
+#outline{border:1px dashed #c7dfffcc;box-shadow:0 0 0 1px #0e172545}
+#outline.selected{border:1px solid #b9d6ff;box-shadow:0 0 0 1px #294a9144}
+#outline:before,#outline:after{display:none}
+button.grip-pin{--pin:#e1f0ff;pointer-events:auto;position:absolute;transform:translate(-50%,-50%);outline:0;
+ display:grid;place-items:center;margin:0;padding:0;background:#152039ee;color:var(--pin);border:2px solid var(--pin);
+ box-shadow:0 1px 5px #131936b0,0 0 0 1px #090c1f66;border-radius:50%;width:26px;height:26px;min-width:0;min-height:0;
+ touch-action:none;cursor:grab;user-select:none}
+button.grip-pin:hover,button.grip-pin:focus-visible{color:#10172a;background:var(--pin);box-shadow:0 0 0 4px #e2efff55}
+button.grip-pin:active{cursor:grabbing}
+button.grip-pin:before{content:"";position:absolute;inset:-5px}
+button.grip-pin .svg{width:16px;height:16px;stroke-width:2.1}
+.grip-pin span{pointer-events:none;position:absolute;white-space:nowrap;color:var(--pin);background:#101625e8;font-size:11px;line-height:18px;padding:1px 6px;transform:translate(var(--pin-half,13px),var(--pin-half,13px));overflow:hidden;text-overflow:ellipsis;border-radius:4px;box-shadow:0 1px 5px #04050f40}
+button.grip-pin.corner{border-radius:2px;min-height:0;width:10px;height:10px;border:1px solid #365cac;background:#fff;cursor:nwse-resize}
+button.grip-pin.corner:hover{background:#6fd7ff}
+button.grip-pin[data-drag="sw"],button.grip-pin[data-drag="ne"]{cursor:nesw-resize}
+button.grip-pin.turn{background:#ecf6ff;color:#224384;border:1px solid #4878d6;width:21px;height:21px;cursor:grab}
+button.grip-pin.turn:hover{background:#a7deff}
+button.grip-pin.turn .svg{width:13px;height:13px}
+button.grip-pin.row-pin{--pin-half:9px;width:18px;height:18px;cursor:ns-resize;border-width:1px}
+button.grip-pin[data-drag="near"]{cursor:move}
+button.row-pin .svg{width:11px;height:11px;transform:rotate(90deg)}
+button.row-pin span{font-size:10px;opacity:.88}
+button.grip-pin.lamp{--pin-half:14.5px;box-shadow:0 1px 4px #0008,0 0 0 5px #ffe58038,0 0 23px #ffc24088;width:29px;height:29px}
+button.grip-pin.lamp .svg{width:18px;height:18px}
+button.grip-pin[data-drag="aim"]{box-shadow:0 0 0 4px #ffaa613a,0 1px 3px #111728}
+button.grip-pin[data-drag="grip"]{--pin-half:10px;box-shadow:0 0 0 3px #4ce1d145,0 1px 3px #111728;width:20px;height:20px}
+button.grip-pin[data-drag="stand"]{--pin-half:11px;box-shadow:0 0 0 3px #4ce1d149,0 1px 4px #111728;width:22px;height:22px}
+button.grip-pin[data-drag="stand"] .svg{width:13px;height:13px}
+#footprints i.platform{background:#122c32bb;border-color:#59f5df}
+#footprints i.platform.on{background:#3ae6d4c2;border-color:#fff}
+#filter .bar button,#properties .block .bar button{padding:5px 3px}
+#properties .block .bar{margin:5px 0}
+.block .line button{padding-left:6px;padding-right:6px}
+.block .line button[data-action=turn]{padding:5px 3px;font-size:11px}
+#properties .block .line button.chosen,#choices .line button.chosen{background:#314566;color:#def0ff;border-color:#6497ff}
+button[data-action="army-pick"] canvas,button[data-action="trim-style"] canvas,button[data-action="army-action"] canvas{background:radial-gradient(ellipse at center,#353d4c,#1b202d)}
+#properties .caption{line-height:1.6}
+#surface.masking,#surface.masking *{cursor:crosshair!important}
+button.grip-pin.mask-dot{--pin-half:6px;width:12px;height:12px;border-radius:3px;background:#a6f4ff;border:1px solid #12394c;cursor:move}
+button.grip-pin.mask-dot.placing{pointer-events:none}
+.mask-panel{padding:8px 7px;margin:7px 0;border:1px solid #416476;background:#202d3b;border-radius:7px}
+.mask-panel .caption{margin:5px 0 7px;color:#b9dae7}
+.mask-panel .bar button,.mask-panel .line button{padding:5px 2px;font-size:11px}
+.mask-panel .line{gap:3px}
+.mask-panel .line svg{width:12px}
+#guides-btn[aria-pressed="true"]{background:#384568;color:#d0e4ff}
+@media(max-width:1170px){.short-tip{font-size:11px;white-space:nowrap;max-width:135px;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:520px){button.grip-pin.turn{width:19px;height:19px}button.grip-pin span{font-size:10px}button.row-pin span{display:none}.short-tip{display:none}}

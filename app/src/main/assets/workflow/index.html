@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>工作流中心</title>
+  <link rel="stylesheet" href="editor.css">
+  <script src="editor.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button id="back" class="icon-button" type="button" aria-label="返回">‹</button>
+      <div><span class="eyebrow">本地工具</span><h1>工作流中心</h1></div>
+      <span class="badge">离线处理</span>
+    </div>
+  </header>
+  <main>
+    <p id="preview-note" class="panel" hidden>这是工作流编辑器的浏览器预览。选择本地文件与运行任务请在安卓应用中进行。</p>
+    <div class="layout">
+      <aside id="sidebar" class="sidebar">
+        <section class="panel">
+          <h2>开始方式</h2>
+          <label for="template">从模板开始</label>
+          <div class="controls"><select id="template"></select><button id="load-template" type="button">加载</button></div>
+          <p id="template-description" class="muted"></p>
+          <button id="delete-template" type="button" hidden>删除我的模板</button>
+        </section>
+        <section id="step-library" class="panel step-library">
+          <h2>步骤库</h2>
+          <p class="muted">按需要添加，步骤会按从上到下的顺序执行。</p>
+          <div id="library" class="library-items"></div>
+        </section>
+      </aside>
+      <div class="editor">
+        <section class="panel">
+          <div class="heading-row"><h2>1. 输入文件</h2><button id="pick" type="button">选择文件</button></div>
+          <p id="input-count" class="muted" aria-live="polite">尚未选择文件</p>
+          <ul id="input-names" class="file-list" hidden></ul>
+        </section>
+        <section class="panel">
+          <div class="heading-row"><h2>2. 处理步骤 <span class="badge" id="step-count">0</span></h2>
+            <button id="show-library" type="button" aria-controls="step-library">添加步骤</button></div>
+          <ol id="steps" class="steps"></ol>
+          <p id="empty" class="empty-state">还没有步骤。加载一个模板，或从步骤库添加。</p>
+          <div id="inline-library" hidden></div>
+          <form id="save-template" class="controls">
+            <input id="template-name" maxlength="40" placeholder="模板名称" aria-label="模板名称" required>
+            <button id="save-template-button" type="submit">保存模板</button>
+          </form>
+        </section>
+        <section id="result" class="panel">
+          <div class="heading-row"><h2>3. 运行与结果</h2><button id="jobs" type="button">任务中心</button></div>
+          <p id="run-detail" class="run-detail" aria-live="polite">还没有运行记录</p>
+          <progress id="progress" aria-label="任务进度" max="100" hidden></progress>
+          <div class="controls">
+            <button id="export" type="button" class="primary" hidden>保存 ZIP</button>
+            <button id="retry" type="button" hidden>从未完成处重试</button>
+            <button id="cancel" type="button" hidden>取消任务</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="action-bar">
+    <div class="action-inner">
+      <span id="summary" class="muted">选择文件并添加步骤</span>
+      <button id="run" type="button" class="primary" disabled>运行工作流</button>
+    </div>
+  </footer>
+</body>
+</html>

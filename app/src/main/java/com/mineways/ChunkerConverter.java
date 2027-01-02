@@ -160,12 +160,13 @@ public final class ChunkerConverter {
      */
     public static void convert(Context context, File inputDir, File outputDir,
                                String formatId, ProgressListener listener, BooleanSupplier cancelled) {
-        Thread thread = new Thread(() -> runConversion(context, inputDir, outputDir, formatId, listener, cancelled),
+        Thread thread = new Thread(() -> convertBlocking(context, inputDir, outputDir, formatId, listener, cancelled),
                 "chunker-convert");
         thread.start();
     }
 
-    private static void runConversion(Context context, File inputDir, File outputDir,
+    /** Synchronous entry point for callers that already run inside the background task queue. */
+    public static void convertBlocking(Context context, File inputDir, File outputDir,
                                       String formatId, ProgressListener listener,
                                       BooleanSupplier cancelled) {
         WorldConverter worldConverter = null;
@@ -220,7 +221,8 @@ public final class ChunkerConverter {
             }
 
             if (cancelledFlag) {
-                worldConverter.cancel(null);
+                // Wait for the environment to close its readers and writers before callers remove its files.
+                worldConverter.cancel(null).handle((result, error) -> null).join();
                 listener.onCancelled();
                 return;
             }

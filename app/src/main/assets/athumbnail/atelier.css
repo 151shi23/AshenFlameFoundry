@@ -1,0 +1,115 @@
+/* Shared layout for tools that need a large interactive viewport. */
+#modal:has(.atelier){height:min(93dvh,950px);max-width:96vw}
+#modal-body:has(.atelier){min-height:0;overflow:hidden;flex:1;padding:0}
+.atelier{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(248px,21vw,294px);line-height:1.5}
+.atelier-main,.atelier-inspector,.atelier-stage{min-width:0;min-height:0}
+.atelier-main{display:flex;flex-direction:column;overflow:hidden;background:#151820}
+.atelier-inspector{border-left:1px solid var(--line);background:#1c2029;padding:14px;overscroll-behavior:contain}
+.atelier-tools,.atelier-sub,.atelier-check,.atelier-actions,.atelier-coords{display:flex;align-items:center;gap:7px}
+.atelier-tools{padding:10px 12px;flex-wrap:wrap;background:#1b202a}
+.atelier-tools.lower{padding:8px 12px;gap:10px;border-top:1px solid #2a303e}
+.atelier-tools button,.atelier-actions button,#pen-paths button{font-size:12px;min-height:29px;padding:5px 10px}
+.atelier-tools output{color:#c9d6ee;min-width:40px;font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
+.atelier-stage{flex:1;position:relative;background-color:#0d1017;background-image:radial-gradient(#30374a77 1px, transparent 1px);background-size:16px 16px;overflow:hidden}
+.atelier-stage>canvas{position:absolute;width:100%;height:100%;inset:0;touch-action:none;outline:none}
+.atelier-stage>canvas:focus-visible{outline:none}
+.atelier-inspector .atelier-label{display:grid;gap:7px;color:#b7c4da;font-size:12px}
+.atelier-label select{width:100%;min-width:0;color:#f1f4fc}
+.atelier-section{border-top:1px solid #353c4a;margin-top:14px;padding-top:13px}
+.atelier-sub b{font-size:13px}
+.atelier-sub small,.atelier-sub output{color:#9cb8e3;font-size:12px;font-variant-numeric:tabular-nums}
+.atelier-actions{margin:8px 0}
+.atelier-actions>*{flex:1}
+.atelier-check{color:#c6cddd;cursor:pointer;font-size:12px;white-space:nowrap}
+.atelier-check input{appearance:auto;accent-color:#6884f3;cursor:pointer;width:14px;height:14px}
+.atelier-coords{margin:8px 0;gap:12px}
+.atelier-coords label{min-width:0;display:flex;align-items:center;gap:6px;color:#a6b8d3;font-size:12px}
+.atelier-coords input{min-width:0;width:100%;padding:5px 8px;color:#fff}
+.atelier-coords input:disabled{opacity:.5}
+.atelier-hint,.atelier-help{color:#a6b2c5;font-size:12px;line-height:1.65}
+.atelier-hint{margin:7px 0 0}
+.atelier-help{flex:0 1 auto;max-width:calc(100% - 225px)}
+#pen-paths{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+#pen-paths:empty{display:none}
+#pen-paths button{min-width:29px;min-height:26px;padding:3px 5px}
+label[for=pen-feather]{margin-top:15px;font-size:12px}
+#pen-feather{margin-top:4px}
+#advanced{border-color:#425274;color:#d9e4ff;background:#202838}
+#advanced:hover{background:#2f3d56}
+@media(max-height:765px){
+ .atelier-section{padding-top:8px;margin-top:10px}
+ .atelier-actions{margin:6px 0}
+ .atelier-hint{font-size:11px;line-height:1.5}
+ .atelier-inspector{padding:11px 13px}
+ .atelier-tools,.atelier-tools.lower{padding:7px}
+ #modal:has(.atelier) #modal-actions{padding-block:8px}
+}
+@media(max-width:1120px){
+ .atelier-tools,.atelier-tools.lower{gap:4px}
+ .atelier-tools button{padding-inline:7px;gap:4px}
+ #command>#title{max-width:20vw}
+}
+@media(max-width:920px){
+ .atelier{grid-template-columns:minmax(0,1fr) 230px}
+ .atelier-inspector{padding:10px}
+ .atelier-tools button{font-size:11px}
+ .atelier-tools button:not(:is([data-pen^=zoom-],.icon)) svg{display:none}
+ .atelier-help{font-size:11px;max-width:calc(100% - 220px)}
+ #command>#saved{display:none}
+}
+.rig-open{margin-bottom:7px;color:#d4f9f1;background:#1c3d43;border-color:#377979}
+.rig-editor{grid-template-columns:minmax(0,1fr) clamp(269px,23vw,314px)}
+#rig-stage{background:radial-gradient(ellipse at 50% 42%,#2c4056,#1c2838 49%,#101721 92%)}
+.rig-readout{display:grid;gap:3px;pointer-events:none;position:absolute;left:15px;top:15px;background:#0b142097;border:1px solid #afbfff21;border-radius:8px;padding:8px 12px;color:#b0bdcf;font-size:11px;font-variant-numeric:tabular-nums}
+.rig-readout b{font-weight:600;color:white;font-size:13px}
+.rig-parts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+.rig-parts button.rig-shifted::after{content:"";border-radius:50%;width:5px;height:5px;background:#ffdb92}
+.rig-mode{margin:5px 0 7px}
+#rig-mode-hint{min-height:34px}
+.rig-parts button{padding:4px;font-size:12px;min-height:29px}
+.rig-axis{--axis:#ff8c99;display:flex;align-items:center;gap:7px;padding:5px 0;border-radius:5px}
+.rig-axis[data-axis="1"]{--axis:#70e2bc}
+.rig-axis[data-axis="2"]{--axis:#83b2ff}
+.rig-axis label{display:flex;align-items:center;font-size:12px;gap:6px;white-space:nowrap}
+.rig-axis b{display:inline-block;font:700 11px/20px "Segoe UI";width:20px;text-align:center;border-radius:4px;color:var(--axis);background:#141820}
+.rig-axis.is-axis b{background:var(--axis);color:#11192b}
+.rig-axis input[type=number]{width:58px;min-width:58px;font-size:12px;text-align:right;font-variant-numeric:tabular-nums;padding:5px 6px}
+.rig-axis input[type=range]{min-width:48px;margin:0}
+.rig-axis input::-webkit-slider-thumb{border-color:var(--axis)}
+.rig-axis input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--axis) var(--pct,50%),#485467 var(--pct,50%))}
+.rig-editor .atelier-check{margin:5px 0}
+.rig-editor #rig-name{padding:7px 9px}
+#rig-result.saved{color:var(--green)}
+#rig-presets{max-width:100%;text-overflow:ellipsis}
+@media(max-width:1010px){.rig-editor{grid-template-columns:minmax(0,1fr) 254px}.rig-readout{top:8px;left:8px}}
+@media(max-height:760px){.rig-editor .atelier-actions{margin:4px 0}.rig-parts{margin:6px 0}.rig-axis{padding:2px 0}.rig-editor .atelier-section{margin-top:8px;padding-top:6px}}
+.closet,.closet-save{display:grid;gap:14px}
+.closet-head,.closet-info{display:flex;align-items:center;gap:9px}
+.closet-head input{width:min(330px,56%)}
+.closet-info select{width:auto}
+.closet-info strong{max-width:24%}
+.closet-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));align-content:start;min-height:min(42vh,320px);max-height:52vh;overflow:auto}
+.closet-card{height:auto;display:grid;gap:5px;text-align:left;grid-template-columns:minmax(0,1fr);padding:8px;border-radius:10px;white-space:normal}
+.closet-card[aria-pressed=true]{border-color:#8baeff;background:#273752;box-shadow:inset 0 0 0 1px #8baeff}
+.closet-card small,.closet-info{color:#b2bfd5}
+.closet-image{display:block;width:100%;border-radius:6px;background:radial-gradient(ellipse at 50% 80%,#435575,#141927)}
+.closet-empty{grid-column:1/-1;align-self:center;text-align:center;padding:12vh 10px;color:#aabbd1}
+.closet-empty b{display:block;font-size:16px;color:white;margin-bottom:10px}
+.closet-save{grid-template-columns:37% 1fr;align-items:center;gap:18px}
+.closet-save p{line-height:1.65}
+.closet-save label{margin-bottom:12px}
+/* A dragon or squid can have more joints than fit in the side column. */
+.mob-editor .rig-parts{position:relative;max-height:127px;gap:4px;overflow:auto;overscroll-behavior:contain}
+.mob-editor .rig-parts button{min-width:0;white-space:nowrap;font-size:12px;padding:3px;gap:3px;min-height:28px}
+.mob-editor .mob-phase,.mob-editor .mob-pair,.mob-naming>div{display:flex;align-items:center;gap:7px}
+.mob-editor .mob-phase{margin-top:9px;font-size:12px;color:#b7c4da}
+.mob-editor .mob-phase[hidden],.mob-editor [hidden]{display:none}
+.mob-editor .mob-phase input{flex:1;min-width:0}
+.mob-editor .mob-phase output{font-variant-numeric:tabular-nums;text-align:right;min-width:37px}
+.mob-editor .mob-pair button,.mob-editor .mob-naming button{font-size:12px;padding:5px 8px}
+.mob-editor .mob-naming input{flex:1;min-width:0}
+.mob-editor .mob-naming{margin-top:10px}
+.mob-editor .mob-pair{margin-top:6px}
+.mob-editor #rig-mode-hint{min-height:0}
+.mob-editor #rig-result{min-height:20px}
+@media(max-height:760px){.mob-editor .rig-parts{max-height:94px}}

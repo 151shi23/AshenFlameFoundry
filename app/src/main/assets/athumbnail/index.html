@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-CN" data-language-pending>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; img-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' https://piston-data.mojang.com https://textures.minecraft.net https://playerdb.co https://vzge.me; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>AThumbNail · 视频封面（测试版）</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="atelier.css"><link rel="stylesheet" href="workshop.css"><link rel="stylesheet" href="look.css"><link rel="stylesheet" href="editing.css"><link rel="stylesheet" href="crowd-editor.css">
+<link rel="stylesheet" href="editor-ui.css">
+<link rel="stylesheet" href="render-settings.css">
+<link rel="stylesheet" href="scene-tree.css">
+<link rel="stylesheet" href="creature-stage.css">
+<link rel="stylesheet" href="head-picker.css">
+<link rel="stylesheet" href="build-studio.css">
+<link rel="stylesheet" href="trace-layer.css">
+<link rel="stylesheet" href="language.css">
+<script defer src="poses.js"></script>
+<script defer src="textures.js"></script>
+<script defer src="held.js"></script>
+<script defer src="lighting.js"></script>
+<script defer src="rig.js"></script>
+<script defer src="mob-catalog.js"></script>
+<script defer src="mob-rig.js"></script>
+<script defer src="mob-kits.js"></script>
+<script defer src="mob-wildlife.js"></script>
+<script defer src="mob-herds.js"></script>
+<script defer src="mob-water.js"></script>
+<script defer src="mob-flight.js"></script>
+<script defer src="mob-nether.js"></script>
+<script defer src="mob-villagers.js"></script>
+<script defer src="mob-models.js"></script>
+<script defer src="mobs.js"></script>
+<script defer src="vendor/fflate-0.8.2.js"></script>
+<script defer src="vanilla-index.js"></script>
+<script defer src="particle-index.js"></script>
+<script defer src="particle-catalog.js"></script>
+<script defer src="particle-shading.js"></script>
+<script defer src="particles.js"></script>
+<script defer src="particle-stage.js"></script>
+<script defer src="profiles.js"></script>
+<script defer src="labels-mc.js"></script>
+<script defer src="vanilla.js"></script>
+<script defer src="assets/structures.js"></script>
+<script defer src="android-resources.js"></script>
+<script defer src="block-entities.js"></script>
+<script defer src="voxel-models.js"></script>
+<script defer src="resource-names.js"></script>
+<script defer src="packs.js"></script>
+<script defer src="realm.js"></script>
+<script defer src="sky.js"></script>
+<script defer src="sky-field.js"></script>
+<script defer src="shadow-map.js"></script>
+<script defer src="water.js"></script>
+<script defer src="volume.js"></script>
+<script defer src="navigation-shader.js"></script>
+<script defer src="navigation-mesh.js"></script>
+<script defer src="navigation-pass.js"></script>
+<script defer src="navigation-renderer.js"></script>
+<script defer src="scenery.js"></script>
+<script defer src="world-import.js"></script>
+<script defer src="model-pack.js"></script>
+<script defer src="head-index.js"></script>
+<script defer src="head-items.js"></script>
+<script defer src="marks.js"></script>
+<script defer src="effects.js"></script>
+<script defer src="draw-effects.js"></script>
+<script defer src="platform.js"></script>
+<script defer src="inventory-icons.js"></script>
+<script defer src="overlays.js"></script>
+<script defer src="vendor/unifont-16.0.04.js"></script>
+<script defer src="pixel-font.js"></script>
+<script defer src="game-ui.js"></script>
+<script defer src="crafting-book.js"></script>
+<script defer src="title-depth.js"></script>
+<script defer src="vendor/cover-fonts.js"></script>
+<script defer src="title-materials.js"></script>
+<script defer src="first-person.js"></script>
+<script defer src="title-overlap.js"></script>
+<script defer src="labels.js"></script>
+<script defer src="crowd.js"></script>
+<script defer src="catalog.js"></script>
+<script defer src="realm-scenes.js"></script>
+<script defer src="references.js"></script>
+<script defer src="staging.js"></script>
+<script defer src="night.js"></script>
+<script defer src="duel.js"></script>
+<script defer src="scene-visibility.js"></script>
+<script defer src="scene-stage.js"></script>
+<script defer src="creature-stage.js"></script>
+<script defer src="stage-lights.js"></script>
+<script defer src="crowd-scene.js"></script>
+<script defer src="crowd-workers.js"></script>
+<script defer src="crowd-render.js"></script>
+<script defer src="layer-depth.js"></script>
+<script defer src="compose.js"></script>
+<script defer src="cast.js"></script>
+<script defer src="templates.js"></script>
+<script defer src="assets/layouts.js"></script>
+<script defer src="assets/poses-fit.js"></script>
+<script defer src="assets/tones.js"></script>
+<script defer src="assets/reviewed.js"></script>
+<script defer src="template-fit.js"></script>
+<script defer src="look-import.js"></script>
+<script defer src="look-grade.js"></script>
+<script defer src="project.js"></script>
+<script defer src="player-skins.js"></script>
+<script defer src="panels.js"></script>
+<script defer src="frame-strip.js"></script>
+<script defer src="particle-panel.js"></script>
+<link rel="stylesheet" href="particle-panel.css">
+<script defer src="capes.js"></script>
+<script defer src="focus.js"></script>
+<script defer src="flight-keys.js"></script>
+<script defer src="flight.js"></script>
+<script defer src="crowd-editor.js"></script>
+<script defer src="render-settings.js"></script>
+<script defer src="build-field.js"></script>
+<script defer src="build-brush.js"></script>
+<script defer src="build-preview.js"></script>
+<script defer src="build-studio.js"></script>
+<script defer src="finder-stage.js"></script>
+<script defer src="scene-light.js"></script>
+<script defer src="composition-guide.js"></script>
+<script defer src="workspace.js"></script>
+<script defer src="cameras.js"></script>
+<script defer src="day-cycle.js"></script>
+<script defer src="scene-tree.js"></script>
+<script defer src="viewfinder.js"></script>
+<script defer src="dialogs.js"></script>
+<script defer src="masks.js"></script>
+<script defer src="gizmos.js"></script>
+<script defer src="duel-controls.js"></script>
+<script defer src="comparison.js"></script>
+<script defer src="trace-layer.js"></script>
+<script defer src="updater.js"></script>
+<script defer src="desktop.js"></script>
+<script defer src="export.js"></script>
+<script defer src="variants.js"></script>
+<script defer src="pose-library.js"></script>
+<script defer src="model-controls.js"></script>
+<script defer src="mod-import.js"></script>
+<script defer src="mod-library.js"></script>
+<script defer src="look-ui.js"></script>
+<script defer src="vendor/readings.js"></script>
+<script defer src="search-base.js"></script>
+<script defer src="library.js"></script>
+<script defer src="assets/ideas.js"></script>
+<script defer src="assets/inspirations.js"></script>
+<script defer src="assets/title-matches.js"></script>
+<script defer src="ideas.js"></script>
+<script defer src="pen.js"></script>
+<script defer src="advanced.js"></script>
+<script defer src="pose-viewport.js"></script>
+<script defer src="mob-studio.js"></script>
+<script defer src="pose-studio.js"></script>
+<script defer src="characters.js"></script>
+<script defer src="workshop-data.js"></script>
+<script defer src="workshop-use.js"></script>
+<script defer src="workshop-ui.js"></script>
+<script defer src="search-catalog.js"></script>
+<script defer src="head-picker.js"></script>
+<script defer src="pov-controls.js"></script>
+<script defer src="find-tool.js"></script>
+<script defer src="editing.js"></script>
+<script defer src="canvas-stage.js"></script>
+<script defer src="layer-order.js"></script>
+<script defer src="direct-pose.js"></script>
+<script defer src="pixel-editor.js"></script>
+<script defer src="display-styles.js"></script>
+<script defer src="game-ui-editor.js"></script>
+<script defer src="appearance.js"></script>
+<script defer src="language-en.js"></script>
+<script defer src="language.js"></script>
+<link rel="stylesheet" href="android-editor.css">
+<script defer src="android-editor.js"></script>
+<script defer src="studio.js"></script>
+</head><body>
+<header id="host">
+ <div class="brand"><button type="button" id="android-back" aria-label="返回工具箱">‹</button><img alt="" src="icon.svg"><b>A<span>Thumb</span>Nail</b></div>
+ <nav class="tabs" aria-label="工作区">
+  <button data-action="templates" aria-current="page" title="浏览封面模板"><i data-icon="image"></i>2D 画布<span class="beta">测试版</span></button>
+  <button data-action="space" title="在 3D 画布放置角色，调整镜头和光影"><i data-icon="box"></i>3D 布景</button>
+  <button data-action="pose-studio" title="单独打开角色编排窗口"><i data-icon="user"></i>动作编排</button>
+  <button data-action="pack"><i data-icon="paint"></i>材质包</button>
+  <button data-action="vault"><i data-icon="box"></i>素材库</button>
+  <button data-action="ideas" title="按领域、配色和构图找封面参考"><i data-icon="library"></i>参考库</button>
+ </nav>
+ <div class="fill"></div>
+ <button type="button" id="change-language" class="flat language-switch" title="界面语言" aria-label="界面语言" aria-haspopup="dialog" data-choose-language><b lang="en" translate="no">EN</b></button>
+ <button type="button" id="appearance" class="flat" title="切换界面风格"><i data-icon="paint"></i><span>外观</span></button>
+ <button type="button" id="android-about" class="flat" aria-label="AThumbNail 作者与许可">Goatamos-oss · MIT</button>
+ <button class="icon" title="使用说明" data-action="help" aria-label="使用说明"><i data-icon="info"></i></button>
+</header>
+<div id="command">
+ <button class="flat" data-action="new-document" title="新建工程或选择布局"><i data-icon="plus"></i> <span>新建工程</span></button>
+ <i data-icon="next"></i>
+ <button id="title" class="flat" data-action="rename" title="重命名封面">新建封面</button>
+ <span id="saved" aria-live="polite">正在打开</span>
+ <div class="fill"></div>
+ <button class="find-tool" title="全局搜索 (Ctrl+K)" aria-label="全局搜索" aria-keyshortcuts="Control+k Meta+k" data-action="find-tool" aria-haspopup="dialog"><i data-icon="search"></i><span>全局搜索</span><kbd>Ctrl K</kbd></button>
+ <button class="icon" id="undo" data-action="undo" title="撤销 Ctrl+Z" aria-label="撤销" disabled><i data-icon="undo"></i></button>
+ <button class="icon" id="redo" data-action="redo" title="重做 Ctrl+Y" aria-label="重做" disabled><i data-icon="redo"></i></button>
+ <button data-action="project-settings" class="frame-settings" title="工程设置 · 修改画幅与导出分辨率"><i data-icon="tune"></i><span>工程设置</span><b>16:9</b></button>
+  <button data-action="advanced" id="advanced" title="钢笔蒙版、曲线与边缘羽化"><i data-icon="pen"></i>进阶设置</button>
+ <button data-action="project" id="project"><i data-icon="save"></i>工程<i data-icon="down"></i></button>
+ <button class="primary" data-action="export"><i data-icon="export"></i>导出封面</button>
+</div>
+<main id="editor">
+ <aside class="panel" id="library">
+  <div class="cap"><i data-icon="grip"></i><strong id="library-title">封面制作</strong><span class="fill"></span><button class="icon" data-action="fold-left" title="收起左栏" aria-label="收起左栏"><i data-icon="back"></i></button></div>
+  <div id="steps"></div><div id="filter"></div><div id="choices" class="scroll"></div>
+  <div id="advance"></div>
+ </aside>
+ <section class="center">
+  <div id="preview" class="panel">
+   <div class="cap">
+    <button class="icon" id="expand-left" data-action="fold-left" aria-label="展开左栏" title="展开左栏"><i data-icon="next"></i></button>
+    <div class="edit-strip" id="canvas-tools" role="group" aria-label="画布工具">
+     <button data-action="canvas-select" aria-pressed="true" title="选择与框选 (V)"><i data-icon="cursor"></i>选择</button>
+     <button hidden data-action="canvas-stand" aria-pressed="false" title="在画布上调整 3D 站位 (G)"><i data-icon="feet"></i>站位</button>
+     <button data-action="canvas-pose" aria-pressed="false" title="在预览中拖关节摆动作 (P)"><i data-icon="bone"></i>动作</button>
+     <button data-action="canvas-split" aria-pressed="false" title="开启分屏或编辑分屏设置"><i data-icon="split"></i>分屏</button>
+     <button data-action="open-looks" title="标题、元素与光效"><i data-icon="type"></i><span>字效</span></button>
+     <button data-action="pixel-open" title="绘制像素对象 (B)"><i data-icon="pixel"></i><span>像素画</span></button>
+    </div><span class="fill"></span>
+    <button hidden class="flat" id="reframe" data-action="reframe" title="保留当前镜头与光影，重新取景"><i data-icon="camera"></i>重新取景</button>
+    <button class="flat source-info" id="source" data-action="source" title="查看作者与原视频，导入离线原图">来源</button>
+    <button id="compare" class="flat" data-action="compare" aria-pressed="false"><i data-icon="split"></i>原封面</button>
+    <button data-action="mini" id="mini" aria-pressed="false" class="flat"><i data-icon="phone"></i>缩略图</button>
+    <button data-action="fold-right" class="icon" id="expand-right" aria-label="展开右栏" title="展开右栏"><i data-icon="back"></i></button>
+   </div>
+   <div id="stage" tabindex="0" aria-label="封面预览。拖动角色或元素，方向键微调">
+    <div id="surface">
+     <canvas width="1280" height="720" id="photo" aria-label="实时封面"></canvas>
+     <img id="original" hidden alt="原视频封面对比">
+     <input id="compare-position" type="range" min="0" max="100" value="0" aria-label="对照分隔线，左侧为当前封面，右侧为模板原图" hidden>
+     <div id="compare-line" aria-hidden="true" hidden><i data-icon="split"></i></div>
+     <div id="guide" hidden></div><div id="alignment-hints" aria-hidden="true"></div><div id="footprints" hidden></div><div id="outline" hidden></div><div id="edit-pins" hidden></div><div id="duration" hidden>12:34</div>
+    </div>
+    <div id="busy" role="status">正在读取本地素材…</div>
+   </div>
+   <div class="preview-tools">
+    <div id="compare-tools" hidden>
+     <button id="split-reference" data-action="split-reference"><i data-icon="split"></i><span>左右对照</span></button>
+     <button data-action="compare" class="flat">返回编辑</button>
+     <span class="short-tip" id="compare-tip">拖动画面可左右对照</span>
+    </div>
+    <button id="guides-btn" data-action="guides" class="icon" aria-pressed="true" aria-label="显示编辑控制点" title="显示或隐藏控制点 (H)"><i data-icon="focus"></i></button>
+    <button data-action="grid" class="icon" aria-pressed="false" aria-label="显示构图辅助" title="显示或隐藏辅助线"><i data-icon="grid"></i></button>
+    <button data-action="composition-guide" class="flat composition-menu" title="辅助线、时长安全区和拖动吸附">构图</button>
+    <button id="trace-tool" data-action="trace-layer" class="flat trace-tool" title="导入图片叠加对照 · 反斜杠切换显示" aria-expanded="false"><i data-icon="layers"></i>对照图</button>
+    <button data-action="clean" class="icon" aria-pressed="false" aria-label="仅看背景" title="仅看背景"><i data-icon="mountain"></i></button>
+    <span class="short-tip" id="cursor-tip">拖动人物调整站位</span>
+    <div class="fill"></div>
+    <button data-action="zoom-out" class="icon" aria-label="缩小预览" title="缩小预览"><i data-icon="minus"></i></button>
+    <button id="scale" data-action="fit" class="flat" title="还原全图">适应</button>
+    <button data-action="zoom-in" class="icon" aria-label="放大预览" title="放大预览"><i data-icon="plus"></i></button>
+    <button data-action="maximize" class="icon" title="专注预览" aria-label="专注预览"><i data-icon="maximize"></i></button>
+   </div>
+  </div>
+  <div id="layers" class="panel">
+   <div class="row"><b>图层</b><span id="layer-count"></span><div class="layer-edit">
+   <button data-action="copy-layers" class="flat icon" title="复制 (Ctrl+C)" aria-label="复制所选"><i data-icon="copy"></i></button>
+   <button data-action="paste-layers" class="flat icon" title="粘贴 (Ctrl+V)" aria-label="粘贴"><i data-icon="paste"></i></button>
+   <button data-action="remove" class="flat icon" title="删除 (Delete)" aria-label="删除所选"><i data-icon="trash"></i></button>
+   </div><span class="fill"></span><button id="add-army" class="flat" data-action="army" hidden><i data-icon="users"></i>添加人群</button><button class="flat" data-action="add-actor"><i data-icon="plus"></i>添加人物</button></div>
+   <div id="track" aria-label="图层，按住 Shift 可多选"></div>
+  </div>
+  <div class="status"><em></em><span id="hint">预览就绪</span><div class="fill"></div><button class="flat" id="pack-name" data-action="pack"></button></div>
+ </section>
+ <aside class="panel" id="inspector">
+  <div class="cap"><i data-icon="grip"></i><strong>调整封面</strong><div class="fill"></div><button id="reset" class="flat" data-action="reset">恢复默认</button><button class="icon" data-action="fold-right" aria-label="收起右栏" title="收起右栏"><i data-icon="next"></i></button></div>
+  <div class="bar switch" id="right-switch">
+   <button data-action="object" aria-pressed="true"><i data-icon="layers"></i>当前对象</button>
+   <button data-action="look" aria-pressed="false"><i data-icon="sun"></i>光影效果</button>
+  </div>
+  <div id="properties" class="scroll"></div>
+ </aside>
+</main>
+<div id="mobile"><button data-action="library">素材选择</button><button data-action="properties">调整参数</button><button data-action="look">光影效果</button><button type="button" class="language-switch" title="界面语言" aria-label="界面语言" aria-haspopup="dialog" data-choose-language><b lang="en" translate="no">EN</b></button></div>
+<main id="space-editor" hidden aria-label="3D 布景编辑器"></main>
+<dialog id="modal" aria-labelledby="modal-name"><div class="cap"><strong id="modal-name"></strong><span class="fill"></span><button data-action="close" class="icon" aria-label="关闭"><i data-icon="close"></i></button></div>
+<div class="scroll" id="modal-body"></div><div id="modal-actions"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<dialog id="editor-language" aria-labelledby="editor-language-title" translate="no">
+ <div class="language-brand"><img alt="" src="icon.svg" width="26" height="26"><b>A<span>Thumb</span>Nail</b></div>
+ <h1 id="editor-language-title"><span lang="zh-CN">选择界面语言</span><span lang="en">Choose your language</span></h1>
+ <div class="language-options">
+  <button type="button" lang="zh-CN" data-locale="zh-CN"><b aria-hidden="true">中</b>简体中文</button>
+  <button type="button" lang="en" data-locale="en"><b aria-hidden="true">EN</b>English</button>
+ </div>
+ <label><input type="checkbox" id="remember-editor-language" checked><span lang="zh-CN">记住选择</span> · <span lang="en">Remember my choice</span></label>
+</dialog>
+<input hidden id="file" type="file">
+<noscript>请在支持 JavaScript 的 Chrome 或 Edge 中打开。</noscript>
+</body></html>

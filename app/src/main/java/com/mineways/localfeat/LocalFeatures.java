@@ -4,9 +4,11 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.mineways.R;
+import com.mineways.athumbnail.ThumbnailActivity;
 import com.mineways.cloud.CloudFlags;
 import com.mineways.home.HomeIndex;
 import com.mineways.storage.StorageCenterActivity;
+import com.mineways.workflow.WorkflowActivity;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,7 +20,8 @@ import java.util.Map;
  * 本地功能注册表（本地功能层唯一入口）。
  *
  * <p>新增本地功能：写 Activity + 在下面 {@code static {}} 里加一行 {@code add(...)}。
- * 列表行、图标、点击 Intent、云控门禁、本地开关、计数自动生效，不需要再动
+ * 快捷入口、图标、点击 Intent、云控门禁、本地开关、计数自动生效；用 {@code homepage()}
+ * 声明在首页工具列表中展示。不需要再动
  * {@code MainActivity.LOCAL_TOOLS} / {@code HomeIndex.iconFor} / {@code HomeIndex.target}。
  *
  * <p>下架本地功能：
@@ -43,6 +46,18 @@ public final class LocalFeatures {
                 "看本机占用：缓存、导出产物各占多少；一键清理缓存，不碰已导出的文件", R.drawable.ic_storage,
                 StorageCenterActivity.class)
                 .flag("storage_on", true)
+                .build());
+        add(new LocalFeature.Builder("workflow", "工作流中心",
+                "把文件筛选、图片与模型转换串成流程，后台批量处理并打包", R.drawable.ic_workflow,
+                WorkflowActivity.class)
+                .flag("workflow_on", true)
+                .homepage()
+                .build());
+        add(new LocalFeature.Builder("athumbnail", "封面编辑 · AThumbNail",
+                "本机制作 Minecraft 封面：2D 画布、3D 布景、工程导入和图片导出", R.drawable.ic_athumbnail,
+                ThumbnailActivity.class)
+                .flag("athumbnail_on", true)
+                .homepage()
                 .build());
     }
 
@@ -161,6 +176,7 @@ public final class LocalFeatures {
         LocalFeature.Builder b = new LocalFeature.Builder(f.key, t, d == null ? "" : d,
                 iconRes > 0 ? iconRes : f.iconRes, f.target);
         if (f.paid) b.paid();
+        if (f.homepage) b.homepage();
         if (f.intentFactory != null) b.intent(f.intentFactory);
         if (f.flag != null) b.flag(f.flag, f.flagDefault);
         if (f.gate != null) b.gate(f.gate);
@@ -185,5 +201,11 @@ public final class LocalFeatures {
             }
         }
         return out;
+    }
+
+    public static List<LocalFeature> enabled(Context c, boolean homepage) {
+        List<LocalFeature> features = enabled(c);
+        features.removeIf(feature -> feature.homepage != homepage);
+        return features;
     }
 }

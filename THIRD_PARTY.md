@@ -14,6 +14,7 @@ the one shipped in the upstream project and/or in the file headers listed below.
 | 网易存档解密适配 | `app/src/main/java/com/mineways/NeteaseDecryptor.java` | 本项目 / 源码内声明 | GPL-3.0（源码头部已声明） |
 | three.js r134（OBJ 预览渲染）<br>+ OBJLoader / MTLLoader / OrbitControls | `app/src/main/assets/objviewer/lib/**` | mrdoob/three.js | MIT |
 | Blockbench（内置网页版） | `app/src/main/assets/blockbench/**` | JannisX11/blockbench | MIT |
+| AThumbNail v0.6.13（安卓适配版） | `app/src/main/assets/athumbnail/**` | [Goatamos-oss/AThumbNail](https://github.com/Goatamos-oss/AThumbNail/tree/33d0a500c466926e38a471c3a06f715d195658d2) | [MIT](app/src/main/assets/athumbnail/LICENSE)，另有[素材与第三方许可](app/src/main/assets/athumbnail/THIRD_PARTY.md)；保留 CC0 建筑与字体许可，未打包上游参考图与图库图片。安卓侧补了本机文件导入、导出及空白画布离线启动。 |
 | 3D Pen（Blockbench 内置插件） | `app/src/main/assets/blockbench/plugins/pen_3d/**` | PuddingKC / Null-K | MIT |
 | Snowstorm（内置网页版，镜像自上游 master） | `app/src/main/assets/snowstorm/**` | JannisX11/snowstorm | GPL-3.0-or-later |
 | Snowstorm 汉化字典与适配脚本（本项目自研，非上游）：`zh-dict.js`（英→中对照表）、`hans.js`（注入式安全翻译 + 导出接管），另 `index.html` 相对上游增加了两个脚本标签与中文标题 | `app/src/main/assets/snowstorm/zh-dict.js`、`hans.js`、`index.html` | MinewaysMobile | GPL-3.0（与本仓库一致）|

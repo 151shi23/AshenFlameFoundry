@@ -1,0 +1,30 @@
+.particle-group,.particle-sheet{min-width:0;max-width:100%}
+.particle-sheet .sheet-title{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:7px 0 2px;color:var(--muted);font-size:12px}
+.particle-sheet .sheet-title button{font-size:11px;padding:2px 9px;height:24px;border:0;border-radius:5px;color:var(--muted)}
+.particle-sheet .sheet-title button[aria-pressed=true]{background:var(--select);color:var(--accent)}
+.particle-sheet .tile-strip{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:3px;max-height:88px;overflow-y:auto;padding:2px 0 5px;scrollbar-width:thin}
+.particle-sheet .tile-strip button{height:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;min-width:0;width:100%;max-width:54px;background:var(--field);color:var(--muted);border:1px solid var(--line);border-radius:5px}
+.particle-sheet .tile-strip button[aria-pressed=true]{background:var(--select);color:var(--accent);border-color:var(--accent)}
+.particle-sheet button img{width:20px;height:20px;object-fit:contain;image-rendering:pixelated}
+.particle-sheet small{font-size:10px;color:inherit}
+.particle-group .particle-ref{display:flex;max-width:100%;min-height:20px;padding:0;border:0;background:none;text-align:left;white-space:normal;overflow-wrap:anywhere;font:11px/1.5 Consolas,monospace;color:var(--muted)}
+.particle-group .particle-ref .svg{width:12px;height:12px}
+.particle-group select{min-width:0;text-overflow:ellipsis}
+.particle-group .ctrl select{width:100%;max-width:100%}
+.particle-group .stand-pair select{max-width:70%}
+#lens .particle-group .ctrl{display:flex;align-items:center;justify-content:space-between}
+#lens .particle-group .ctrl input[type=color]{max-width:64px}
+#space-categories .bar button{padding-inline:3px;min-width:0}
+#vault-sub.vault-particles{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;white-space:nowrap}
+#vault-sub.vault-particles>*{flex-shrink:0}
+@media (max-height:760px){
+ #space-editor .stand-pane .particle-group .stand-pair{margin:5px 0}
+ #space-editor .stand-pane .particle-group summary{padding:5px 0}
+ #space-editor .stand-pane .particle-group .ctrl{margin-top:3px;margin-bottom:3px}
+ #space-editor .stand-pane .sheet-title{margin-top:3px}
+ #space-editor .stand-pane .particle-sheet .sheet-title button{height:22px;min-height:22px}
+ #space-editor .stand-object{padding-bottom:2px;margin-bottom:4px}
+ #space-editor .stand-pane{padding-top:2px}
+ #space-editor .stand-pane .stage-group{margin-top:4px}
+ .scene-tree .tree-scroll{max-height:125px}
+}

@@ -1,0 +1,61 @@
+.scene-tree{margin:6px 0;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:12px;overflow:hidden}
+.scene-tree header,.tree-row,.tree-edit,.tree-buttons,.tree-add,.tree-meta{display:flex;align-items:center;gap:3px}
+.scene-tree header{padding:2px 4px;background:var(--head)}
+.scene-tree :is(button,.tree-icon){padding:3px 5px;gap:5px;font-size:12px;min-width:0;white-space:nowrap;border:1px solid transparent;background:transparent;height:26px;border-radius:5px;box-shadow:none}
+.scene-tree button:hover{background:var(--hover);border-color:var(--line-hi)}
+.scene-tree button:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+.scene-tree summary button{float:right;color:var(--muted);height:20px;font-size:11px}
+.scene-tree svg{flex:none;width:14px;height:14px}
+.scene-tree [data-tree-action=toggle],.tree-row .tree-name{flex:1;justify-content:flex-start}
+.scene-tree [aria-expanded=true] svg{transform:rotate(90deg)}
+.scene-tree [data-tree-action=toggle] b{font-size:13px}
+.scene-tree small{font-size:11px;color:var(--muted)}
+.scene-tree .tree-icon,.tree-meta span:not(:first-child){flex:none;width:26px;text-align:center;padding:0}
+.scene-tree .tree-icon[aria-pressed=false]{color:var(--dim)}
+.scene-tree .tree-icon[aria-pressed=true]{color:var(--accent)}
+.scene-tree [data-tree-action=locked][aria-pressed=true]{color:#e7b264}
+.scene-tree [data-tree-action=shot][aria-pressed=true]{color:var(--green)}
+.scene-tree [data-tree-action=shot][aria-pressed=false]{color:transparent}
+.scene-tree [data-tree-action=shot]{position:relative}
+.scene-tree [data-tree-action=shot]:before{position:absolute;content:'';width:16px;height:16px;border:1px solid var(--line-hi);border-radius:5px;pointer-events:none}
+.tree-scroll{max-height:clamp(116px,22vh,251px);overscroll-behavior:contain;overflow:auto;padding:0 4px 4px;scrollbar-width:thin}
+.tree-meta{position:sticky;top:0;z-index:2;padding:6px 2px;font-size:11px;color:var(--muted);background:var(--field)}
+.tree-meta span:first-child{flex:1;display:flex;align-items:center;gap:4px}
+.tree-scroll details{margin:1px 0;padding:0;border:none;background:none}
+.scene-tree .tree-scroll summary{display:list-item;min-height:20px;height:22px;font-size:11px;margin:0;padding:1px 3px;line-height:21px;color:var(--muted);list-style:revert;cursor:pointer;overflow:hidden}
+.tree-scroll summary span{display:inline-block;max-width:75%;vertical-align:top}
+.tree-row{padding:0 2px;border-radius:5px}
+.tree-row.is-selected{background:var(--select)}
+.tree-row.dim .tree-name{opacity:.55}
+.tree-row .tree-name{height:27px;text-align:left}
+.tree-row .tree-name svg{color:var(--muted)}
+.tree-row .tree-name[aria-pressed=true] svg{color:var(--accent)}
+.tree-row i{color:var(--green);font-size:10px;font-style:normal}
+.tree-row .tree-name[aria-pressed=true]{background:none;border-color:transparent}
+.tree-buttons,.tree-add,.tree-edit{flex-wrap:wrap;padding:4px;border-top:1px solid var(--line)}
+.tree-buttons button,.tree-add button,.tree-edit button{font-size:11px;border-color:var(--line);background:var(--card);padding:2px 6px}
+.tree-buttons button[aria-pressed=true]{background:var(--select);color:var(--accent);border-color:var(--accent)}
+.tree-buttons button:last-child{margin-left:auto}
+.tree-edit input{width:0;flex:1;min-width:0;font-size:12px}
+.scene-tree input[type=search]{margin:6px 5px 0;width:calc(100% - 10px);font-size:12px}
+#space-editor .scene-tree:not([hidden])~#lens .stand-title{display:none}
+@media (max-height:760px){.tree-scroll{max-height:140px}}
+/* A single row replaces the repeated selector, insertion strip and detach toolbar. */
+#space-editor .stand-object{display:flex;align-items:center;gap:3px;min-width:0;padding:0 0 6px;border-bottom:1px solid var(--line);margin-bottom:7px}
+#space-editor .stand-object strong{display:none;flex:1;min-width:0;font-size:13px;padding-left:3px}
+#space-editor .stand-object #stand-person{margin-right:auto;flex:1;min-width:0;max-width:100%;height:30px;padding:0 6px}
+#space-editor .scene-tree.expanded:not([hidden])~#lens .stand-object.all-placed strong{display:block}
+#space-editor .scene-tree.expanded:not([hidden])~#lens .stand-object.all-placed #stand-person{display:none}
+#space-editor .stand-object button{color:var(--muted);height:29px;min-width:29px;width:29px;padding:4px;background:transparent;border:1px solid transparent}
+#space-editor .stand-object button:is(:hover,:focus-visible){color:var(--accent);border-color:var(--line);background:var(--hover)}
+#space-editor .stand-object #stand-detach:hover{color:#e76c6c}
+#space-editor .stand-object svg{width:15px;height:15px}
+#space-editor .stand-pane .stage-group{margin-top:6px}
+#space-editor .stand-pane .stage-group summary{padding:8px 0}
+#space-editor .scene-tree .tree-buttons{padding:3px 5px;gap:0}
+#space-editor .tree-buttons>button{flex:1;border:0;border-radius:4px;font-size:12px;min-height:27px}
+#space-editor .tree-buttons>button:not(:hover):not([aria-pressed=true]){background:transparent;color:var(--muted)}
+#space-editor .tree-buttons>button[aria-expanded=true] svg{transform:rotate(180deg)}
+.tree-actions{display:flex;align-items:center;flex-basis:100%;gap:4px;padding:4px 0 1px}
+.tree-actions button{flex:1}
+.tree-actions small{padding:0 4px}

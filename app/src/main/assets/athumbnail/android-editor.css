@@ -1,0 +1,19 @@
+#android-back {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.5rem;
+}
+
+#android-about { min-height: 44px; }
+[data-action="workshop"], [data-action="publish-template"], [data-action="update"], [data-action="compare"], #compare-tools {
+  display: none !important;
+}
+@media (max-width: 640px) {
+  #android-about { font-size: .75rem; }
+  #host .brand img { display: none; }
+}

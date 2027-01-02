@@ -37,6 +37,7 @@ public final class LocalFeature {
     public final String desc;
     public final int iconRes;
     public final boolean paid;
+    public final boolean homepage;
     public final Class<? extends Activity> target;
     public final IntentFactory intentFactory;
     /** 云控开关名（空 = 不受云控控制，只受本地开关与 enabled 控制）。 */
@@ -52,6 +53,7 @@ public final class LocalFeature {
         this.desc = b.desc;
         this.iconRes = b.iconRes;
         this.paid = b.paid;
+        this.homepage = b.homepage;
         this.target = b.target;
         this.intentFactory = b.intentFactory;
         this.flag = b.flag;
@@ -80,6 +82,7 @@ public final class LocalFeature {
         private final int iconRes;
         private final Class<? extends Activity> target;
         private boolean paid;
+        private boolean homepage;
         private IntentFactory intentFactory;
         private String flag;
         private boolean flagDefault = true;
@@ -99,6 +102,12 @@ public final class LocalFeature {
         /** 白名单档（仅影响标签与云端默认档位展示，不改变云端判定）。 */
         public Builder paid() {
             this.paid = true;
+            return this;
+        }
+
+        /** 在首页工具列表和搜索中展示，代替关于页快捷入口。 */
+        public Builder homepage() {
+            this.homepage = true;
             return this;
         }
 

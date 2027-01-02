@@ -1,0 +1,62 @@
+// Java player profile snapshots. Hashes point to textures.minecraft.net.
+// Account names, UUIDs, texture IDs and arm models checked on 2026-12-13.
+window.JavaProfiles=[
+ ["FlameFrags","8ff756646afd4b6f96775d8120943f10","d73bc7ef256c57c86c5670ac2748254ba351dd52bef1bedcf8750dc22c0ae774",true],
+ ["Wemmbu","8af6c50833d54861b5c2dce1c16c6fae","542cde2d44ae49d0543a3c432804a8108119f6fd8955d03ac4bd23ef6da8db9b",false],
+ ["Jaden_MAN","c4c1ab67898a4476ba941b1d42f89981","ecb2bb8634b0c330ddb3dbe9ad6bce26048385c504492e452ae97302c7d4aad0",false],
+ ["ParrotX2","b3a16c940898417ea6e5ffc2ed411dfb","dd52aab89750dbf78763e053ed0677f6cd02de278a06d8f5aef3688c41ff922d",true],
+ ["SpokeIsHere","734abedf785e4424a42b32f953c3c78d","3f99a5b89dc0f80dc390ab372c77ac097a591c873a3d58f0a671eefeff7be338",true],
+ ["Flowtives","05aee93819b641a9a3d28470d597cdf9","2cbc951eb2b49f21e7c4dc3a85ac49217e3406758fd85316c651d640dc41a951",true],
+ ["ClownPierce","9eec2157c0cb484698c2fd1a7cd2b88f","4af06f760edd370319beff5b34f21a6cd3c7ccbfd66e7d96f68b19f8a8485182",true],
+ ["Sponker","c4ffa88920f54f75b6095798e1a15e71","225f3a6a3e2d96683e2d491d4b2a4b681eedeac36c167178c2bafe6b8b95cb6e",true],
+ ["Swight","ebd7af32759e41e2b2279eeb8576d609","604c4c6fecf547508c20147a2b8312cec8c834772259cfd830f10ffef3dbdbf2",true],
+ ["Sharpness","c0d80f5a3317441985fc71593fb69e11","ccc1fed1de2718d061e205f5e3d7a182fdf02709acf1abe59581e699dad81dbe",false],
+ ["SharpnessYT","4142c2450d7d4c7fa98938d3b6bc56c8","f8799a3070a2e9ccae6f88d24452994dd60bf91d8c78fda1fe657c2bfb49eab2",true],
+ ["MinuteTech","c520a2dd62464da9977ed2e762574b89","74cb67b1fc65d16cff5f48292abde708a106eaa577e8515a0888a365e8d7a506",true],
+ ["ManePear","b01d1c8d4c5d4a4f9592fd082bd8f5b1","49d830e31c69884a0b22a796194e628107dcfca2e76c2e4ca378ea5c44f6dfe6",true],
+ ["TheobaldTheBird","1b423bc029d14595a83d4c8670fcbda4","f414bfc1c29594e9b0bdd3c4021fc7f05e5b0e755cc34b49445878cef03e3dd0",false],
+ ["aCookieGod","e6b69bb608264073a61b13137b5dc8f1","44c0ead57729fec8f4fe38c19c7a5d625b9334059187a2d5641368b976311e2",false],
+ ["TheG0DofWar","bd015747dc49445ea04987a10c9333b6","1b6a760a5ff4f0348cee688258d1f6e200006191c4a59e9f0eee6cacce01e5b7",false],
+ ["Derapchu","68ec42a99c3d4538afe574cc9d8e06b6","650e7feb3620da871b3ccd085b08666e9a82801ff690b82a37c61106b597cda3",true],
+ ["SargeLAW","260049270a584213906df1991acf838c","c11addf6e0bca930a4fba027bf878df9d63d3616736a12235062e1ef9314e336",false],
+ ["LettuceK","22e89e4b02d04570bfecc661af81f516","bb1dea6eab065c3ea2c56cc2e584d088548a36af8e529a07e36b244a654dd9a1",true],
+ ["eggchan","b3da07f4d6b24345a880c6287cfc7573","6cd162746926be3c8eae4cbb55ca8940c38e2b246ba5b5e9eb35050ea28c6315",false],
+ ["ItzRealMe","06ec3577329945fabbdf613b1f86c8ab","ab80a07f007654abe20a4ca1bde58b5eadcd0faa63c2f51f16c268dbb56d2f66",false],
+ ["Purpled","1218cdf352bd4e18ba24d4b202ec85f3","97e23cadb7bb0ba60060707a47976f7a4238e97fa594aea8d2cdb20c77db7b23",false],
+ ["Technoblade","b876ec32e396476ba1158438d83c67d4","8c907a7f4f0c3a6c9c9b79348f7bf1993695b6d2eae2fab704a1a4d9b8288cbe",false],
+ ["Dream","ec70bcaf702f4bb8b48d276fa52a780c","ca93f6fc40488f1877cda94a830b54e9f6f54ab58a5453bad5c947726dd1f473",true],
+ ["Notch","069a79f444e94726a5befca90e38aaf5","292009a4925b58f02c77dadc3ecef07ea4c7472f64e0fdc32ce5522489362680",false],
+ ["conexion","d2be01d3f423421bbe4dcb72f2a0ae47","4d717372d1222e2fa2d5b3f0863f0f22f8f34094347c0f5f81b0f799ca39c3c5",false],
+ ["conexi0n","4a3c49051123440cb15097023af9cfdf","ed6f84d9375d07cb864de1f25384fbeafd3384492228f8a1c80b4770055c5094",true],
+ ["PrinceZam","cae282bbaf8e4b26822f556100c1d215","8b39dd5b3ce334fa43ff0f4ab284c17b3fc368c9cef2db9cbe49cef8cc38a3f8",true],
+ ["Vitalasy","25e557ebb9d6482b9a909dea32f84112","ea63c5fab3b0810f4a95b9c4df80bea261e21e4ef4fdf35d6baffab1d390799",false],
+ ["rekrap2","8fc93aecda5b4f699cf76694116eaf11","82cad6877bf05bbeb2220278f603a182c00393250451b4aadcdadb63b78e736b",false],
+ ["Reddoons","17aa132be56e49f687a87ea10514ba25","c0e7ff36ae28e692b9fc936f863bad7471c46b61c0a676cb582cbc93854f7b4e",false],
+ ["Boosfer","4232c61f56db4d4cbdc24dbd406a3575","28c835bd73191a8a128fe25e891c1ef15458aafefcc8ef46df66dabcef818092",true],
+ ["PlanetLord","79cbd6b6eac942019ff5c029075fcace","9c574d53cf91eb9892b71c8b999a6514058ee16863d63783c5a020eaa611f13c",false],
+ ["Spepticle","8fcd0a52c4fc42af8a029530072fbd5f","d92b0d77a3fe7cd7fc975abf5982178741a9f73c19d372a6b12b3db8bc769321",false],
+ ["AiroKun","71ca9d6621714640bbaad4edbedac1fb","736eb7494eb417e0cfbbcb1eaf85dc9b0aeb78a7c556282374456b858db9c4ab",true],
+ ["Feinberg","9a8e24df4c8549d696a6951da84fa5c4","af409331719bcdcde147bd4a8e3be51cef28142905e79323f8c74e9ca44e4751",false],
+ ["fruitberries","4d2eb01544af45ae9a2ca6a7bcbae7a4","c7da247eafeae6bd7dcabe776207b39d6e8d400aaadf9cb8bbe36bde7a1eace6",false],
+ ["Doly","b2bbbb8bfad641b89afd6b73ce93771f","e4168bce26317711430ad8fe8080cc8853b3ebeafd53d7997eaf489f7567b8ea",false],
+ ["Rasplin","4d478f72f71f42ad8b9de244a456b863","ca5f4cce066cd4d69fed3aee76b314d7de67aed2de6f9d2ae0f3e2e63f13f068",true],
+ ["Marlowww","d219c8eed32e4da2b22e0aa69d36c88a","5e999afeb619d2f95ae2267b9e818602980cba1a8b1a4983288559d9cdcedb69",true],
+ ["Kaboodle","c6fd49f0fea0468f8f1efb93a611b18d","8783c263fc5fd4b1d7a38ae7edb3fb4f8f06b49ea2b830b42b69c83e6d935bef",false],
+ ["Branzy","6036d3cd519b4b599b9cefa7f546704c","226c617fde5b1ba569aa08bd2cb6fd84c93337532a872b3eb7bf66bdd5b395f8",true],
+ // Archive entry. Pixel-checked against https://namemc.com/skin/4cf4ff239e28960f
+ ["AiroKun-Classic","71ca9d6621714640bbaad4edbedac1fb","e02cf8b9c5fa7a338d9f73de9a223fc1d8e26fdedc44212e425381a40ec926cb",true]
+];
+// Mojang texture URLs from public Java profiles. Some older texture IDs
+// predate today's PNG bytes, so pin the content digest independently.
+window.JavaCapes=[
+ ["migrate","红金披风","2340c0e03dd24a11b15a8b33c2a7e9e32abb2051b2481d0ba7defd635ca7a933"],
+ ["bones","青骨","24aafc451aa2cc34ddc7265211678585c0ef4da4d32edb75ecec1bd8b5408381","e47990cfcf9009d4ad1356375134a4a42bc16188c1f392511856d62628f9c891"],
+ ["pick","铁镐","479eacefa3cdd7aca94207f36c0dd449653ddf259daf40544a5866baf05eee22","d085c31aa7123d267b5f8984efd35292bbfe9056bd8f024524d67637c39634f0"],
+ ["cinder","烬火","5c29410057e32abec02d870ecb52ec25fb45ea81e785a7854ae8429d7236ca26"],
+ ["villager","双面村民","7658c5025c77cfac7574aab3af94a46a8886e3b7722a895255fbf22ab8652434"],
+ ["cherry","樱花","afd553b39358a24edfe3b8a9a939fa5fa4faa4d9a9c3d6af8eafb377fa05c2bb","be05a2d92dd043034c9ae6d7c8415e8bc990080ba4dc4c70e9ea92cf9a89705c"],
+ ["sunset","熔岩","bb384a1079b9a6f2811520c7991b6e8150d02e5a96457e44509e30822f72f38e","36c98d675068807a423e25444336ef118aae9d4983b57ff9de236b1737ef8d1e"],
+ ["creeper","苦力怕","cd9d82ab17fd92022dbd4a86cde4c382a7540e117fae7b9a2853658505a80625","0b4f4ee1bf094876a8454838b7cd07184dce86428b3cab4122b3bb7d67e530b6"],
+ ["portal","传送门","dbc21e222528e30dc88445314f7be6ff12d3aeebc3c192054fba7e3b3f8c77b1","ff0a0e197fda64b781c8fb80380057af1f8c917d74219762611fd5cf5fc59298"],
+ ["enderman","末影人","e7dfea16dc83c97df01a12fabbd1216359c0cd0ea42f9999b6e97c584963e980"]
+];

@@ -1,0 +1,30 @@
+/* The render popover has its own scroll area so the selection inspector
+   doesn't jump when you switch from editor to delivery settings. */
+#render-open{padding:0 9px;min-width:max-content;gap:5px;height:28px;font-size:12px}
+#render-open[aria-expanded=true]{color:#acffef;border-color:#60cbb6;background:#214744}
+#render-panel{position:fixed;z-index:36;width:322px;padding:15px;overflow:auto;overscroll-behavior:contain;box-shadow:0 12px 40px #0008;font-size:13px;line-height:1.5;color:var(--text);background:var(--card);border:1px solid var(--line,#3b4960);border-radius:13px}
+#render-panel:focus{outline:none}
+#render-panel header,#render-panel b,#render-panel label,#render-panel .rp-tabs,#render-panel .rp-modes{display:flex;align-items:center;gap:5px}
+#render-panel header{margin:-3px 0 12px}
+#render-panel b{font-size:14px;flex:1}
+#render-panel header button{font-size:12px;height:26px}
+#render-panel header .icon{width:26px}
+#render-panel .rp-tabs{background:var(--bg);padding:3px;border-radius:9px;margin-bottom:14px}
+#render-panel .rp-tabs button,#render-panel .rp-modes button{flex:1;padding:6px 4px;font-size:12px;white-space:nowrap}
+#render-panel .rp-tabs button{background:transparent;border-color:transparent}
+#render-panel .rp-tabs [aria-pressed=true]{background:#395591;color:#f4f8ff}
+#render-panel .rp-modes [aria-pressed=true]{background:#1d4647;color:#9affed;border-color:#4da995}
+#render-panel small,#render-panel footer{display:block;color:var(--muted);font-size:12px;margin:9px 0}
+#render-panel label{justify-content:space-between;min-height:34px;margin:3px 0}
+#render-panel select{width:128px;height:30px;padding:3px 7px}
+#render-panel .rp-effect,#render-panel footer{padding-top:11px;margin-top:12px;border-top:1px solid var(--line,#394254)}
+#render-panel .rp-effect b{font-size:12px;color:var(--muted);margin-bottom:5px}
+#render-panel footer{margin-bottom:0}
+#render-panel .render-toggle{min-height:27px;cursor:pointer}
+#render-panel input[role=switch]{appearance:none;margin:0;width:30px;height:17px;border-radius:20px;background:#53607a;padding:3px;border:none;cursor:pointer}
+#render-panel input[role=switch]::after{display:block;content:'';border-radius:50%;width:11px;height:11px;background:white;transition:transform .1s}
+#render-panel input[role=switch]:checked{background:#31867c}
+#render-panel input[role=switch]:checked::after{transform:translateX(13px)}
+#render-panel input[role=switch]:focus-visible{outline:2px solid #8cbcff;outline-offset:3px}
+@media (max-width:1450px){#space-instruction{display:none}}
+@media (max-width:1250px){#render-open span{display:none}}

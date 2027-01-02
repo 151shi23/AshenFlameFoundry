@@ -1610,9 +1610,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
         panel.addView(row);
         aboutGroups[0].addView(panel);
 
-        // 快捷入口：任务中心 / 消息中心 / 本地功能层（LocalFeatures）只从关于页进入，首页工具表不再重复登记
+        // 快捷入口：任务、消息与不在首页展示的本地功能。
         final java.util.List<com.mineways.localfeat.LocalFeature> localFeatsLegacy =
-                com.mineways.localfeat.LocalFeatures.enabled(this);
+                com.mineways.localfeat.LocalFeatures.enabled(this, false);
         if (com.mineways.jobs.JobFlags.on() || InboxFlags.on() || !localFeatsLegacy.isEmpty()) {
             aboutGroups[0].addView(sectionTitle("快捷入口", "统一层与任务、消息只在这一页进入"));
             LinearLayout quickPanel = card();
@@ -2230,7 +2230,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             out.addAll(com.mineways.plugin.PluginRegistry.rows(c));
         } catch (Throwable ignored) {
         }
-        // 本地功能层（LocalFeatures）的功能不带首页入口：唯一入口在「关于 → 快捷入口」
+        for (com.mineways.localfeat.LocalFeature feature : com.mineways.localfeat.LocalFeatures.enabled(c, true)) {
+            out.add(new HomeIndex.Row(feature.title, feature.desc, feature.key, feature.tags(), "", false, ""));
+        }
         for (String[] r : WEB_TOOLS) {
             out.add(new HomeIndex.Row(r[0], r[1], "preview", r[3],
                     r.length > 4 ? r[4] : "", true, r[2]));
@@ -3752,9 +3754,9 @@ public class MainActivity extends AppCompatActivity implements com.mineways.ui.M
             inbox.action = com.mineways.ui.MwUiHost.ACTION_INBOX;
             shortcuts.add(inbox);
         }
-        // 本地功能层：声明在 LocalFeatures 的功能也只在关于页出现（唯一入口，首页不再重复登记）
+        // 首页工具不重复出现在关于页快捷入口。
         final java.util.List<com.mineways.localfeat.LocalFeature> localFeats =
-                com.mineways.localfeat.LocalFeatures.enabled(this);
+                com.mineways.localfeat.LocalFeatures.enabled(this, false);
         for (int i = 0; i < localFeats.size(); i++) {
             final com.mineways.localfeat.LocalFeature lf = localFeats.get(i);
             com.mineways.ui.MwCell cell = new com.mineways.ui.MwCell();

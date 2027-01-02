@@ -171,6 +171,8 @@ FetchContent_MakeAvailable(assimp zstd)
 add_library(fmtconv SHARED
     fmtconv/fmt_jni.cpp
     fmtconv/fmt_core.cpp)
+# Java uses System.loadLibrary("fmtconv") in every build type.
+set_target_properties(fmtconv PROPERTIES DEBUG_POSTFIX "")
 
 target_include_directories(fmtconv PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}

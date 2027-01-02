@@ -922,6 +922,19 @@
             android:theme="@style/Theme.MinewaysMobile"
             android:configChanges="orientation|screenSize|uiMode|keyboardHidden" />
 
+        <activity
+            android:name=".workflow.WorkflowActivity"
+            android:exported="false"
+            android:label="工作流中心"
+            android:theme="@style/Theme.MinewaysMobile" />
+
+        <activity
+            android:name=".athumbnail.ThumbnailActivity"
+            android:exported="false"
+            android:label="封面编辑 · AThumbNail"
+            android:theme="@style/Theme.MinewaysMobile"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
         <!-- 任务中心：统一后台任务队列（排队 / 进度 / 取消 / 重试 / 历史），入口由云控 jobcenter_on 控制 -->
         <activity
             android:name="com.mineways.jobs.JobCenterActivity"
